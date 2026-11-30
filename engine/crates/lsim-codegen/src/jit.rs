@@ -3,7 +3,8 @@
 
 use crate::CodegenError;
 use crate::tables::{
-    lsim_tab_guard, lsim_tab1, lsim_tab1d, lsim_tab2, lsim_tab2d, lsim_tabn, lsim_tabnd,
+    lsim_tab_guard, lsim_tab_guard_at, lsim_tab1, lsim_tab1d, lsim_tab2, lsim_tab2d, lsim_tabn,
+    lsim_tabnd,
 };
 use cranelift_codegen::control::ControlPlane;
 use cranelift_codegen::ir::types::{F64, I64};
@@ -71,6 +72,7 @@ fn runtime_symbols() -> Vec<(&'static str, *const u8, Vec<bool>)> {
     v.push(("lsim_tabn", lsim_tabn as *const u8, vec![true, true, true]));
     v.push(("lsim_tabnd", lsim_tabnd as *const u8, vec![true, true, true, true]));
     v.push(("lsim_tab_guard", lsim_tab_guard as *const u8, vec![true, true, false]));
+    v.push(("lsim_tab_guard_at", lsim_tab_guard_at as *const u8, vec![true, true, true, true]));
     v
 }
 

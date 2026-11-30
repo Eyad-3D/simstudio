@@ -66,6 +66,16 @@ pub struct TableAxis {
     /// unnamed, told by its place)
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub name: String,
+    /// where its data do not cover the same range everywhere (a two-axis
+    /// table whose sheets cover different ranges of its second axis): the
+    /// range the data cover at each point of the grid of the axes before
+    /// it, row-major (the first outermost), `(-inf, inf)` for data of one
+    /// point there (a constant). A read is outside the data along this axis
+    /// where any of those points it uses with a nonzero weight is read past
+    /// its own range ([`crate::interp::Table::range_at`]). Empty: the
+    /// axis's first and last point everywhere.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub own: Vec<(f64, f64)>,
 }
 
 impl TableAxis {
@@ -171,6 +181,24 @@ impl TableData {
                 return Err(format!(
                     "the points of {which} must increase strictly, but {} is followed by {}",
                     w[0], w[1]
+                ));
+            }
+        }
+        for (k, ax) in self.axes.iter().enumerate() {
+            let before: usize = self.axes[..k].iter().map(|a| a.points.len()).product();
+            if !ax.own.is_empty() && (k == 0 || ax.own.len() != before) {
+                return Err(format!(
+                    "{} has {} ranges of its own data for {before} points of the axes before it",
+                    axis_name(k, count),
+                    ax.own.len()
+                ));
+            }
+            if let Some(r) = ax.own.iter().find(|r| r.0.is_nan() || r.1.is_nan() || r.0 > r.1) {
+                return Err(format!(
+                    "{} has a range of its own data that is not one ({} to {})",
+                    axis_name(k, count),
+                    r.0,
+                    r.1
                 ));
             }
         }

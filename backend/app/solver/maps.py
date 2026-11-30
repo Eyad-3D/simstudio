@@ -300,8 +300,16 @@ class Map:
         # and the bounds past which a value is outside it: float noise at an
         # edge, such as a motor at its last speed point, is inside
         self.ranges = [(pts[0][0], pts[-1][0]) if len(pts) > 1 else None]
+        # a 2D table whose sheets cover different ranges of the inner axis
+        # (today's engine judges it on the narrowest; the new engine judges
+        # a read against the sheets it uses), and the widest range they span
+        self.uneven, self.span = False, None
         if len(self.policy) == 2:
             self.ranges.append(inner_range(pts))
+            rows = [p for _, p in pts if len(p) > 1]
+            self.uneven = len({(p[0][0], p[-1][0]) for p in rows}) > 1
+            if rows:
+                self.span = (min(p[0][0] for p in rows), max(p[-1][0] for p in rows))
         self.bounds = []
         for r in self.ranges:
             tol = 1e-9 * max(abs(r[0]), abs(r[1])) if r else 0.0

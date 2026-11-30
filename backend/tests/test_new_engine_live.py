@@ -650,10 +650,10 @@ def test_a_motor_driven_past_its_maximum_speed_is_not_stopped_by_a_table_that_en
     # (today warns; the new engine stopped at 939 s, RUN-EVENT-STORM, until an E-Motor driven over
     # its maximum speed ran again only 0.1 % below it)
     "overspeed:bev-car/case-wltc:down",
-    pytest.param("overspeed:hybrid-car/case-mixed:gear", marks=pytest.mark.xfail(strict=True, reason=(
-        "NEW-FAILED: the new engine stops this over-speed run after showing points (the hybrid's "
-        "mixed cycle with its gears x3: its Engine switches between fired and not fired at 7 s) where "
-        "today's engine succeeds. A defect of the new path, open."))),
+    # (today succeeds; the new engine stopped at 8.42 s after 10 million steps, NEW-FAILED, until the
+    # Engine's rev limiter band read its fired mode as held: coming back below its maximum speed, its
+    # torque fell to the drag before the mode fired again, and no step across it passed)
+    "overspeed:hybrid-car/case-mixed:gear",
 ])
 def test_a_run_with_a_view_of_a_motor_past_its_maximum_speed_gives_today_s_verdict(fid, monkeypatch):
     """The app's run of a motor driven to its maximum speed (the sweep's

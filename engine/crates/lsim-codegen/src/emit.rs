@@ -685,9 +685,20 @@ fn outputs<E: Emit>(lw: &mut Lw<'_, E>, env: &Env<'_>, kind: Kind) -> Result<(),
         Kind::Guards => {
             let mut g = 0;
             for s in &env.sites {
+                let data = &m.flat.tables[s.table as usize].data;
                 for (axis, a) in s.args.iter().enumerate() {
-                    let x = lw.lower(a)?.v;
-                    let v = lw.e.table_guard(s.table, axis as u32, x);
+                    // (an axis whose data cover different ranges: its guard
+                    // reads the arguments before it too)
+                    let v = if data.axes.get(axis).is_some_and(|ax| !ax.own.is_empty()) {
+                        let mut xs = Vec::with_capacity(axis + 1);
+                        for b in &s.args[..=axis] {
+                            xs.push(lw.lower(b)?.v);
+                        }
+                        lw.e.table_guard_at(s.table, axis as u32, &xs)
+                    } else {
+                        let x = lw.lower(a)?.v;
+                        lw.e.table_guard(s.table, axis as u32, x)
+                    };
                     lw.store_out(g, v);
                     g += 1;
                 }

@@ -273,15 +273,9 @@ impl Table1 {
     }
 }
 
-/// The refusal of a 2-D table whose sheets' inner ranges differ.
-const UNEVEN: &str = "its sheets do not all cover the same range of its second axis";
-const WHY: &str = ": today's engine counts a read outside the narrowest as outside the data, \
-                   which the new engine does not watch; give every sheet the same first and last \
-                   point";
-
 impl Table2 {
-    /// From today's JSON `{outer: {inner: value}}`. Sheets whose inner
-    /// ranges differ are refused ([`Table2::grid_data`]).
+    /// From today's JSON `{outer: {inner: value}}`; its sheets may cover
+    /// different ranges of the inner axis ([`Table2::grid_data`]).
     pub fn from_json(v: &Value, outer: Outside, inner: Outside) -> Result<Table2, String> {
         let obj = v.as_object().ok_or("a 2-D table must be an {x: {y: value}} object")?;
         if obj.is_empty() {
@@ -299,20 +293,7 @@ impl Table2 {
             sheets: sheets.into_iter().map(|s| s.1).collect(),
             outer_outside: outer,
         };
-        // (checked here, on the data as given: grid_data sees them scaled
-        // to SI and padded, which a message should not show)
-        if let (Some((lo, hi)), Some((a, b))) = (t.inner_range(), t.inner_span())
-            && (lo, hi) != (a, b)
-        {
-            return Err(format!("{UNEVEN} ({lo} to {hi} on every sheet, {a} to {b} on some){WHY}"));
-        }
         Ok(t)
-    }
-
-    /// The lowest and highest inner point of any sheet.
-    fn inner_span(&self) -> Option<(f64, f64)> {
-        let xs = self.sheets.iter().flat_map(|s| s.x.iter().copied());
-        xs.fold(None, |r, x| Some(r.map_or((x, x), |(a, b): (f64, f64)| (a.min(x), b.max(x)))))
     }
 
     /// Every outer abscissa × ko, inner × ki, value × kv.
@@ -400,15 +381,17 @@ impl Table2 {
     /// The run loop watches the grid's edges, so they are today's: a
     /// single outer point, or sheets with no second point, are constants
     /// along that axis, never outside their data today (held, Clamp, and
-    /// spread 1 either side, as [`Table1::data`] does); sheets whose inner
-    /// ranges differ are refused, as today's engine counts a read outside
-    /// the narrowest ([`Table2::inner_range`]) and the grid's edges are
-    /// the widest.
+    /// spread 1 either side, as [`Table1::data`] does). Sheets whose inner
+    /// ranges differ keep each its own on the inner axis
+    /// ([`lsim_ir::TableAxis::own`]; one of a single point: never outside):
+    /// a read is outside the data where a sheet it uses with a nonzero
+    /// weight is read past its own range.
     pub fn grid_data(&self, units: [&str; 2]) -> Result<TableData, String> {
         let mut inner: Vec<f64> = self.sheets.iter().flat_map(|s| s.x.iter().copied()).collect();
         inner.sort_by(f64::total_cmp);
         inner.dedup();
         let mut inner_outside = self.sheets.first().map(|s| s.outside).unwrap_or_default();
+        let mut uneven = false;
         if let (Some(&a), Some(&b)) = (inner.first(), inner.last()) {
             match self.inner_range() {
                 None => {
@@ -416,10 +399,7 @@ impl Table2 {
                     inner.push(b + 1.0);
                     inner_outside = Outside::Clamp;
                 }
-                // (from_json refused such data with its own numbers; these
-                // are scaled and padded, so none is shown)
-                Some((lo, hi)) if (lo, hi) != (a, b) => return Err(format!("{UNEVEN}{WHY}")),
-                Some(_) => {}
+                Some(r) => uneven = r != (a, b),
             }
         }
         let (mut outer, mut sheets, mut outer_outside) =
@@ -434,12 +414,15 @@ impl Table2 {
                 values.push(s.eval(xi));
             }
         }
-        let d = TableData {
+        let mut d = TableData {
             interpolation: Interpolation::Linear,
             ..TableData::new_2d(outer, inner, values)
                 .with_outside(&[outer_outside, inner_outside])
                 .with_units(&units)
         };
+        if uneven {
+            d.axes[1].own = sheets.iter().map(|s| own_range(&s.x)).collect();
+        }
         d.check()?;
         Ok(d)
     }
@@ -489,8 +472,17 @@ pub fn stored_data(v: &Value, axes: &[StoredAxis], value: AppUnit) -> Result<Tab
             .mapped(|x| a.unit.to_si(x), |x| b.unit.to_si(x), fv)
             .grid_data([si(a), si(b)])?,
         _ => {
-            let (points, values) = full_grid(v, axes.len())?;
-            let d = TableData {
+            let outside: Vec<Outside> = axes.iter().map(|a| a.outside).collect();
+            // (a full grid as it always was; else every object read on the
+            // grid of all its axes' breakpoints, keeping its own ranges)
+            let (points, values, own) = match full_grid(v, axes.len()) {
+                Ok((p, values)) => (p, values, vec![]),
+                Err(e) if e.starts_with("the table is not a full grid") => {
+                    ragged_grid(v, &outside)?
+                }
+                Err(e) => return Err(e),
+            };
+            let mut d = TableData {
                 interpolation: Interpolation::Linear,
                 ..TableData::new(
                     points
@@ -501,7 +493,10 @@ pub fn stored_data(v: &Value, axes: &[StoredAxis], value: AppUnit) -> Result<Tab
                     values.into_iter().map(fv).collect(),
                 )
             };
-            let outside: Vec<Outside> = axes.iter().map(|a| a.outside).collect();
+            for ((ax, a), own) in d.axes.iter_mut().zip(axes).zip(own) {
+                ax.own =
+                    own.into_iter().map(|(lo, hi)| (a.unit.to_si(lo), a.unit.to_si(hi))).collect();
+            }
             let units: Vec<&str> = axes.iter().map(si).collect();
             d.with_outside(&outside).with_units(&units)
         }
@@ -528,6 +523,146 @@ pub fn full_grid(v: &Value, n: usize) -> Result<(Vec<Vec<f64>>, Vec<f64>), Strin
     let mut values = Vec::with_capacity(axes.iter().map(Vec::len).product());
     grid_fill(v, 0, &axes, &mut values)?;
     Ok((axes, values))
+}
+
+/// The range data of these points cover: their first and last, or all of
+/// it for a single point (a constant, never outside).
+fn own_range(x: &[f64]) -> (f64, f64) {
+    match x {
+        [first, .., last] => (*first, *last),
+        _ => (f64::NEG_INFINITY, f64::INFINITY),
+    }
+}
+
+/// Which of the points `pts` a read at `x` uses along an axis with the
+/// outside rule `o`, with a nonzero weight: one exactly on a point, or held
+/// past the data (Clamp); else the two around it (or the edge pair,
+/// continued: Linear, Error). The first index and how many.
+fn uses(pts: &[f64], x: f64, o: Outside) -> (usize, usize) {
+    let n = pts.len();
+    if let Some(i) = pts.iter().position(|&p| p == x) {
+        return (i, 1);
+    }
+    if n < 2 {
+        return (0, 1);
+    }
+    if x < pts[0] {
+        return if o == Outside::Clamp { (0, 1) } else { (0, 2) };
+    }
+    if x > pts[n - 1] {
+        return if o == Outside::Clamp { (n - 1, 1) } else { (n - 2, 2) };
+    }
+    (pts.partition_point(|&p| p < x) - 1, 2)
+}
+
+/// A stored table of three or more axes whose objects do not all have the
+/// same breakpoints (a sheet covering a different range of the last axis,
+/// say): its points on the grid of every breakpoint of each axis, each
+/// object read there by its own points, linearly, past them by the axis's
+/// outside rule (as [`Table2::grid_data`] reads a two-axis table's sheets:
+/// exact for linear interpolation); the values row-major, as stored (not
+/// converted); and per axis the range each point of the grid of the axes
+/// before it covers ([`lsim_ir::TableAxis::own`]: the overlap of the
+/// objects a read there uses), empty where every object covers the
+/// axis's whole range.
+#[allow(clippy::type_complexity)]
+fn ragged_grid(
+    v: &Value,
+    outside: &[Outside],
+) -> Result<(Vec<Vec<f64>>, Vec<f64>, Vec<Vec<(f64, f64)>>), String> {
+    let n = outside.len();
+    // every breakpoint of each axis, and each object's range along its axis
+    fn walk(
+        v: &Value,
+        k: usize,
+        n: usize,
+        axes: &mut [Vec<f64>],
+        spans: &mut [Vec<(f64, f64)>],
+    ) -> Result<(), String> {
+        let pts = grid_level(v, k, n)?;
+        let xs: Vec<f64> = pts.iter().map(|p| p.0).collect();
+        spans[k].push(own_range(&xs));
+        axes[k].extend(&xs);
+        for (x, child) in pts {
+            if k + 1 < n {
+                walk(child, k + 1, n, axes, spans)?;
+            } else if !num(child).is_some_and(|y| y.is_finite()) {
+                return Err(format!("the value at {x} is not a number"));
+            }
+        }
+        Ok(())
+    }
+    let (mut axes, mut spans) = (vec![vec![]; n], vec![vec![]; n]);
+    walk(v, 0, n, &mut axes, &mut spans)?;
+    for a in &mut axes {
+        a.sort_by(f64::total_cmp);
+        a.dedup();
+    }
+    // the value at `at` below `v` (axis `k` on), and the objects of axis
+    // `level` a read there uses
+    fn value(v: &Value, k: usize, at: &[f64], o: &[Outside]) -> f64 {
+        if k == at.len() {
+            return num(v).unwrap_or(f64::NAN);
+        }
+        let pts = grid_level(v, k, at.len()).expect("walked");
+        let xs: Vec<f64> = pts.iter().map(|p| p.0).collect();
+        match uses(&xs, at[k], o[k]) {
+            (i, 1) => value(pts[i].1, k + 1, at, o),
+            (i, _) => {
+                let (xa, ya) = (xs[i], value(pts[i].1, k + 1, at, o));
+                let (xb, yb) = (xs[i + 1], value(pts[i + 1].1, k + 1, at, o));
+                ya + (yb - ya) * (at[k] - xa) / (xb - xa)
+            }
+        }
+    }
+    fn used<'v>(
+        v: &'v Value,
+        k: usize,
+        level: usize,
+        at: &[f64],
+        o: &[Outside],
+        n: usize,
+        out: &mut Vec<&'v Value>,
+    ) {
+        if k == level {
+            out.push(v);
+            return;
+        }
+        let pts = grid_level(v, k, n).expect("walked");
+        let xs: Vec<f64> = pts.iter().map(|p| p.0).collect();
+        let (i, m) = uses(&xs, at[k], o[k]);
+        for p in &pts[i..i + m] {
+            used(p.1, k + 1, level, at, o, n, out);
+        }
+    }
+    // the grid's points, row-major (the last axis fastest)
+    let points = |axes_upto: &[Vec<f64>]| -> Vec<Vec<f64>> {
+        axes_upto.iter().fold(vec![vec![]], |acc, a| {
+            acc.iter().flat_map(|p| a.iter().map(move |&x| [p.as_slice(), &[x]].concat())).collect()
+        })
+    };
+    let values: Vec<f64> = points(&axes).iter().map(|at| value(v, 0, at, outside)).collect();
+    let mut own = vec![vec![]; n];
+    for level in 1..n {
+        let whole = (axes[level][0], *axes[level].last().expect("a point"));
+        if spans[level].iter().all(|&s| s == whole || s.0 == f64::NEG_INFINITY) {
+            continue;
+        }
+        own[level] = points(&axes[..level])
+            .iter()
+            .map(|at| {
+                let mut objs = vec![];
+                used(v, 0, level, at, outside, n, &mut objs);
+                objs.iter().fold((f64::NEG_INFINITY, f64::INFINITY), |(lo, hi), o| {
+                    let xs: Vec<f64> =
+                        grid_level(o, level, n).expect("walked").iter().map(|p| p.0).collect();
+                    let (a, b) = own_range(&xs);
+                    (lo.max(a), hi.min(b))
+                })
+            })
+            .collect();
+    }
+    Ok((axes, values, own))
 }
 
 /// One level of a stored grid (axis `k` of `count`): its breakpoints,
@@ -698,37 +833,143 @@ mod tests {
     }
 
     #[test]
-    fn sheets_of_different_inner_ranges_are_refused() {
-        // today counts a read outside the narrowest: the grid's edge is the widest
-        let json = serde_json::json!({"0": {"0": 1.0, "300": 2.0}, "100": {"50": 1.0, "300": 2.0}});
-        let e = Table2::from_json(&json, Outside::Clamp, Outside::Clamp).unwrap_err();
-        assert!(e.contains("(50 to 300 on every sheet, 0 to 300 on some)"), "{e}");
-        // said in the data's own numbers, not scaled to SI and padded below
-        // 0 as the grid sees them (before: "-300 to 300", in rad/s)
-        let json =
-            serde_json::json!({"1000": {"0": 1.0, "300": 2.0}, "2000": {"10": 1.0, "300": 2.0}});
-        let e = Table2::from_json(&json, Outside::Clamp, Outside::Clamp).unwrap_err();
-        assert!(e.contains("(10 to 300 on every sheet, 0 to 300 on some)"), "{e}");
-        let even =
-            serde_json::json!({"1000": {"0": 1.0, "300": 2.0}, "2000": {"0": 1.0, "300": 2.0}});
-        let mut t = Table2::from_json(&even, Outside::Clamp, Outside::Clamp).unwrap();
-        t.sheets[1] = Table1::from_points(vec![(10.0, 1.0), (300.0, 2.0)], Outside::Clamp);
-        let e =
-            t.scaled(0.1, 2.0, 1.0).padded((None, None), (Some(0.0), None)).grid_data(["1", "1"]);
-        let e = e.unwrap_err();
-        assert!(
-            e.starts_with("its sheets do not all cover the same range of its second axis:"),
-            "{e}"
-        );
-        assert!(!e.contains("-600") && !e.contains("600 on"), "{e}");
-        // a sheet of one point inside the others' range is no wider
-        let json = serde_json::json!({"0": {"0": 1.0, "300": 2.0}, "100": {"50": 1.0}});
-        assert!(
-            Table2::from_json(&json, Outside::Clamp, Outside::Clamp)
+    fn sheets_of_different_inner_ranges_keep_their_own() {
+        use lsim_ir::interp::Table;
+        // sheets at 0, 1000 and 2000 1/min: the one at 0 from 50 N·m, the
+        // others from 0 (the refusal before: today's engine counted a read
+        // outside the narrowest range, 50 to 300, as outside the data)
+        let json = serde_json::json!({
+            "0": {"50": 1.0, "300": 2.0},
+            "1000": {"0": 0.5, "300": 3.0},
+            "2000": {"0": 1.5, "300": 4.0}
+        });
+        for o in [Outside::Clamp, Outside::Linear, Outside::Error] {
+            let t2 = Table2::from_json(&json, o, o).unwrap();
+            let d = t2.grid_data(["1", "1"]).unwrap();
+            assert_eq!(d.axes[1].own, vec![(50.0, 300.0), (0.0, 300.0), (0.0, 300.0)]);
+            let t = Table::new(&d).unwrap();
+            // the value read is today's, on and off a sheet's own data
+            // (past the first sheet on Error the run stops: no value is used)
+            let past = if o == Outside::Error { None } else { Some((-10.0, 20.0)) };
+            for (x, y) in
+                [(500.0, 20.0), (1500.0, 20.0), (0.0, 20.0), (1000.0, 20.0)].into_iter().chain(past)
+            {
+                assert!((t.value(&[x, y]) - t2.eval(x, y)).abs() < 1e-12, "{o:?} at {x}, {y}");
+            }
+            // (a) 1500, 20: both sheets it uses cover 20, inside (today:
+            // outside); (b) 500, 20: the sheet at 0 is read past its own
+            // start, outside; (c) 0, 20: that sheet alone, outside; exactly
+            // at 1000 the sheet there alone, inside
+            assert_eq!(t.range_at(1, &[1500.0, 20.0]), (0.0, 300.0));
+            assert!(t.guard_at(1, &[1500.0, 20.0]) > 0.0);
+            assert_eq!(t.range_at(1, &[500.0, 20.0]), (50.0, 300.0));
+            assert!(t.guard_at(1, &[500.0, 20.0]) < 0.0);
+            assert!(t.guard_at(1, &[0.0, 20.0]) < 0.0);
+            assert!(t.guard_at(1, &[1000.0, 20.0]) > 0.0);
+            // before the first sheet: held, that sheet alone; continued, the
+            // edge pair: from 50 both ways
+            assert_eq!(t.range_at(1, &[-10.0, 20.0]).0, 50.0);
+            // the first axis is guarded as before
+            assert_eq!(t.guard_at(0, &[2500.0, 20.0]), t.guard(0, 2500.0));
+        }
+        // a sheet of one point is a constant, never outside: it narrows
+        // nothing; the others' ranges differ
+        let json = serde_json::json!({
+            "0": {"0": 1.0, "300": 2.0}, "100": {"50": 1.0}, "200": {"10": 1.0, "300": 2.0}
+        });
+        let d = Table2::from_json(&json, Outside::Clamp, Outside::Clamp)
+            .unwrap()
+            .grid_data(["1", "1"])
+            .unwrap();
+        let inf = f64::INFINITY;
+        assert_eq!(d.axes[1].own, vec![(0.0, 300.0), (-inf, inf), (10.0, 300.0)]);
+        let t = Table::new(&d).unwrap();
+        assert_eq!(t.range_at(1, &[50.0, 5.0]), (0.0, 300.0));
+        assert_eq!(t.range_at(1, &[150.0, 5.0]), (10.0, 300.0));
+        // exactly on the sheet of one point, that constant alone: a finite
+        // guard, as a single point's (root finding passes over a jump from
+        // an infinite one)
+        assert_eq!(t.range_at(1, &[100.0, 5.0]), (-inf, inf));
+        assert_eq!(t.guard_at(1, &[100.0, 5.0]), 1.0);
+        // sheets that all cover one range keep none of their own: the grid
+        // as it always was (and a sheet of one point inside it is no wider)
+        for json in [
+            serde_json::json!({"0": {"0": 1.0, "300": 2.0}, "100": {"0": 1.0, "300": 2.0}}),
+            serde_json::json!({"0": {"0": 1.0, "300": 2.0}, "100": {"50": 1.0}}),
+        ] {
+            let d = Table2::from_json(&json, Outside::Clamp, Outside::Clamp)
                 .unwrap()
                 .grid_data(["1", "1"])
-                .is_ok()
-        );
+                .unwrap();
+            assert!(d.axes.iter().all(|a| a.own.is_empty()));
+        }
+    }
+
+    #[test]
+    fn a_table_of_three_axes_whose_sheets_differ_keeps_their_own() {
+        use lsim_ir::interp::Table;
+        // a (0, 1) × b (0, 1) × c: the sheet at a = 1, b = 1 from 5, the
+        // others from 0; and at a = 1 the b points 0 and 2 (not 0 and 1)
+        let json = serde_json::json!({
+            "0": {"0": {"0": 0.0, "10": 10.0}, "1": {"0": 1.0, "10": 11.0}},
+            "1": {"0": {"0": 2.0, "10": 12.0}, "2": {"5": 8.0, "10": 13.0}}
+        });
+        let axis = |name: &str| StoredAxis {
+            name: name.into(),
+            unit: crate::blocks::catalog::app_unit(""),
+            outside: Outside::Linear,
+        };
+        let d = stored_data(
+            &json,
+            &[axis("a"), axis("b"), axis("c")],
+            crate::blocks::catalog::app_unit(""),
+        )
+        .unwrap();
+        assert_eq!(d.axes[1].points, vec![0.0, 1.0, 2.0]);
+        assert_eq!(d.axes[2].points, vec![0.0, 5.0, 10.0]);
+        let t = Table::new(&d).unwrap();
+        // the value: each object read by its own points (at a = 1, b = 1 is
+        // halfway between its b points 0 and 2; c = 5 there halfway on the
+        // sheet at b = 0 and on that at b = 2)
+        let own = |a: f64, b: f64, c: f64| -> f64 {
+            let lin =
+                |x0: f64, y0: f64, x1: f64, y1: f64, x: f64| y0 + (y1 - y0) * (x - x0) / (x1 - x0);
+            let s00 = lin(0.0, 0.0, 10.0, 10.0, c);
+            let s01 = lin(0.0, 1.0, 10.0, 11.0, c);
+            let s10 = lin(0.0, 2.0, 10.0, 12.0, c);
+            let s12 = lin(5.0, 8.0, 10.0, 13.0, c);
+            let at0 = lin(0.0, s00, 1.0, s01, b);
+            let at1 = lin(0.0, s10, 2.0, s12, b);
+            lin(0.0, at0, 1.0, at1, a)
+        };
+        for (a, b, c) in [(0.5, 0.5, 7.0), (1.0, 1.0, 5.0), (0.25, 1.5, 2.0), (0.0, 0.0, 3.0)] {
+            assert!((t.value(&[a, b, c]) - own(a, b, c)).abs() < 1e-12, "at {a}, {b}, {c}");
+        }
+        // the third axis's range: at a = 0 every sheet covers 0 to 10; past
+        // 0 on a, at b above 0, the sheet at a = 1, b = 2 is used: from 5
+        assert_eq!(t.range_at(2, &[0.0, 1.0, 2.0]), (0.0, 10.0));
+        assert!(t.guard_at(2, &[0.0, 1.0, 2.0]) > 0.0);
+        assert_eq!(t.range_at(2, &[0.5, 1.0, 2.0]), (5.0, 10.0));
+        assert!(t.guard_at(2, &[0.5, 1.0, 2.0]) < 0.0);
+        // at a = 1, b = 0 exactly: that sheet alone, from 0
+        assert_eq!(t.range_at(2, &[1.0, 0.0, 2.0]), (0.0, 10.0));
+        // the second axis's range: at a = 0 the b points 0 to 1, past it the
+        // overlap with 0 to 2
+        assert_eq!(t.range_at(1, &[0.0, 0.5]), (0.0, 1.0));
+        assert_eq!(t.range_at(1, &[1.0, 0.5]), (0.0, 2.0));
+        assert!(t.guard_at(1, &[1.0, 1.5]) > 0.0 && t.guard_at(1, &[0.5, 1.5]) < 0.0);
+        // a full grid is as it always was: no ranges of its own
+        let full = serde_json::json!({
+            "0": {"0": {"0": 0.0, "10": 10.0}, "1": {"0": 1.0, "10": 11.0}},
+            "1": {"0": {"0": 2.0, "10": 12.0}, "1": {"0": 3.0, "10": 13.0}}
+        });
+        let d = stored_data(
+            &full,
+            &[axis("a"), axis("b"), axis("c")],
+            crate::blocks::catalog::app_unit(""),
+        )
+        .unwrap();
+        assert!(d.axes.iter().all(|a| a.own.is_empty()));
     }
 
     #[test]

@@ -551,6 +551,7 @@ pub(crate) fn table_value(e: &ast::Expr) -> Result<ParamValue, LangError> {
                 outside,
                 unit,
                 name: String::new(),
+                own: vec![],
             })
             .collect(),
         values,

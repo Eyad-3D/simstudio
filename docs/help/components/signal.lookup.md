@@ -8,10 +8,10 @@ The Lookup Table has no state: its output is its table read at its inputs.
   of curves along its inner axis, one for each value of its outer axis; the
   output is read on the two curves either side of the point, along the
   inner axis, then on the straight line between those two values. The
-  curves may have different points in between, but they must all start and
-  end at the same values of the inner axis: the run refuses a table whose
-  curves cover different ranges (*its sheets do not all cover the same
-  range of its second axis*).
+  curves may have different points and cover different ranges of the
+  inner axis: a read is past the data only where a curve it uses (the two
+  either side, or the one exactly at its outer value) is read past that
+  curve's own first or last point.
 - **Past the table's data**, each axis follows its own outside-the-data
   setting: *clamp* (the default) holds the edge value, *linear* continues
   the edge segment's slope, and *error* stops the run with a message that

@@ -973,7 +973,7 @@ fn fast_table_outside(
         .collect();
     let mut out = vec![];
     let mut stop: Option<(f64, String)> = None;
-    for (g, (table, arg)) in guards.iter().zip(&info.table_args) {
+    for (k_g, (g, (table, arg))) in guards.iter().zip(&info.table_args).enumerate() {
         let k_t = g.table as usize;
         let points = match info.table_axes.get(k_t) {
             Some(ax) if !ax.is_empty() => ax.get(g.axis as usize),
@@ -987,31 +987,45 @@ fn fast_table_outside(
         if *table != g.table {
             continue;
         }
-        let xs: Vec<f64> = rows
+        // (where the axis's data cover different ranges, each point's own:
+        // the range the read's points cover there)
+        let own = model.jit.table_interp(g.table).is_some_and(|t| t.has_own(g.axis as usize));
+        let (xs, ranges): (Vec<f64>, Vec<(f64, f64)>) = rows
             .iter()
             .zip(&r.times)
             .map(|(v, &t)| {
                 let at = Recorded { t, vars: v, params: &info.params, model: &model.jit };
-                lsim_ir::eval::eval(arg, &at)
+                let range = if own {
+                    info.guard_range(&model.jit, k_g, |a| lsim_ir::eval::eval(a, &at))
+                        .unwrap_or((lo, hi))
+                } else {
+                    (lo, hi)
+                };
+                (lsim_ir::eval::eval(arg, &at), range)
             })
-            .collect();
+            .unzip();
         // how far outside (> 0) or inside (<= 0) the data: float noise at
         // an edge is inside, as today's engine has it (1e-9 of the larger
         // end)
-        let tol = 1e-9 * lo.abs().max(hi.abs());
-        let past = |x: f64| (lo - x).max(x - hi) - tol;
+        let past = |k: usize| {
+            let (x, (lo, hi)) = (xs[k], ranges[k]);
+            let big = [lo, hi].iter().filter(|v| v.is_finite()).fold(0.0f64, |m, v| m.max(v.abs()));
+            (lo - x).max(x - hi) - 1e-9 * big
+        };
         let (mut total, mut first) = (0.0, f64::NAN);
         let (mut far, mut furthest, mut t_furthest) = (0.0, f64::NAN, f64::NAN);
+        let (mut lo_far, mut hi_far) = (lo, hi);
         for (k, &x) in xs.iter().enumerate() {
-            if past(x) > far {
-                (far, furthest, t_furthest) = (past(x), x, r.times[k]);
+            if past(k) > far {
+                (far, furthest, t_furthest) = (past(k), x, r.times[k]);
+                (lo_far, hi_far) = ranges[k];
             }
         }
-        if xs.first().is_some_and(|&x| past(x) > 0.0) {
+        if !xs.is_empty() && past(0) > 0.0 {
             first = r.times[0];
         }
         for k in 1..xs.len() {
-            let (a, b, dt) = (past(xs[k - 1]), past(xs[k]), r.times[k] - r.times[k - 1]);
+            let (a, b, dt) = (past(k - 1), past(k), r.times[k] - r.times[k - 1]);
             if a.is_nan() || b.is_nan() || (a <= 0.0 && b <= 0.0) {
                 continue;
             }
@@ -1048,7 +1062,10 @@ fn fast_table_outside(
             first,
             total,
             furthest,
-            edge: if furthest < lo { lo } else { hi },
+            // (the edge is the one the furthest read's points cover; lo and
+            // hi the axis's first and last point, as the full run's record
+            // has them: the app scales the record to its own units by them)
+            edge: if furthest < lo_far { lo_far } else { hi_far },
             t_furthest,
             lo,
             hi,
