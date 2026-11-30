@@ -306,12 +306,23 @@ pub fn engine(cfg: &EngineConfig) -> ComponentDef {
             "fired by the governor below the re-entry speed (above it: fuel cut)",
         ),
         // the rev limiter's band, a continuous switch (no event: its
-        // relations are under noEvent; 0 wherever it is not in the band, so
-        // that away from it the torque and the fuel are as before, to the bit)
+        // relations are under noEvent; 0 wherever it fires and below a
+        // band's width under the limit, so that away from the band the
+        // torque and the fuel are as before, to the bit). Not fired with
+        // throttle (the mode as it is held) within a band's width under
+        // the limit, its share is 1, its torque the fired one: coming back
+        // below the limit, until the event that fires it again is located.
+        // With the limit's relation read as it stands there, the share
+        // fell to 0 as a step crossed the limit, the torque to the drag,
+        // before the mode moved, and no step across the limit passed its
+        // error test (the steps shrank to a few ulps, without end).
         eq(
             n("lim"),
             ite(
-                noev(and(gt(n("on"), c(0.5)), and(gt(n("thr"), c(THR_ON)), not(below_top)))),
+                noev(and(
+                    and(gt(n("on"), c(0.5)), gt(n("thr"), c(THR_ON))),
+                    and(lt(n("fired_thr"), c(0.5)), gt(n("wa"), n("n_last") * c(1.0 - REV_BAND))),
+                )),
                 noev(clamp(
                     (n("n_last") * c(1.0 + REV_BAND) - n("wa")) / (n("n_last") * c(REV_BAND)),
                     c(0.0),
