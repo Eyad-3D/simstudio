@@ -1277,6 +1277,15 @@ impl Table {
         if lo.is_nan() || x.is_nan() {
             return f64::NAN;
         }
+        if lo == f64::NEG_INFINITY && hi == f64::INFINITY {
+            // every point the read uses is a constant along this axis: never
+            // outside, and 1 as a single point's guard is. (An infinite value
+            // would hide the jump to a cell that does not cover the read:
+            // SUNDIALS' root finding weighs a sign change by
+            // |g_hi / (g_hi - g_lo)|, which is 0 from an infinite g_lo, and
+            // passes over it.)
+            return 1.0;
+        }
         let big = [lo, hi].iter().filter(|v| v.is_finite()).fold(0.0f64, |m, v| m.max(v.abs()));
         let tol = 1e-9 * big;
         (x - (lo - tol)).min((hi + tol) - x)

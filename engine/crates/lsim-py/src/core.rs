@@ -1062,10 +1062,13 @@ fn fast_table_outside(
             first,
             total,
             furthest,
+            // (the edge is the one the furthest read's points cover; lo and
+            // hi the axis's first and last point, as the full run's record
+            // has them: the app scales the record to its own units by them)
             edge: if furthest < lo_far { lo_far } else { hi_far },
             t_furthest,
-            lo: lo_far,
-            hi: hi_far,
+            lo,
+            hi,
             warning,
         });
     }

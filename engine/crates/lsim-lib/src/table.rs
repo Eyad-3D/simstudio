@@ -886,6 +886,11 @@ mod tests {
         let t = Table::new(&d).unwrap();
         assert_eq!(t.range_at(1, &[50.0, 5.0]), (0.0, 300.0));
         assert_eq!(t.range_at(1, &[150.0, 5.0]), (10.0, 300.0));
+        // exactly on the sheet of one point, that constant alone: a finite
+        // guard, as a single point's (root finding passes over a jump from
+        // an infinite one)
+        assert_eq!(t.range_at(1, &[100.0, 5.0]), (-inf, inf));
+        assert_eq!(t.guard_at(1, &[100.0, 5.0]), 1.0);
         // sheets that all cover one range keep none of their own: the grid
         // as it always was (and a sheet of one point inside it is no wider)
         for json in [
