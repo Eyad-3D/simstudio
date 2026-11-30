@@ -95,6 +95,21 @@ pub(crate) unsafe extern "C" fn lsim_tab_guard(t: *const Table, axis: i64, a: f6
     unsafe { (*t).guard(axis as usize, a) }
 }
 
+/// Table `t`'s guard of axis `axis` at the `n` arguments at `x` (those up
+/// to that axis: [`Table::guard_at`]).
+///
+/// # Safety
+/// `t` must point to a live [`Table`] and `x` to `n` readable values.
+pub(crate) unsafe extern "C" fn lsim_tab_guard_at(
+    t: *const Table,
+    axis: i64,
+    x: *const f64,
+    n: i64,
+) -> f64 {
+    // SAFETY: as in `lsim_tabn`.
+    unsafe { (*t).guard_at(axis as usize, std::slice::from_raw_parts(x, n as usize)) }
+}
+
 /// The tables of a compiled model: built interpolants and the pointer
 /// array the generated code indexes. After the flat tables come the
 /// partial derivatives the model reads (index reduction through tables),

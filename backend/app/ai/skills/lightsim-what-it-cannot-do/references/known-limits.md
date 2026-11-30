@@ -25,7 +25,8 @@ Read the full page before relying on a number: https://github.com/Eyad-3D/simstu
   without end** (`RUN-EVENT-STORM`), where the older engine warned or finished.
 - **An E-Motor on an empty battery feeds its own spin losses from the
   shaft.** Where its supply cannot cover even the losses of its spinning rotor, the motor takes what the supply gives, and the rest of those losses brakes the shaft (as its *Drag Torque* does with the inverter off).
-- **A model whose loss map has sheets of different range is refused** (`BLOCK`): the older engine counted a read outside the narrowest range, the new engine watches the widest.
+- **A map whose sheets cover different ranges is judged against the
+  sheets each read uses** : a read is past the data only where a sheet it uses is read past that sheet's own range.
 - **A shaft whose parts together have no inertia is refused by Data
   Checks** , naming its parts: the new engine cannot work out how fast it turns (`SINGULAR-LOOP`), where the older engine lumped every inertia together.
 - **A run the engine's integrator stops part-way fails with *Not run* and

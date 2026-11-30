@@ -2545,24 +2545,14 @@ impl Loop<'_> {
     /// Guard `k`'s table axis's first and last point, and its argument at
     /// the channels just sampled; `None` where the run does not know them.
     fn guard_reading(&self, k: usize, t: f64) -> Option<(f64, f64, f64)> {
-        let guards = self.model.table_guard_list();
-        let (g, (table, arg)) = (guards.get(k)?, self.info.table_args.get(k)?);
-        if self.info.table_args.len() != guards.len() || *table != g.table {
-            return None;
-        }
-        let k_t = g.table as usize;
-        let points = match self.info.table_axes.get(k_t) {
-            Some(ax) if !ax.is_empty() => ax.get(g.axis as usize)?,
-            _ => self.info.table_breaks.get(k_t)?,
-        };
-        let (lo, hi) = (*points.first()?, *points.last()?);
         let env = crate::info::ChannelEnv {
             t,
             vars: &self.vars,
             params: &self.info.params,
             model: self.model,
         };
-        Some((lo, hi, lsim_ir::eval::eval(arg, &env)))
+        let (lo, hi) = self.info.guard_range(self.model, k, |a| lsim_ir::eval::eval(a, &env))?;
+        Some((lo, hi, lsim_ir::eval::eval(&self.info.table_args[k].1, &env)))
     }
 
     /// Guard `k`'s table axis's first and last point and its argument at
@@ -2573,45 +2563,39 @@ impl Loop<'_> {
         self.when_vars.resize(l.n_vars, 0.0);
         let inp = EvalInput { t, y, p: &self.info.params, d, u: self.u };
         self.model.vars(&inp, &mut self.work, &mut self.when_vars);
-        let guards = self.model.table_guard_list();
-        let (g, (table, arg)) = (guards.get(k)?, self.info.table_args.get(k)?);
-        if self.info.table_args.len() != guards.len() || *table != g.table {
-            return None;
-        }
-        let k_t = g.table as usize;
-        let points = match self.info.table_axes.get(k_t) {
-            Some(ax) if !ax.is_empty() => ax.get(g.axis as usize)?,
-            _ => self.info.table_breaks.get(k_t)?,
-        };
-        let (lo, hi) = (*points.first()?, *points.last()?);
         let env = crate::info::ChannelEnv {
             t,
             vars: &self.when_vars,
             params: &self.info.params,
             model: self.model,
         };
-        Some((lo, hi, lsim_ir::eval::eval(arg, &env)))
+        let (lo, hi) = self.info.guard_range(self.model, k, |a| lsim_ir::eval::eval(a, &env))?;
+        Some((lo, hi, lsim_ir::eval::eval(&self.info.table_args[k].1, &env)))
     }
 
     /// At a step's end, the channels just sampled: how far past its data
     /// each table read outside it now is, kept when it is the furthest.
     fn track_outside(&mut self, t: f64) {
         for k in 0..self.outside_since.len() {
-            if self.outside_since[k].is_none() {
-                continue;
+            if self.outside_since[k].is_some() {
+                self.track_one(k, t);
             }
-            let Some((lo, hi, a)) = self.guard_reading(k, t) else { continue };
-            let edge = if a < lo {
-                lo
-            } else if a > hi {
-                hi
-            } else {
-                continue;
-            };
-            let far = &mut self.outside_far[k];
-            if far[0].is_nan() || (a - edge).abs() > (far[0] - far[1]).abs() {
-                *far = [a, edge, t];
-            }
+        }
+    }
+
+    /// [`Loop::track_outside`] for guard `k`.
+    fn track_one(&mut self, k: usize, t: f64) {
+        let Some((lo, hi, a)) = self.guard_reading(k, t) else { return };
+        let edge = if a < lo {
+            lo
+        } else if a > hi {
+            hi
+        } else {
+            return;
+        };
+        let far = &mut self.outside_far[k];
+        if far[0].is_nan() || (a - edge).abs() > (far[0] - far[1]).abs() {
+            *far = [a, edge, t];
         }
     }
 
@@ -2624,7 +2608,16 @@ impl Loop<'_> {
         let guards = self.model.table_guard_list();
         for (k, g) in guards.iter().enumerate() {
             match dirs.get(nr + k).copied().unwrap_or(0) {
-                -1 if g.outside != lsim_ir::table::Outside::Error => self.leave_table(k, t, g)?,
+                -1 if g.outside != lsim_ir::table::Outside::Error => {
+                    self.leave_table(k, t, g)?;
+                    // (an axis whose sheets cover different ranges: its
+                    // range here, at the step's end, its channels sampled,
+                    // where a long step leaves no other end outside)
+                    if self.model.table_interp(g.table).is_some_and(|t| t.has_own(g.axis as usize))
+                    {
+                        self.track_one(k, t);
+                    }
+                }
                 1 => {
                     if let Some(t0) = self.outside_since[k].take() {
                         self.outside_total[k].0 += t - t0;
@@ -2718,7 +2711,20 @@ impl Loop<'_> {
             // (the value read and the axis's data, where the run knows them:
             // the app says them in the user's units)
             let read = match self.reading.take() {
-                Some((lo, hi, a)) => format!(" (read at {a}; its data {lo} to {hi})"),
+                Some((lo, hi, a)) => {
+                    // (where its sheets cover different ranges: those the
+                    // read's sheets cover, and the axis's whole range)
+                    let points = self.info.table_points(g.table, g.axis as usize);
+                    let whole = (points.first(), points.last());
+                    match whole {
+                        (Some(w0), Some(w1)) if (*w0, *w1) != (lo, hi) => {
+                            format!(
+                                " (read at {a}; its data {lo} to {hi} there, {w0} to {w1} in all)"
+                            )
+                        }
+                        _ => format!(" (read at {a}; its data {lo} to {hi})"),
+                    }
+                }
                 None => String::new(),
             };
             return Err(SolveError::TableOutside {
@@ -5758,7 +5764,15 @@ fn run_watched<'a>(
                 report.warnings.push(words.clone());
             }
             let [furthest, edge, t_furthest] = lp.outside_far[k];
-            let (lo, hi) = lp.guard_reading(k, t_end).map_or((f64::NAN, f64::NAN), |r| (r.0, r.1));
+            // (the axis's first and last point: where its sheets cover
+            // different ranges, the edge is the one its read's sheets had)
+            let points = info.table_points(g.table, g.axis as usize);
+            let (lo, hi) = lp.guard_reading(k, t_end).map_or((f64::NAN, f64::NAN), |_| {
+                (
+                    points.first().copied().unwrap_or(f64::NAN),
+                    points.last().copied().unwrap_or(f64::NAN),
+                )
+            });
             report.table_outside.push(crate::TableOutside {
                 table: name,
                 axis: g.axis,

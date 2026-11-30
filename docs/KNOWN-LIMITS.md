@@ -109,9 +109,12 @@ code. A test in the repository records each as an expected failure
   losses. A battery near its *Minimum SOC* or full gives and takes less as
   it nears the limit (within about 10 ms of charge), as the older engine
   did over its step, and nothing from 10⁻⁷ % of it.
-- **A model whose loss map has sheets of different range is refused**
-  (`BLOCK`): the older engine counted a read outside the narrowest range,
-  the new engine watches the widest.
+- **A map whose sheets cover different ranges is judged against the
+  sheets each read uses**: a read is past the data only where a sheet it
+  uses is read past that sheet's own range. The older engine counted any
+  read outside the narrowest range of all the sheets, so it counts more
+  time past the data, and on an axis set to Error stops runs that read
+  only real data.
 - **A shaft whose parts together have no inertia is refused by Data
   Checks**, naming its parts: the new engine cannot work out how fast it
   turns (`SINGULAR-LOOP`), where the older engine lumped every inertia
@@ -868,10 +871,10 @@ minimum or an average, for example from the CSV export, or put the
   watch of an axis set to Error has no such margin, though: a motor held
   exactly at the last speed of such an axis can stop the run
   (`NEW-FAILED`). A 2-D table whose sheets do not all cover the same range
-  of their second axis is refused by the new engine's import (`BLOCK`,
-  shown as `NEW-FAILED`; quick mode `QUICK-FAILED`), as the older engine
-  counted a read outside the narrowest range and the engine's watch is at
-  the widest. A Driving Task's or a Road Profile's profile run past its
+  of their second axis is watched at the range of the sheets each read
+  uses (where it crosses to a sheet that does not cover it, an axis set to
+  Error stops the run there), where the older engine counted a read
+  outside the narrowest range of all its sheets. A Driving Task's or a Road Profile's profile run past its
   end is not judged, and a note with the code `NEW-TABLE-NOT-JUDGED` says
   so.
   Its Driver's Traction Command is the recuperation it asks for, and the

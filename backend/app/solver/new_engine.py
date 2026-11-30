@@ -1565,13 +1565,15 @@ def _tables(ctx, run, messages: list[SimMessage]) -> list:
             key = rule.key(ctx.params(el_id))
         m = ctx.maps.get((el_id, key))
         rng = m.ranges[axis] if m is not None and axis < len(m.ranges) else None
-        shown = _to_today(rec, rng)
+        # (an uneven axis: its record's edge is the sheets' own; the scale
+        # from its whole range, the widest its sheets span)
+        shown = _to_today(rec, m.span, whole=True) if _uneven(m, axis) else _to_today(rec, rng)
         if el_id in ctx.engines and key == "drag_torque" and _finite(rec["furthest"]) and (
                 shown(float(rec["edge"])) >= (top := ctx.engines[el_id].speed_use.edge) * (1 - 1e-9)
                 and shown(float(rec["furthest"])) <= top * (1 + ENGINE_REV_BAND) * (1 + 1e-6)):
             continue  # in its rev limiter's band: today's limiter books it at its maximum speed
         if m is not None and axis < len(m.bounds) and (m.bounds[axis] is None or (
-                _finite(rec["furthest"]) and m.edge(axis, shown(float(rec["furthest"]))) is None)):
+                _finite(rec["furthest"]) and not _past(m, axis, rec, shown))):
             continue
         groups.setdefault((el_id, key, axis), []).append((rec, shown))
     for (el_id, key, axis), got in groups.items():
@@ -1603,8 +1605,9 @@ def _tables(ctx, run, messages: list[SimMessage]) -> list:
         if at is not None:
             # today's engine reads it elsewhere (only in a branch, or at
             # another point): the furthest point and the first are today's
-            use.value, use.t, first = at
-            use.edge = m.edge(axis, use.value)
+            # (an uneven axis: the edge of the sheets that read used)
+            use.value, use.t, first = at[:3]
+            use.edge = at[3] if len(at) > 3 else m.edge(axis, use.value)
         how = ("its edge slope is extended" if m is not None and axis < len(m.linear)
                and m.linear[axis] else "its edge value is held")
         name = m.name if m is not None else f"'{ctx.model.elements[el_id].label}' {key}"
@@ -1622,6 +1625,9 @@ def _stretches(run, rec, axis: int, m, shown: Callable[[float], float]) -> int:
     reads = [r["values"] for r in run.table_reads if r["table"] == rec["table"] and r["axis"] == axis]
     if m is None or not reads:
         return 1
+    if _uneven(m, axis):
+        past = [any(e[k] is not None for e in _read_edges(run, rec["table"])) for k in range(len(reads[0]))]
+        return sum(1 for k, p in enumerate(past) if p and (k == 0 or not past[k - 1]))
     past = [any(m.edge(axis, shown(float(r[k]))) is not None for r in reads) for k in range(len(reads[0]))]
     return sum(1 for k, p in enumerate(past) if p and (k == 0 or not past[k - 1]))
 
@@ -1639,6 +1645,9 @@ def _held_at_zero(ctx, run) -> None:
         if m is None or 1 not in m.error_axes or m.edge(1, 0.0) is None:
             continue
         held = run.engine_channels.get(f"{_ident(el_id)}.t_limited")
+        if _uneven(m, 1) and held is not None and len(held) and float(held[-1]) > 0.0 and \
+                not _held_past_zero(run, el_id):
+            continue  # (held only where the sheets it read reach 0 N·m)
         if held is not None and len(held) and float(held[-1]) > 0.0:
             raise TableError(f"{m.name}: read at 0 N·m, outside its data, where its supply first held it "
                              f"back ({float(held[-1]):.3g} s held in all), on its torque axis, which is "
@@ -1673,16 +1682,21 @@ def _merged(got: list) -> tuple[dict, Callable[[float], float]]:
             "first": min(firsts) if firsts else rec["first"]}, shown
 
 
-def _to_today(rec, rng: Optional[tuple[float, float]]) -> Callable[[float], float]:
+def _to_today(rec, rng: Optional[tuple[float, float]], whole: bool = False) -> Callable[[float], float]:
     """A value of a table record's axis, in the engine's unit, in today's
     (rng: today's data range on that axis): a scale, from the edge the
     record lies past (the engine pads a table only past an end its argument
     never reaches, so that edge is a point of today's data too), else from
-    the ends they share; a temperature axis the engine reads in °C too."""
+    the ends they share; a temperature axis the engine reads in °C too.
+    whole: rng is the axis's whole range (a map whose sheets cover
+    different ranges, Map.span), and the edge the sheets' own: the scale
+    from the ends."""
     if rng is None:
         return lambda x: x
     lo, hi, edge = rec["lo"], rec["hi"], rec["edge"]
-    for e, r in ((edge, rng[0] if edge == lo else rng[1]), (hi, rng[1]), (lo, rng[0])):
+    pairs = ((hi, rng[1]), (lo, rng[0])) if whole else (
+        (edge, rng[0] if edge == lo else rng[1]), (hi, rng[1]), (lo, rng[0]))
+    for e, r in pairs:
         if _finite(e) and e != 0:
             k = r / e
             return lambda x: x * k
@@ -1753,7 +1767,8 @@ def _stopped(e: Exception, case, model, ctx, built) -> Optional[tuple[float, str
                    f"mean anything: look for a division by zero, a square root or logarithm of a "
                    f"negative number, or a block (a Script, say) that returns NaN."), True
     got = re.search(r"the table '([^']+)' was read outside its data on its (\w+) axis"
-                    r"(?: \(read at ([-+0-9.eE]+|NaN|inf); its data ([-+0-9.eE]+) to ([-+0-9.eE]+)\))?",
+                    r"(?: \(read at ([-+0-9.eE]+|NaN|inf); its data ([-+0-9.eE]+) to ([-+0-9.eE]+)"
+                    r"(?: there, ([-+0-9.eE]+|-?inf) to ([-+0-9.eE]+|inf) in all)?\))?",
                     text)
     words = None
     if got:
@@ -1768,7 +1783,14 @@ def _stopped(e: Exception, case, model, ctx, built) -> Optional[tuple[float, str
             lo, hi = m.ranges[axis]
             use = uses[axis]
             value = ""
-            if got.group(3) is not None:
+            if got.group(3) is not None and got.group(6) is not None and _uneven(m, axis) and m.span:
+                # (its sheets cover different ranges: those of the sheets it
+                # read there, scaled as the axis's whole range is today's)
+                a, elo, ehi, w0, w1 = (float(got.group(k)) for k in (3, 4, 5, 6, 7))
+                k = m.span[1] / w1 if math.isfinite(w1) and w1 != 0 else (
+                    m.span[0] / w0 if math.isfinite(w0) and w0 != 0 else 1.0)
+                lo, hi, value = elo * k, ehi * k, f" {a * k:.6g} {use.unit}"
+            elif got.group(3) is not None:
                 a, elo, ehi = (float(got.group(k)) for k in (3, 4, 5))
                 shown = lo + (a - elo) * (hi - lo) / (ehi - elo) if ehi != elo else a
                 value = f" {shown:.6g} {use.unit}"
@@ -1970,6 +1992,21 @@ def _branch_share(ctx, run, rec, el_id: str, key: str, axis: int, shown: Callabl
         # test): the time it is past the data, each point to the next
         ts, cols = tr["times"], {u: tr[n] for u, n in names.items()}
         hits = []
+        if _uneven(m, axis):
+            # (judged as the new engine judges it: against the range of the
+            # sheets today's read uses, in the engine's units)
+            outer = rule.axes[0][1]
+            points = [{u: c[k] for u, c in cols.items()} for k in range(len(ts) - 1)]
+            xs = [today(v, top) for v in points]
+            x0 = [math.nan if x is None else _num(outer(v, top)) for v, x in zip(points, xs)]
+            for k, (x, e) in enumerate(zip(xs, _sheet_edges(run, rec["table"], x0, xs))):
+                if x is not None and e is not None:
+                    hits.append((k, shown(x), shown(e)))
+            if not hits:
+                return f"{why}: never past its data on the run's trace", 0.0, None
+            held = sum(ts[k + 1] - ts[k] for k, _, _ in hits)
+            k, x, e = max(hits, key=lambda r: abs(r[1] - r[2]))
+            return why, held / float(rec["total"]), (x, ts[k], ts[hits[0][0]], e)
         for k in range(len(ts) - 1):
             x = today({u: c[k] for u, c in cols.items()}, top)
             if x is not None and m.edge(axis, shown(x)) is not None:
@@ -1981,17 +2018,26 @@ def _branch_share(ctx, run, rec, el_id: str, key: str, axis: int, shown: Callabl
         return why, held / float(rec["total"]), (x, ts[k], ts[hits[0][0]])
     reads = [r["values"] for r in run.table_reads if r["table"] == rec["table"] and r["axis"] == axis]
     out, read, same = [], [], True
+    uneven = _uneven(m, axis)
     try:
         cols = {n[len(prefix) + 1:]: v for n, v in ch.items() if n.startswith(prefix + ".")}
         times = [float(t) for t in run.times]
+        engine_edges = _read_edges(run, rec["table"]) if uneven and reads else None
         for k in range(len(times) if reads else 0):
             xs = tuple(float(r[k]) for r in reads)
-            if all(m.edge(axis, shown(x)) is None for x in xs):
+            if (all(e[k] is None for e in engine_edges) if uneven
+                    else all(m.edge(axis, shown(x)) is None for x in xs)):
                 continue
             out.append(k)
-            x = today({n: float(c[k]) for n, c in cols.items()}, top)
-            if x is not None and m.edge(axis, shown(x)) is not None:
-                read.append((k, shown(x)))
+            v = {n: float(c[k]) for n, c in cols.items()}
+            x = today(v, top)
+            if uneven:
+                e = None if x is None else _sheet_edges(run, rec["table"], [_num(rule.axes[0][1](v, top))], [x])[0]
+                if e is not None:
+                    read.append((k, shown(x), shown(e)))
+                    same = same and all(r == x for r in xs)
+            elif x is not None and m.edge(axis, shown(x)) is not None:
+                read.append((k, shown(x), None))
                 same = same and all(e == x for e in xs)
     except (KeyError, IndexError, TypeError, ValueError):
         return "", 1.0, None
@@ -2002,8 +2048,73 @@ def _branch_share(ctx, run, rec, el_id: str, key: str, axis: int, shown: Callabl
         return why, 0.0, None
     if len(read) == len(out) and same:
         return why, 1.0, None
-    k, x = max(read, key=lambda r: abs(r[1] - m.edge(axis, r[1])))
-    return why, len(read) / len(out), (x, times[k], times[read[0][0]])
+    k, x, e = max(read, key=lambda r: abs(r[1] - (m.edge(axis, r[1]) if r[2] is None else r[2])))
+    return why, len(read) / len(out), (x, times[k], times[read[0][0]]) + ((e,) if uneven else ())
+
+
+def _uneven(m, axis: int) -> bool:
+    """A map's axis whose sheets cover different ranges (Map.uneven): the new
+    engine judges a read of it against the range of the sheets it uses
+    with a nonzero weight, not today's narrowest range."""
+    return m is not None and axis == 1 and getattr(m, "uneven", False)
+
+
+def _num(x) -> float:
+    return math.nan if x is None else float(x)
+
+
+def _sheet_edges(run, table: str, outer: list, inner: list) -> list:
+    """For reads of a table's second axis at (outer, inner) (the engine's
+    units): the edge of the range the sheets each read uses cover that it
+    lies past (as the engine's guard: float noise at an edge is inside), or
+    None inside (also where a value is unknown)."""
+    got = run.table_range(table, 1, [[_num(x) for x in outer]])
+    if got is None:
+        return [None] * len(inner)
+    out = []
+    for x, lo, hi in zip(inner, *got):
+        tol = 1e-9 * max([abs(v) for v in (lo, hi) if math.isfinite(v)] or [0.0])
+        if x is None or not (math.isfinite(lo) or math.isfinite(hi)) or x != x:
+            out.append(None)
+        else:
+            out.append(lo if x < lo - tol else hi if x > hi + tol else None)
+    return out
+
+
+def _read_edges(run, table: str) -> list:
+    """Each of the engine's reads of a table's second axis at the run's
+    output points (run.table_reads, one for each place a part reads it,
+    its first axis's read just before it): _edges at each point."""
+    entries = [r for r in run.table_reads if r["table"] == table]
+    return [_sheet_edges(run, table, list(a["values"]), [float(x) for x in b["values"]])
+            for a, b in zip(entries, entries[1:]) if a["axis"] == 0 and b["axis"] == 1]
+
+
+def _past(m, axis: int, rec, shown: Callable[[float], float]) -> bool:
+    """Whether a table record's furthest point is past the data (not float
+    noise at an edge, Map.bounds): on an uneven axis, past the edge of the
+    sheets the read used (the record's edge), as the engine's guard."""
+    if not _uneven(m, axis):
+        return m.edge(axis, shown(float(rec["furthest"]))) is not None
+    f, e = float(rec["furthest"]), float(rec["edge"])
+    return _finite(e) and abs(f - e) > 1e-9 * max(abs(float(rec["lo"])), abs(float(rec["hi"])), abs(e))
+
+
+def _held_past_zero(run, el_id: str) -> bool:
+    """Whether an E-Motor whose supply held it back was then read at 0 N·m
+    past the range of the loss map's sheets at its speed (an uneven torque
+    axis: _held_at_zero), on the run's trace: where the time it was held
+    grew. True where the run has no trace to tell."""
+    tr = _Listed(getattr(run, "trace", None))
+    p = _ident(el_id)
+    names = (f"{p}.t_limited", f"{p}.wa")
+    if not all(n in tr.trace for n in names):
+        return True
+    held, wa = tr[names[0]], tr[names[1]]
+    at = [float(wa[k]) for k in range(1, len(held)) if float(held[k]) > float(held[k - 1])]
+    table = next((r["table"] for r in run.table_outside if r["table"].endswith(".power_loss")
+                  and r["part"] == el_id), f"{p}.power_loss")
+    return any(e is not None for e in _sheet_edges(run, table, at, [0.0] * len(at)))
 
 
 # the codes of the path's notes on a run it ran: what of it the verdict does

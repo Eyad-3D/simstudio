@@ -74,8 +74,9 @@ past an end its argument never reaches), and at each event too, so a
 read an event moves past the data at once (a hybrid's control unit
 setting its E-Motor's torque at a tick) is booked or stops the run as
 today's; a table of one point is a
-constant and float noise at an edge is inside, as today's; a 2-D table
-whose sheets cover different ranges is refused (BLOCK). Script blocks run
+constant and float noise at an edge is inside, as today's; a table whose
+sheets cover different ranges (any number of axes) is watched at the
+range of the sheets each read uses, not today's narrowest. Script blocks run
 on the path in today's worker (and, as on today's engine, an AI agent's or
 a command-line run holds them and FMU parts to step 6's OS sandbox with no
 approval, or is refused: merged 10 November 2026); the choice of their runner is brought to the

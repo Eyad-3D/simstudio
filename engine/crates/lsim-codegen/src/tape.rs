@@ -46,6 +46,8 @@ pub(crate) enum Op {
     TabN(u32, u32, u32, u32),
     /// dst, table, axis, x
     Guard(u32, u32, u32, u32),
+    /// dst, table, axis, the arguments' list ([`Tape::lists`]) up to it
+    GuardAt(u32, u32, u32, u32),
 }
 
 /// A recorded function.
@@ -195,6 +197,12 @@ impl Emit for Recorder {
     fn table_guard(&mut self, k: u32, axis: u32, x: u32) -> u32 {
         self.push(|r| Op::Guard(r, k, axis, x))
     }
+
+    fn table_guard_at(&mut self, k: u32, axis: u32, args: &[u32]) -> u32 {
+        self.lists.push(args.to_vec());
+        let list = self.lists.len() as u32 - 1;
+        self.push(|r| Op::GuardAt(r, k, axis, list))
+    }
 }
 
 /// What a tape reads and writes.
@@ -310,6 +318,11 @@ impl Tape {
                 }
                 Op::Guard(d, k, axis, x) => {
                     r[d as usize] = tables.get(k as usize).guard(axis as usize, r[x as usize])
+                }
+                Op::GuardAt(d, k, axis, list) => {
+                    let at: Vec<f64> =
+                        self.lists[list as usize].iter().map(|&x| r[x as usize]).collect();
+                    r[d as usize] = tables.get(k as usize).guard_at(axis as usize, &at)
                 }
             }
         }

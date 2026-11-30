@@ -368,40 +368,91 @@ def test_a_table_of_one_point_is_a_constant_as_today(new, monkeypatch, case_id):
         assert not [t for t in _texts(result) if "drag_torque" in t or "Drag Torque" in t]
 
 
-def _uneven_sheets():
+def _uneven_sheets(outside=None):
     """The BEV's Power Loss map with its sheet at 0 1/min from 50 N·m, the
-    others from 0."""
+    others from 0 (its axes as the example sets them, or ``outside``)."""
     proj = load_example("bev-car")
     motor = next(e for e in proj.systems[0].elements if e.id == "el-motor")
     loss = motor.parameterOverrides["power_loss"]
     loss["0"] = {k: v for k, v in loss["0"].items() if float(k) >= 50.0}
+    if outside:
+        motor.tableOutside = {**(motor.tableOutside or {}), "power_loss": [outside, outside]}
     return proj
 
 
-def test_sheets_of_different_ranges_are_refused_with_a_code(monkeypatch):
-    """A Power Loss map whose sheet at 0 1/min starts at 50 N·m, the others
-    at 0: today's engine counts a read outside the narrowest range, which
-    the new engine's watch of the grid's edges cannot; the import refuses
-    it (BLOCK), and the case fails with NEW-FAILED, in the map's own
-    numbers."""
-    monkeypatch.delenv(new_engine.ENV_VAR, raising=False)
-    result = simulate(_uneven_sheets(), "case-city")
-    first = result.messages[0].text
-    assert result.status == "failed" and (first.startswith("Not run: ") and "[NEW-FAILED" in first), first
-    assert "do not all cover the same range" in first, first
-    # in the map's own numbers (before: the engine's padded range, -310 N·m)
-    assert "(50 to 310 on every sheet, 0 to 310 on some)" in first, first
+def _seconds_past(result):
+    """The time the run counts the E-Motor's Power Loss map past its data."""
+    [s] = [float(m) for t in _texts(result, "warning")
+           for m in re.findall(r"past its 'Power Loss \(Motor \+ Inverter\)' table for ([0-9.]+) s", t)]
+    return s
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "NEW-FAILED: the new engine's import refuses a map whose sheets cover different ranges "
-    "(BLOCK), which today's engine runs; until the switch the case fell back to today's engine. "
-    "A defect of the new path, open."))
 def test_sheets_of_different_ranges_run_as_today(monkeypatch):
+    """A Power Loss map whose sheet at 0 1/min starts at 50 N·m, the others
+    at 0, its torque axis on Error as the example has it: both engines stop
+    the run at its start, the motor at rest read at a torque below 50 N·m
+    on the sheet at 0 1/min alone (before: the new engine's import refused
+    the map, NEW-FAILED)."""
     proj = _uneven_sheets()
     today = _today(proj, "case-city", monkeypatch)
     result = simulate(proj, "case-city")
-    assert result.engine == "new" and result.status == today.status, _texts(result)
+    # (a failed run names no engine: the new engine's note says it ran there)
+    assert "Run on the new engine." in _texts(result, "info"), _texts(result)
+    assert result.status == today.status == "failed", _texts(result)
+    [error] = _texts(result, "error")
+    assert "is outside its data (50 to 310 N·m)" in error and "(Error)" in error, error
+
+
+@pytest.mark.parametrize("outside", ["clamp", "linear"])
+def test_sheets_of_different_ranges_are_judged_against_the_sheets_a_read_uses(outside, monkeypatch):
+    """The same map, its axes on Clamp (or Linear): the new engine counts a
+    read past the data only where a sheet it uses with a nonzero weight is
+    read past its own range, here the sheet at 0 1/min, used below 1000
+    1/min, below 50 N·m: 27 s. Today's engine counts every read below 50
+    N·m, at any speed, the narrowest range of all sheets: 540 s of the 600 s
+    run. Not today's verdict (the times and what follows from them differ),
+    by the owner's rule: a read that uses only real data is not outside."""
+    proj = _uneven_sheets(outside)
+    result = simulate(proj, "case-city")
+    assert result.engine == "new" and result.status == "warning", _texts(result)
+    today = _today(proj, "case-city", monkeypatch)
+    ours, theirs = _seconds_past(result), _seconds_past(today)
+    assert theirs == 540.0 and 0.0 < ours < 60.0, (ours, theirs)
+    # counted only while the motor runs below 1000 1/min, where the sheet
+    # at 0 1/min is used
+    speed = next(c for c in result.channels if c.elementId == "el-motor" and c.portId == "sig_speed")
+    pts = speed.timeSeries
+    below = sum(b["t"] - a["t"] for a, b in zip(pts, pts[1:]) if abs(a["value"]) < 1000.0)
+    assert ours <= below + 1.0, (ours, below)
+    # the note names the edge of that sheet's own data
+    assert any("past the edge of its data (50 N·m)" in t for t in _texts(result, "info")), _texts(result)
+
+
+def test_a_read_of_sheets_of_different_ranges_is_outside_only_where_a_sheet_it_uses_is():
+    """The new engine's rule at single reads of that map (Run.table_range,
+    in its units: rad/s, N·m), beside today's (maps.Map, the narrowest
+    range): (a) at 1500 1/min, 20 N·m the sheets it uses (1000 and 2000
+    1/min) cover 20 N·m: inside on the new engine, outside today; (b) at 500
+    1/min the sheet at 0 1/min is used, from 50 N·m: outside on both; (c) at
+    0 1/min that sheet alone: outside on both."""
+    import lightsim_engine
+
+    from app import cycles
+    from app.solver.maps import Map, MapUse, parse_table2d
+
+    proj = _uneven_sheets("clamp")
+    built = lightsim_engine.build(new_engine.engine_project(proj).model_dump_json(), "case-city",
+                                  cycles_dir=str(cycles.DIR))
+    run = built.simulate(t_end=0.1)
+    rpm = 2 * math.pi / 60
+    lo, hi = run.table_range("el_motor.power_loss", 1, [[1500 * rpm, 500 * rpm, 0.0]])
+    new_outside = [not (lo[k] <= 20.0 <= hi[k]) for k in range(3)]
+    motor = next(e for e in proj.systems[0].elements if e.id == "el-motor")
+    uses = [MapUse("el-motor", "map", a, u, 0.0) for a, u in (("Speed", "1/min"), ("Torque", "N·m"))]
+    m = Map(parse_table2d(motor.parameterOverrides["power_loss"]), "loss", ["clamp", "clamp"], uses)
+    today_outside = [m.edge(1, 20.0) is not None] * 3  # (the narrowest range, whatever the speed)
+    assert new_outside == [False, True, True]
+    assert today_outside == [True, True, True]
 
 
 def test_a_cycle_run_past_its_end_is_not_judged_on_its_schedule(new, monkeypatch):

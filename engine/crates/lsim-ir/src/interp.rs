@@ -285,6 +285,9 @@ pub struct Table {
     first: [usize; 2],
     /// whether some argument is read by no varying axis
     any_ignored: bool,
+    /// per declared axis, the ranges of its own data ([`crate::table::TableAxis::own`];
+    /// empty: its first and last point everywhere)
+    own: Vec<Vec<(f64, f64)>>,
 }
 
 /// Runs `f` with a zeroed scratch of `n` values, on the stack for up to 16.
@@ -542,6 +545,11 @@ impl Table {
             deriv: false,
             first: [varying.first().copied().unwrap_or(0), varying.get(1).copied().unwrap_or(0)],
             any_ignored: varying.len() < dims,
+            own: if data.axes.iter().any(|a| !a.own.is_empty()) {
+                data.axes.iter().map(|a| a.own.clone()).collect()
+            } else {
+                vec![]
+            },
         };
         // (the values are row-major over the varying axes too: an axis of
         // one point has stride 0 in effect)
@@ -698,6 +706,7 @@ impl Table {
             && self.constant.to_bits() == other.constant.to_bits()
             && bits(&self.coef, &other.coef)
             && bits(&self.nodes, &other.nodes)
+            && self.own == other.own
             && bits(&self.slopes, &other.slopes)
             && axes(&self.ax, &other.ax)
             && axes(&self.guard_axes, &other.guard_axes)
@@ -1192,6 +1201,85 @@ impl Table {
     /// (within float noise of an edge counts as inside), negative outside.
     pub fn guard(&self, axis: usize, a: f64) -> f64 {
         self.guard_axes.get(axis).map_or(f64::NAN, |ax| ax.guard(a))
+    }
+
+    /// Whether axis `axis`'s data cover different ranges at different
+    /// points of the axes before it ([`crate::table::TableAxis::own`]): its guard then
+    /// reads every argument up to it ([`Table::guard_at`]).
+    pub fn has_own(&self, axis: usize) -> bool {
+        self.own.get(axis).is_some_and(|o| !o.is_empty())
+    }
+
+    /// The range axis `axis`'s data cover where the read at `args` (its
+    /// arguments, at least up to `axis`) is: the overlap of the ranges of
+    /// the points of the axes before it that the read uses with a nonzero
+    /// weight ([`crate::table::TableAxis::own`]). Along each axis before it, a read
+    /// between two points uses both, one exactly on a point that point
+    /// alone; past the data, held (Clamp) the edge point alone, continued
+    /// (Linear, Error) the edge pair. The axis's first and last point
+    /// where it has no ranges of its own; NaN where an argument is NaN.
+    pub fn range_at(&self, axis: usize, args: &[f64]) -> (f64, f64) {
+        if !self.has_own(axis) {
+            return self.range(axis);
+        }
+        // per axis before it: the first point used, how many (1 or 2), and
+        // the stride of its points in `own`
+        let mut used = vec![(0usize, 1usize, 0usize); axis];
+        let mut stride = 1;
+        for j in (0..axis).rev() {
+            let ax = &self.guard_axes[j];
+            let (x, p, n) = (args[j], &ax.pts, ax.pts.len());
+            if x.is_nan() {
+                return (f64::NAN, f64::NAN);
+            }
+            let (i, m) = if n < 2 {
+                (0, 1)
+            } else if x <= p[0] {
+                if x == p[0] || ax.outside == Outside::Clamp { (0, 1) } else { (0, 2) }
+            } else if x >= p[n - 1] {
+                if x == p[n - 1] || ax.outside == Outside::Clamp { (n - 1, 1) } else { (n - 2, 2) }
+            } else {
+                let i = ax.interval(x);
+                if x == p[i] { (i, 1) } else { (i, 2) }
+            };
+            used[j] = (i, m, stride);
+            stride *= n;
+        }
+        // every corner: one choice of point per axis before it
+        let (mut lo, mut hi) = (f64::NEG_INFINITY, f64::INFINITY);
+        let corners: usize = used.iter().map(|u| u.1).product();
+        for c in 0..corners {
+            let (mut rest, mut idx) = (c, 0);
+            for &(i, m, s) in &used {
+                idx += (i + rest % m) * s;
+                rest /= m;
+            }
+            let (a, b) = self.own[axis][idx];
+            lo = lo.max(a);
+            hi = hi.min(b);
+        }
+        (lo, hi)
+    }
+
+    /// The guard of axis `axis` at the read `args` (its arguments, at least
+    /// up to `axis`): [`Table::guard`] where the axis covers one range
+    /// everywhere; else positive inside the range the read's points cover
+    /// ([`Table::range_at`], within float noise of its larger end),
+    /// negative outside. Along the axes before it the range changes at
+    /// their points: the guard jumps there, and root finding locates the
+    /// jump as it locates a crossing.
+    pub fn guard_at(&self, axis: usize, args: &[f64]) -> f64 {
+        if !self.has_own(axis) {
+            return self.guard(axis, args[axis]);
+        }
+        let (lo, hi) = self.range_at(axis, args);
+        let x = args[axis];
+        if lo.is_nan() || x.is_nan() {
+            return f64::NAN;
+        }
+        let big = [lo, hi].iter().filter(|v| v.is_finite()).fold(0.0f64, |m, v| m.max(v.abs()));
+        let tol = 1e-9 * big;
+        (x - (lo - tol)).min((hi + tol) - x)
     }
 
     /// An axis's breakpoints.

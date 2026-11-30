@@ -1552,6 +1552,42 @@ impl RunInfo {
         name.map_or(ord.clone(), |n| format!("{ord} ({n})"))
     }
 
+    /// Table guard `k`'s axis's first and last data point where its read
+    /// is, `eval` giving the value of each argument of the read: where the
+    /// axis's data cover different ranges, the range the read's points
+    /// cover ([`lsim_ir::interp::Table::range_at`]), else its first and
+    /// last point. `None` where the run does not know them.
+    pub fn guard_range(
+        &self,
+        model: &dyn lsim_ir::runtime::ModelFunctions,
+        k: usize,
+        mut eval: impl FnMut(&lsim_ir::Expr) -> f64,
+    ) -> Option<(f64, f64)> {
+        let guards = model.table_guard_list();
+        let (g, (table, _)) = (guards.get(k)?, self.table_args.get(k)?);
+        if self.table_args.len() != guards.len() || *table != g.table {
+            return None;
+        }
+        let points = self.table_points(g.table, g.axis as usize);
+        let whole = (*points.first()?, *points.last()?);
+        let axis = g.axis as usize;
+        let Some(t) = model.table_interp(g.table).filter(|t| t.has_own(axis)) else {
+            return Some(whole);
+        };
+        // (the read's guards are one per axis, in order: those before it
+        // give the arguments before it)
+        let first = k.checked_sub(axis)?;
+        let mut args = Vec::with_capacity(axis + 1);
+        for j in 0..=axis {
+            let (gj, (tj, a)) = (guards.get(first + j)?, self.table_args.get(first + j)?);
+            if *tj != g.table || gj.axis as usize != j {
+                return Some(whole);
+            }
+            args.push(eval(a));
+        }
+        Some(t.range_at(axis, &args))
+    }
+
     /// The breakpoints of table `k` along `axis`, as the run has them (the
     /// model's own where they differ from the prepared ones:
     /// [`RunInfo::with_model_tables`]).

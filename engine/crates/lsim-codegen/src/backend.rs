@@ -191,6 +191,10 @@ pub(crate) trait Emit {
     fn table(&mut self, k: u32, args: &[Self::V], derivs: bool) -> (Self::V, Vec<Option<Self::V>>);
     /// Table `k`'s guard of axis `axis` at `x`.
     fn table_guard(&mut self, k: u32, axis: u32, x: Self::V) -> Self::V;
+    /// Table `k`'s guard of axis `axis` at the read's arguments `args` up
+    /// to it (an axis whose data cover different ranges:
+    /// [`lsim_ir::interp::Table::guard_at`]).
+    fn table_guard_at(&mut self, k: u32, axis: u32, args: &[Self::V]) -> Self::V;
 }
 
 fn mem() -> MemFlagsData {
@@ -429,5 +433,24 @@ impl Emit for Clif<'_, '_> {
         let ptr = self.table_ptr(k);
         let ax = self.b.ins().iconst(I64, axis as i64);
         self.call_symbol("lsim_tab_guard", &[ptr, ax, x])
+    }
+
+    fn table_guard_at(&mut self, k: u32, axis: u32, args: &[Value]) -> Value {
+        // (the arguments in a stack slot of the call's own, as `table`'s
+        // for three axes or more)
+        let ptr = self.table_ptr(k);
+        let n = args.len();
+        let ss = self.b.create_sized_stack_slot(StackSlotData::new(
+            StackSlotKind::ExplicitSlot,
+            (8 * n) as u32,
+            3,
+        ));
+        let at = self.b.ins().stack_addr(I64, ss, 0);
+        for (i, a) in args.iter().enumerate() {
+            self.b.ins().store(mem(), *a, at, (8 * i) as i32);
+        }
+        let ax = self.b.ins().iconst(I64, axis as i64);
+        let count = self.b.ins().iconst(I64, n as i64);
+        self.call_symbol("lsim_tab_guard_at", &[ptr, ax, at, count])
     }
 }

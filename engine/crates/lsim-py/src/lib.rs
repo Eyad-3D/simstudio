@@ -610,6 +610,49 @@ impl Run {
         Ok(out)
     }
 
+    /// The range table `table`'s axis `axis` covers where the run reads it
+    /// at `before`, the arguments of the axes before it (one sequence each,
+    /// of equal length, in the unit `table_outside` gives those axes in):
+    /// where the axis's data cover different ranges (a two-axis table whose
+    /// sheets do), the overlap of those the read uses with a nonzero weight
+    /// (`lsim_ir::interp::Table::range_at`), else its first and last point.
+    /// Two NumPy arrays, the range's start and end at each point; None for
+    /// a table the run's model does not have.
+    #[pyo3(signature = (table, axis, before))]
+    fn table_range<'py>(
+        &self,
+        py: Python<'py>,
+        table: &str,
+        axis: usize,
+        before: Vec<Vec<f64>>,
+    ) -> PyResult<Option<(Bound<'py, PyAny>, Bound<'py, PyAny>)>> {
+        use lsim_ir::runtime::ModelFunctions;
+        let model = &self.built.model;
+        let Some(k) = model.info.table_names.iter().position(|n| n == table) else {
+            return Ok(None);
+        };
+        let Some(t) = model.jit.table_interp(k as u32) else { return Ok(None) };
+        if axis >= t.dims() || before.len() != axis {
+            return Err(PyValueError::new_err(format!(
+                "table_range: {table} has {} axes; axis {axis} needs {axis} sequences before it",
+                t.dims()
+            )));
+        }
+        let n = before.first().map_or(1, Vec::len);
+        let (mut lo, mut hi) = (Vec::with_capacity(n), Vec::with_capacity(n));
+        let mut args = vec![0.0; axis + 1];
+        for i in 0..n {
+            for (j, b) in before.iter().enumerate() {
+                args[j] = b.get(i).copied().unwrap_or(f64::NAN);
+            }
+            let (a, b) = t.range_at(axis, &args);
+            lo.push(a);
+            hi.push(b);
+        }
+        let what = || format!("the ranges of {table}");
+        Ok(Some((copy(py, &lo, what)?, copy(py, &hi, what)?)))
+    }
+
     /// The events, in order: dicts with `t`, `label` and `kind`.
     #[getter]
     fn events<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyList>> {

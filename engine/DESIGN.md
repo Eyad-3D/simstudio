@@ -630,8 +630,16 @@ data: a table is padded only past an end its argument never reaches (a
 speed magnitude's 0, an SOC held to 0-1), so it is watched where today's
 engine reads past it; a single point, a constant today never reads
 outside, is held (Clamp) and spread 1 either side; a 2-D table whose
-sheets' inner ranges differ is refused, as today counts a read outside
-the narrowest and the grid's edges are the widest.
+sheets' inner ranges differ keeps each sheet's own range on that axis
+(`TableAxis::own`, per point of the grid of the axes before it, for any
+number of axes; a table of three or more axes whose objects have
+different breakpoints is read on the grid of all of them, each object by
+its own points). A read is outside where a sheet it uses with a nonzero
+weight is read past its own range (`interp::Table::range_at`); that
+axis's guard reads the arguments before it too, so it jumps where the read
+crosses one of their points, and root finding locates the jump as a
+crossing (today counted a read outside the narrowest range of all its
+sheets).
 
 ### 5.8 Shared types: what each package must do
 
