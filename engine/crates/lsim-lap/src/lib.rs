@@ -37,6 +37,7 @@
 //! current or voltage limits, its minimum SOC: [`battery_cause`]).
 
 use lsim_engine::Model;
+use lsim_engine::lsim_lib::blocks::motor::SPEED_BACK_ON;
 use lsim_fast::{PointMark, PointSolver};
 use std::collections::HashMap;
 
@@ -49,9 +50,6 @@ const V_MAX: f64 = 150.0;
 /// out (MOD-18): a car the motors hold at full load there is at its top
 /// speed in its gear
 const TOP_FADE: f64 = 0.02;
-/// as the E-Motor's SPEED_BACK_ON (lsim-lib): how far below its maximum
-/// speed a motor driven above it runs again
-const SPEED_BACK_ON: f64 = 1e-3;
 /// how far below its maximum speed a running motor is asked whether it
 /// would be off at this point too (recuperating, its wheels' slip is at most
 /// their μ over their slip stiffness)

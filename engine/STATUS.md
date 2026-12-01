@@ -1891,13 +1891,12 @@ at 0.974 of its top speed, or is off at 1.026), so the latch's memory is needed.
 
 **Open:**
 
-- **The energy pass can miss a latch's event.** On 2 of 126 laps of that car
-  braking into a corner about where its motor comes back under its top speed
-  (straight 32 and 38 m, 39 m radius), the pass's latch stays on at 0.988 of
-  the top speed (the lower threshold is 0.999) and the lap is not valid. The
-  event list has no "it may run again" at the pass's 0.01 s steps and no point
-  with the latch wrongly on at 0.001 s. lsim-fast's stepper, not touched here;
-  the cause is not found, nor whether any other run meets it.
+- **A clause whose condition becomes true across the join of two laps is
+  lost.** A run's first point fires no `when`. The all-wheel-drive car braking
+  at 6.2 m/s² and then held: driven whole, its latch clears at 24.05 and 24.00
+  m/s; in two runs joined where the acceleration jumps, it stays on (0.998 and
+  0.996 of the top speed, under the lower threshold). Found by a run in the
+  lost-event piece; needs the last run's conditions carried into the next.
 - **Not run:** three or more motors (whether they settle in each other's way), a
   hybrid (an engine driving a motor past its top speed), a motor past its top
   speed in a corner, laps after the first of several, a lap started over.
@@ -1905,6 +1904,24 @@ at 0.974 of its top speed, or is off at 1.026), so the latch's memory is needed.
   37.796, and the full-throttle search can land on the battery's low-voltage
   root (seen at 28.6 m/s: 52 V, 1 500 A, from a far start) and differs by up to
   0.023 m/s² on this car from a search started fresh (6.5e-7 on the FS car).
+
+## A located crossing fires (2 December 2026)
+
+lsim-fast's stepper dropped a `when` it had located. `locate` found the crossing
+in the step, the point was solved again, and where that read a hair on the other
+side (2.6e-12 for a motor's speed, by the Newton tolerance) the step was accepted
+whole, so the next one started with the condition already true. No step boundary
+is needed (the reading that a curvature sample was is wrong). Over the backend
+suite: 577 fast-mode runs, 189 679 crossings located, 14 071 lost (7.4 %) in 469
+runs, all laps; a mode's clause is set one step later (the "time held at its
+Output Power Limit" of the FS laps: 43 of 258 in the flying lap), a latch's is
+not. Quick mode's 18 runs (40 located), golden (no fast run) and lsim-fast's and
+lsim-project's Rust fast tests (203) lost none. On a model of one state and one
+iteration variable 6 to 10 % of 2 000 levels were lost, and non-strict clauses
+fired 81 twice; on a latch the old code's event count is wrong in 161 to 400 of
+400 runs. Fixed, with both (`lsim-fast/tests/stepper.rs`). The two placed laps
+are valid (0 of 126 with a long flag, 2 before). The FS rows move in late
+digits (CHANGES.md), the all-wheel-drive laps' flag counts and energies do.
 
 ## The lap profile on the engine: lap port, stage 2 (21 November 2026)
 

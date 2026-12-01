@@ -4101,7 +4101,17 @@ save most of those 10 ms in every run, sequential or not (a change to
   do not determine el_driver.cmd there`) and a solve that does not
   converge the slowest one; an event located at a step's end ends the
   step there (a crossing that reaches exactly 0 at a cycle's stop was
-  lost, and a step of no length after it stopped the run).
+  lost, and a step of no length after it stopped the run). A crossing the
+  step locates fires, whatever the point reads solved again: two solves of
+  one point agree to the Newton tolerance (1e-10), and at its crossing a value
+  is as near zero as that. (Taken from the second solve, a crossing that read
+  2.6e-12 on the other side was dropped, the step taken whole and the next one
+  started with its condition true: 7.4 % of 189 679 crossings over the backend
+  suite's 577 fast-mode runs, all in laps, none in the quick runs' 40; a mode's
+  is set one step later all the same, a latch's never was.) After it fires the
+  crossing counts as passed where a state reads it so within the noise it read
+  at the crossing, and a state farther on the other side is a return (a latch
+  that turns several times a step keeps its events: `lsim-fast/tests/stepper.rs`).
   `engine/judge/fast.py` is the outside judge of these runs (its README:
   the full dynamic run of each case, the battery-electric cars on every
   bundled cycle, and FASTSim on EPA's reference cars).

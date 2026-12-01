@@ -439,6 +439,24 @@ def test_a_braking_stretch_starts_with_the_latch_the_car_has_there(straight, rec
     assert not [f for f, _ in flags if f["part"] == "drv"]
 
 
+@pytest.mark.parametrize("straight", [32, 34, 38])
+def test_the_pass_finds_the_latchs_events_into_a_corner(straight, monkeypatch):
+    """The all-wheel-drive car brakes into a 39 m corner about where its front
+    motor comes back under its top speed, and holds there. The energy pass
+    finds the motor's event wherever it falls (a crossing it located used to be
+    dropped where the point, solved again, read 2.6e-12 on the other side: the
+    motor stayed off through the corner at 0.988 of its top speed, the rear
+    wheels past their grip over 59 points and the lap not valid)."""
+    table = {"0": 0, str(straight): 0, str(straight + 1): 1 / 39, str(straight + 60): 1 / 39,
+             str(straight + 61): 0, str(straight + 120): 0}
+    result, flags = _run_with_flags(_awd_car(table), monkeypatch)
+    assert result.status == "success", [m.text for m in result.messages]
+    assert max(n for _, n in flags) <= 1
+    w = _values(result, "mot2", "sig_speed")[straight + 3:straight + 50]
+    torque = _values(result, "mot2", "sig_torque")[straight + 3:straight + 50]
+    assert max(w) < 6500 and min(torque) > 0.0, (max(w), min(torque))
+
+
 def test_live_edits_reach_the_next_lap():
     """A live edit of the tyres' μ (1.5 to 1.0) sent while lap 1 of three
     is driven (the run reads its control at each lap's start: the second

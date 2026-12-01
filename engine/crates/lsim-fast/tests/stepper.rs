@@ -356,6 +356,144 @@ fn a_zero_crossing_is_located_and_its_clause_runs() {
     assert_eq!(dmin[3], 0.0);
 }
 
+/// How often each clause fires on [`cubic_dae`], whose z falls from 1 over
+/// 4 s: clause 0 at `c`, clause 1 a `gap` below it (None: far below, never),
+/// falling on z less its level or rising on the negative, strict or not;
+/// and z at the end.
+fn crossings(c: f64, gap: Option<f64>, dir: Direction, strict: bool, h: f64) -> ([usize; 2], f64) {
+    let mut m = cubic_dae();
+    m.layout.n_d = 2;
+    m.layout.n_roots = 2;
+    m.layout.n_whens = 2;
+    m.d0 = vec![0.0, 0.0];
+    let below = gap.unwrap_or(1e9);
+    let s = if dir == Direction::Falling { 1.0 } else { -1.0 };
+    m.roots = Box::new(move |i, out| {
+        out[0] = s * (i.y[1] - c);
+        out[1] = s * (i.y[1] - (c - below));
+    });
+    m.when = Some(Box::new(|_, fired, d| {
+        for k in 0..2 {
+            if fired[k] != 0.0 {
+                d[k] = 1.0;
+            }
+        }
+    }));
+    let traces = [Trace::new(vec![0.0, 4.0], vec![0.0, 0.0]).unwrap()];
+    let o = FastOptions { step: h, ..Default::default() };
+    let w = |k: usize| WhenInfo { crossing: k, direction: dir, strict, label: format!("{k}") };
+    let whens = [w(0), w(1)];
+    let mut p = FastProblem::new(&m, &[], &traces, &o);
+    p.whens = &whens;
+    let r = run(&p, &mut []).unwrap();
+    let n = |k: usize| r.events.iter().filter(|e| e.when == k).count();
+    ([n(0), n(1)], last(&r, 1))
+}
+
+/// A crossing the step locates fires, once, whatever the point solved again
+/// reads there: two solves of one point agree to the Newton tolerance only,
+/// and at its crossing a value is as near zero as that. (Before: of 2 000
+/// levels 118 to 191 were lost, the step accepted whole with the condition
+/// already true, and at non-strict clauses 81 fired twice.)
+#[test]
+fn a_located_crossing_fires_once_at_every_level() {
+    for dir in [Direction::Falling, Direction::Rising] {
+        for strict in [true, false] {
+            for h in [0.01, 0.1, 0.5] {
+                for k in 0..400 {
+                    let c = 0.2 + 0.75 * k as f64 / 400.0;
+                    let ([n, _], z) = crossings(c, None, dir, strict, h);
+                    if z < c {
+                        assert_eq!(n, 1, "{dir:?} strict {strict} step {h} level {c}");
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// Two clauses whose crossings are closer than the solve's tolerance both
+/// fire, each once, and the run does not chatter between them.
+#[test]
+fn crossings_closer_than_the_solves_tolerance_both_fire_once() {
+    for gap in [0.0, 1e-16, 1e-14, 1e-12, 1e-11, 1e-10, 1e-9, 1e-6] {
+        for k in 0..200 {
+            let c = 0.2 + 0.75 * k as f64 / 200.0;
+            let ([n0, n1], z) = crossings(c, Some(gap), Direction::Falling, true, 0.1);
+            if z < c - gap {
+                assert_eq!([n0, n1], [1, 1], "gap {gap} level {c}");
+            }
+        }
+    }
+}
+
+/// A latch between two levels that turns x' round, many times a step: every
+/// event is found, once, at its exact time (the x between the levels is
+/// crossed at speed 1). A crossing that went back for good is found again in
+/// the same step: one taken as passed for the step would stop at the first
+/// (1 and 1 events for 10).
+#[test]
+fn a_latch_fires_at_every_level_in_its_order() {
+    let x = |z: f64| z + z * z * z;
+    for (h, d) in [(0.5, 0.1), (0.5, 0.02), (0.1, 0.005), (0.01, 0.0012)] {
+        for k in 0..100 {
+            let lo = 0.3 + 0.5 * k as f64 / 100.0;
+            let hi = lo + d;
+            let mut m = Doubled::new(
+                1,
+                1,
+                2,
+                2,
+                Box::new(|i, out| {
+                    out[0] = 1.0 - 2.0 * i.d[0];
+                    out[1] = i.y[1] + i.y[1] * i.y[1] * i.y[1] - i.y[0];
+                }),
+                Box::new(|i, out| {
+                    out[0] = i.y[0];
+                    out[1] = i.y[1];
+                }),
+            );
+            m.layout.n_d = 1;
+            m.layout.n_roots = 2;
+            m.layout.n_whens = 2;
+            m.d0 = vec![0.0];
+            m.y0 = vec![x(lo), lo];
+            m.roots = Box::new(move |i, out| {
+                out[0] = i.y[1] - hi;
+                out[1] = i.y[1] - lo;
+            });
+            m.when = Some(Box::new(|_, fired, d| {
+                if fired[0] != 0.0 {
+                    d[0] = 1.0;
+                }
+                if fired[1] != 0.0 {
+                    d[0] = 0.0;
+                }
+            }));
+            let t_end = 3.0 * h;
+            let traces = [Trace::new(vec![0.0, t_end], vec![0.0, 0.0]).unwrap()];
+            let o = FastOptions { step: h, ..Default::default() };
+            let w = |crossing, direction, strict| WhenInfo {
+                crossing,
+                direction,
+                strict,
+                label: String::new(),
+            };
+            let whens = [w(0, Direction::Rising, false), w(1, Direction::Falling, true)];
+            let mut p = FastProblem::new(&m, &[], &traces, &o);
+            p.whens = &whens;
+            let r = run(&p, &mut []).unwrap();
+            let swing = x(hi) - x(lo);
+            assert_eq!(r.events.len(), (t_end / swing) as usize, "step {h} levels {lo} {hi}");
+            for (j, e) in r.events.iter().enumerate() {
+                assert_eq!(e.when, j % 2, "step {h} levels {lo} {hi}");
+                let exact = swing * (j + 1) as f64;
+                assert!((e.t - exact).abs() < 1e-8, "{} for {exact} at {lo} {hi}", e.t);
+            }
+        }
+    }
+}
+
 #[test]
 fn an_event_at_a_steps_end_ends_the_step() {
     // x' = d, d = 1 while v > 0: v falls from 2 m/s to 0 at t = 2 s, a
