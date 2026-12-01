@@ -1840,18 +1840,6 @@ the pass asks the Driver past full throttle, and kept only where the charge
 moves the profile by more than 1e-5 m/s: the FS laps never ask it, so
 they are not solved again.
 
-**Open: a motor past its own top speed.** A second motor driven past its
-top speed by another (test_lapsim's all-wheel drive: the front motor passes
-6 500 1/min at 24 m/s, the car goes on to 37.5 m/s) has the Driver 7 % past
-full throttle for 13 s and the rear wheels up to 113 N past their grip (57 N
-in the flag of 2.3 s that covers whole stretches), on main before this commit too, and its lap is marked not valid. Another cause:
-the charge moves its profile by 7e-8 m/s. Where the two passes differ there,
-the front motor's `over` latch is 1 in the energy pass (off, 0.5 N·m of
-drag) and 0 in the profile (on, no drag): the block sets it in an event, and
-the point solver behind the profile settles modes but runs no events. Not
-shown yet: that the latch alone explains the flags. This commit does not
-touch it.
-
 ## Corrections to the lap's slip and corners (2 December 2026)
 
 Points of the lap-slip report closed by a run or a change:
@@ -1882,6 +1870,41 @@ Points of the lap-slip report closed by a run or a change:
   to 0.94 on one braking stretch, the same torque); above, where the
   regeneration is capped at about 14.5 kW, it does not change (1.002 to
   1.007). That stretch: 4.3 % less; the whole lap's motor: 6.9 % less.
+
+## A lap follows its motors' latches (2 December 2026)
+
+The all-wheel-drive car of test_lapsim (front motor past its 6 500 1/min at
+24 m/s, the car on to 37.5 m/s) had the Driver 7 % past full throttle for 13 s
+and the rear wheels up to 113 N past their grip, its lap not valid. Cause: the
+front motor's latch past its top speed is set by an event, and the lap's point
+solver runs none, so the profile had it on (no drag) where the energy pass had
+it off. With the pass's latch and charge both in the point solver, walked along
+the lap, all 600 points agree in every compared variable. Fixed by settling the
+latch in lsim-lap (DESIGN.md section 10.1): the straight and braking from it
+into a 30 m corner are valid.
+
+Tried before and left: the motor's torque, power and drag passing from on to
+off over 0.1 % as a function of its speed. It cured the straight, but braking
+the car had the rear wheels 751 N past their grip over 4 points: one instant has
+two answers there (at 24.4 m/s and -9 m/s² the front motor recuperates 44 N·m
+at 0.974 of its top speed, or is off at 1.026), so the latch's memory is needed.
+
+**Open:**
+
+- **The energy pass can miss a latch's event.** On 2 of 126 laps of that car
+  braking into a corner about where its motor comes back under its top speed
+  (straight 32 and 38 m, 39 m radius), the pass's latch stays on at 0.988 of
+  the top speed (the lower threshold is 0.999) and the lap is not valid. The
+  event list has no "it may run again" at the pass's 0.01 s steps and no point
+  with the latch wrongly on at 0.001 s. lsim-fast's stepper, not touched here;
+  the cause is not found, nor whether any other run meets it.
+- **Not run:** three or more motors (whether they settle in each other's way), a
+  hybrid (an engine driving a motor past its top speed), a motor past its top
+  speed in a corner, laps after the first of several, a lap started over.
+- **A start with an extreme pedal guess** gave a level cap of 37.5 m/s for
+  37.796, and the full-throttle search can land on the battery's low-voltage
+  root (seen at 28.6 m/s: 52 V, 1 500 A, from a far start) and differs by up to
+  0.023 m/s² on this car from a search started fresh (6.5e-7 on the FS car).
 
 ## The lap profile on the engine: lap port, stage 2 (21 November 2026)
 

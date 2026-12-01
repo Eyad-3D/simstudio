@@ -393,6 +393,10 @@ solver: 0.4 s and 3.9 s). It is not a driving simulation:
   against the time-domain run's 282.63 kJ (+0.07 %). Before the lap's
   wheel turned with its slip (30 November 2026) it took the slip loss out
   of the drive force instead: 3.835 s (+3.5 %) and 275.10 kJ (−2.7 %).
+- On a car with a second motor past its top speed, a lap that brakes into a
+  corner just as that motor comes back under it can read *not valid* with the
+  rear wheels flagged through the corner: the energy pass can miss the moment
+  the motor may run again (seen on 2 of 126 such laps).
 - A lap does not run with a tyre that reaches its grip only at a slip of
   100 % or more (a *Friction Coefficient μ* as high as its *Slip
   Stiffness*, at any load): the run stops with a message naming the wheel.

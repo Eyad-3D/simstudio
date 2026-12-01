@@ -4239,7 +4239,25 @@ held at its top speed, in the motors' fading last 2 %): the whole lap's
 profile is solved again with each battery's charge along the lap as the pass
 found it (`LapOptions::charge`, at the track's points and between them
 linearly), one of the same `RESOLVES`. A lap that asks neither is not solved
-again, so its profile keeps the lap's start charge. The reports are a full run's code
+again, so its profile keeps the lap's start charge.
+
+An E-Motor past its maximum speed is off until it is 0.1 % under it: a latch
+with memory (`over`), set by events. The lap's point solver runs no events, so
+lsim-lap settles it at each point (`Car::settle`) with the motor's own two
+thresholds, and the lap model's text is the time-domain motor's. Past the upper
+one the motor is off. Recuperating, one instant can have two answers, the motor
+running (its wheels' slip takes it back under its maximum) and off (its drag,
+and its rotor's inertia pushing the wheel on), so no function of the instant
+can tell which: what came before decides. The forward pass follows the latch
+from the lap's start (`Car::latched`), and a braking stretch starts with the
+latch of the point where the car leaves the forward speeds, followed along the
+stretch (it may still pass the maximum there); where that changes an answer the
+backward pass is made again (at most LATCH_PASSES freely, then a motor that was
+off stays off, so the passes end). The settling solves from the point's own
+answer and puts the solver back after, so an answer does not depend on the
+points solved before it. A latch set on the solver is set in the start it falls
+back to as well (`PointSolver::set_discrete`), or a failing solve would put the
+old one back and answer. The reports are a full run's code
 (`new_engine._flows`, `_duty`, `reports.make_reports`, `references.hand_checks`)
 fed from each channel's integrals over the stretches (`stretch_integrals`),
 the per-part books of the energy pass (`Model::fast_energy_books`), each

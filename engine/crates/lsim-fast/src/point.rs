@@ -73,6 +73,16 @@ pub struct PointSolver<'a> {
     pub stats: PointStats,
 }
 
+/// Where a point solver stands ([`PointSolver::save`]).
+pub struct PointMark {
+    y: Vec<f64>,
+    d: Vec<f64>,
+    d_ref: Vec<f64>,
+    hinv: Vec<f64>,
+    zmag: Vec<f64>,
+    valid: bool,
+}
+
 impl<'a> PointSolver<'a> {
     /// A solver started at the consistent point `y0`, `d0` (its states are
     /// held there), with parameters `p`; `inputs` as
@@ -135,6 +145,42 @@ impl<'a> PointSolver<'a> {
     /// The states and iteration variables it holds (`y = [x; z]`).
     pub fn y(&self) -> &[f64] {
         &self.y
+    }
+
+    /// The discrete values.
+    pub fn d(&self) -> &[f64] {
+        &self.d
+    }
+
+    /// Sets discrete value `i` from now on (and in the start it falls back
+    /// to, which would otherwise put the old value back where the solve
+    /// fails from here).
+    pub fn set_discrete(&mut self, i: usize, value: f64) {
+        if i < self.d.len() && (self.d[i] != value || self.d_ref[i] != value) {
+            self.d[i] = value;
+            self.d_ref[i] = value;
+            self.valid = false;
+        }
+    }
+
+    /// Where the solver stands (its next solve starts there): given to
+    /// [`Self::restore`], as if what came between had not been solved.
+    pub fn save(&self) -> PointMark {
+        PointMark {
+            y: self.y.clone(),
+            d: self.d.clone(),
+            d_ref: self.d_ref.clone(),
+            hinv: self.hinv.clone(),
+            zmag: self.zmag.clone(),
+            valid: self.valid,
+        }
+    }
+
+    /// Back to where [`Self::save`] was taken; the variables last read stay
+    /// ([`Self::last_vars`]).
+    pub fn restore(&mut self, m: PointMark) {
+        (self.y, self.d, self.d_ref, self.hinv) = (m.y, m.d, m.d_ref, m.hinv);
+        (self.zmag, self.valid) = (m.zmag, m.valid);
     }
 
     /// Holds state `i` of `y` at `value` from now on (and in the start it
