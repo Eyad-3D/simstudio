@@ -4258,7 +4258,12 @@ thresholds; the lap model's motor keeps its latch, its text as it was. Past the
 upper one the motor is off. Recuperating, one instant can have two answers, the motor
 running (its wheels' slip takes it back under its maximum) and off (its drag,
 and its rotor's inertia pushing the wheel on), so no function of the instant
-can tell which: what came before decides. The forward pass follows the latch
+can tell which: what came before decides. So a motor that was not over and is
+not past its maximum runs whatever its off answer is, and that is not solved;
+the point only says that the history could matter there (`Car::asked`: near
+enough its maximum, recuperating), and the passes then follow the latch along
+that stretch. Only a motor past its maximum or one that was over is solved off.
+The forward pass follows the latch
 from the lap's start (`Car::latched`), and a braking stretch starts with the
 latch of the point where the car leaves the forward speeds, followed along the
 stretch (it may still pass the maximum there); where that changes an answer the

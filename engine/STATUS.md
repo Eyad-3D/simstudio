@@ -1923,6 +1923,20 @@ fired 81 twice; on a latch the old code's event count is wrong in 161 to 400 of
 are valid (0 of 126 with a long flag, 2 before). The FS rows move in late
 digits (CHANGES.md), the all-wheel-drive laps' flag counts and energies do.
 
+## The latches' cost (2 December 2026)
+
+Settling the latches made the FS endurance 13 % slower (10.3 to 11.7 s; the
+profile 5.9 to 7.4 s, the energy pass 2.3 s as before, the located crossings
+nothing): 111 040 of its 1 479 284 point solves were a motor's off answer at a
+braking probe, each with its derivatives taken anew. All but 8 256 decided only
+whether that stretch's history was followed, so a motor that was not over and is
+not past is not solved off any more. The 8 256 stay: a motor really 2.3 % past
+its maximum (in a corner, at the level's top speed), which the code before the
+latches answered running. The history is followed on every stretch where it
+could matter instead (3 845 points for 888). No figure moves:
+the FS laps' 104 figures and four charges, 35 test laps and 126 placed laps as
+text. 1.7 % slower than before the latches.
+
 ## The lap profile on the engine: lap port, stage 2 (21 November 2026)
 
 A lap's speed profile is computed from the engine's own model of the car

@@ -483,8 +483,11 @@ impl<'a> Car<'a> {
     fn at(&mut self, v: f64, a: f64, kappa: f64, sin_t: f64) -> Option<Vec<[f64; 3]>> {
         let at = prescribed(v.max(V_MIN), a, kappa, sin_t);
         self.s.solve(&at).ok()?;
-        let mark = self.settle(&at)?;
-        let x = self.s.sites();
+        let mut x = self.s.sites();
+        let (moved, mark) = self.settle(&at)?;
+        if moved {
+            x = self.s.sites();
+        }
         if let Some(mark) = mark {
             self.s.restore(mark);
         }
@@ -500,21 +503,29 @@ impl<'a> Car<'a> {
     /// speed (running, the wheel's slip takes the motor back under its
     /// maximum; off, the rotor's inertia pushes the wheel on): what came
     /// before decides (`Self::over`, set by the passes), also where the off
-    /// answer is above the upper threshold. Returns where the solver stood
-    /// before, if it moved: the next point starts there, so an answer does
-    /// not depend on the points solved before it.
-    fn settle(&mut self, at: &[(f64, f64); 3]) -> Option<Option<PointMark>> {
+    /// answer is above the upper threshold. So a motor that was not over and
+    /// is not past runs, whatever the off answer is: it is not solved, and
+    /// the point says only that what came before could decide it
+    /// (`Self::asked`). Returns whether other answers were solved (the limits
+    /// are then read again), and where the solver stood before, if it moved:
+    /// the next point starts there, so an answer does not depend on the
+    /// points solved before it.
+    fn settle(&mut self, at: &[(f64, f64); 3]) -> Option<(bool, Option<PointMark>)> {
         let mut first = None;
+        let mut solved_again = false;
         for k in 0..self.latches.len() {
             let (d, wa, wm) = self.latches[k];
             let (upper, lower) = self.thresholds(wm);
-            let w = self.s.vars()[wa];
+            // (a trial put back leaves its own variables read)
+            let vars = if solved_again { self.s.vars() } else { self.s.last_vars() };
+            let (w, pedal) = (vars[wa], vars[self.pedal]);
             let past = w > upper;
-            let both = w > self.s.params()[wm] * (1.0 - LATCH_TRY)
-                && (self.over[k] || self.s.last_vars()[self.pedal] < 0.0);
-            if !(past || both) {
+            let near = w > self.s.params()[wm] * (1.0 - LATCH_TRY);
+            if !(past || near && self.over[k]) {
+                self.asked |= near && pedal < 0.0;
                 continue;
             }
+            solved_again = true;
             let mark = self.s.save();
             self.s.set_discrete(d, 1.0);
             let solved = self.s.solve(at).is_ok();
@@ -532,7 +543,7 @@ impl<'a> Car<'a> {
             }
             first.get_or_insert(mark);
         }
-        Some(first)
+        Some((solved_again, first))
     }
 
     /// The upper and lower threshold of a motor's latch, its maximum speed
@@ -1979,7 +1990,8 @@ mod tests {
     /// Recuperating at 0.99994 of its motor's top speed a car has two
     /// answers, the motor running (its wheels' slip takes it under its
     /// maximum) and off; what came before decides, and the solver is left
-    /// where it was either way.
+    /// where it was either way. One that was not over runs, and the off
+    /// answer is not solved (most braking probes of a fast car are such).
     #[test]
     fn what_came_before_decides_between_a_running_motor_and_one_that_is_off() {
         let (model, parts) = fs_car_with(&mut |v| {
@@ -1996,7 +2008,9 @@ mod tests {
             car.over = vec![over];
             car.asked = false;
             let mark = car.s.save();
+            let solves = car.s.stats.solves;
             car.at(35.2694, -3.813, 0.0, 0.0).unwrap();
+            assert_eq!(car.s.stats.solves - solves, 1 + usize::from(over), "{over}");
             let t = car.s.last_vars()[i];
             car.s.restore(mark);
             assert!(car.asked && car.s.y() == y && car.s.d() == d, "{over}");
