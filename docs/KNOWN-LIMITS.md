@@ -393,6 +393,9 @@ solver: 0.4 s and 3.9 s). It is not a driving simulation:
   against the time-domain run's 282.63 kJ (+0.07 %). Before the lap's
   wheel turned with its slip (30 November 2026) it took the slip loss out
   of the drive force instead: 3.835 s (+3.5 %) and 275.10 kJ (−2.7 %).
+- A lap does not run with a tyre that reaches its grip only at a slip of
+  100 % or more (a *Friction Coefficient μ* as high as its *Slip
+  Stiffness*, at any load): the run stops with a message naming the wheel.
 - The lap holds each tyre's slip settled at each instant: it pays no torque
   for the slip changing. So its battery energy leaves out the energy that
   speeds the spinning parts (wheels, brakes, gears, the motor's rotor) up
@@ -403,7 +406,9 @@ solver: 0.4 s and 3.9 s). It is not a driving simulation:
   back more than they take, so the lap's *Energy per lap* is 2.15 % higher
   than a run that pays the settling would give, one whose battery gives the
   3.22 Wh (11.6 kJ) they take out of the corners and gets back the 6.78 Wh
-  (24.4 kJ) they give under braking. A time-domain run gets back less than
+  (24.4 kJ) they give under braking (both read from the speeds recorded at
+  the track's points, so they net −3.56 Wh, 3.7 % short of the books'
+  −3.69 Wh; recorded finer, they meet it). A time-domain run gets back less than
   all of that (brake heat, the regeneration's losses), which narrows the
   gap; if none of it came back, *Energy per lap* would be 1.9 % lower than
   such a run instead. Over the 75 m at μ 2.5 it is −0.17 Wh (−0.63 kJ,
@@ -456,7 +461,10 @@ solver: 0.4 s and 3.9 s). It is not a driving simulation:
   gives less than the lap's start assumed (its charge falls during the lap,
   and with it the most it can give), the rest of the lap is solved again
   from the car's state there, the battery held a further 0.5 % of its
-  charge lower each time, at most 3 times a lap; the run says so. Beyond
+  charge lower each time, at most 3 times a lap; the run says so. Where it
+  would push the pedal past full throttle (held at its top speed, the
+  motors' full load falls with the battery's voltage), the whole lap is
+  solved again with its charge along the lap, within the same 3 times. Beyond
   that, or where solving again cannot help (an empty battery), the lap's
   rows are marked not valid.
 

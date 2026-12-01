@@ -1414,7 +1414,7 @@ impl LapDrive {
     ) -> PyResult<Bound<'py, PyDict>> {
         let mut st = self.state.lock().map_err(|_| PyValueError::new_err("poisoned"))?;
         let track = lsim_lap::Track { kappa, sin_t, ds, closed };
-        let opt = lsim_lap::LapOptions { v_start, coast, more, stop, soc_drop: 0.0 };
+        let opt = lsim_lap::LapOptions { v_start, coast, more, stop, ..Default::default() };
         let t0 = std::time::Instant::now();
         let (model, params, parts, car) =
             (&self.built.model, &st.params.values, &self.parts, st.car.as_ref());
@@ -1587,7 +1587,7 @@ impl LapModel {
         let params =
             self.params.lock().map_err(|_| PyValueError::new_err("poisoned"))?.values.clone();
         let track = lsim_lap::Track { kappa, sin_t, ds, closed };
-        let opt = lsim_lap::LapOptions { v_start, coast, more, stop, soc_drop: 0.0 };
+        let opt = lsim_lap::LapOptions { v_start, coast, more, stop, ..Default::default() };
         let t0 = std::time::Instant::now();
         let built = Arc::clone(&self.built);
         let parts = self.parts.clone();

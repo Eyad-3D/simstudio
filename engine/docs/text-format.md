@@ -367,7 +367,8 @@ solver uses to judge its accuracy), `stateSelect` (below), `steady`. To
 bound a variable, write an `assert` in the equations. `steady = true` marks a
 quantity of a model solved one instant at a time (a lap case's tyre slip)
 whose rate is taken as 0 where the engine differentiates its equations
-(DESIGN.md §6); a model run forwards in time must not use it.
+(DESIGN.md §6); a model run forwards in time that uses it is refused
+(`STEADY-FORWARD`).
 
 Where parts are rigidly tied together (a pendulum's rod, a mechanism's
 joints, two inertias on one shaft), the engine chooses which of the

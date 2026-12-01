@@ -14,7 +14,7 @@ use lsim_ir::eval::{SliceEnv, eval};
 use lsim_ir::expr::{Builtin, Expr, c, call, der, name as n};
 use lsim_ir::{
     AliasTarget, ComponentDef, Diagnostic, EnergyDecl, InverseSpec, Library, PreparedModel,
-    Severity, Slot, SubDecl,
+    Severity, Slot, SubDecl, VarDecl,
 };
 use lsim_prep::{PrepOptions, Settings, prepare, prepare_with_report};
 
@@ -614,6 +614,28 @@ fn a_driver_output_something_else_still_needs() {
         "INVERSE-DRIVER-USED",
         &["brake", "driver"],
     );
+}
+
+/// A forward model with a variable marked `steady` is refused by name (its
+/// rate taken as 0, the run would be wrong without a word: w = v·(1 + s),
+/// w' + v' = 2, s = 0.1·t gives v(10) = 9.109 for 22/3); the inverse model
+/// prepares. Aliased to another variable, it is named all the same.
+#[test]
+fn a_steady_variable_outside_an_inverse_model() {
+    let mut top = bev();
+    top.vars.push(VarDecl { steady: true, ..var("slip", "1", "a tyre's slip") });
+    top.vars.push(var("twin", "1", "the same"));
+    top.equations.push(eq(n("slip"), c(0.1), "settled"));
+    top.equations.push(eq(n("twin"), n("slip"), "an alias"));
+    let d = prepare(&vehicle_library(), &top, &PrepOptions::default()).unwrap_err();
+    assert_eq!(d.iter().map(|d| d.code.as_str()).collect::<Vec<_>>(), ["STEADY-FORWARD"]);
+    assert_eq!(d[0].severity, Severity::Error);
+    assert!(d[0].message.starts_with("'slip' is marked steady"), "{}", d[0].message);
+    assert!(d[0].message.contains("solved one instant at a time"), "{}", d[0].message);
+    assert!(!d[0].message.contains("  "), "{}", d[0].message);
+    let s = spec(&["body.v"], &["motor.tau_cmd"]);
+    let inv = inverse_diagnostics(&top, &s);
+    assert!(inv.iter().all(|d| d.severity != Severity::Error), "{inv:#?}");
 }
 
 #[test]

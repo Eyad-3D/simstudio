@@ -964,7 +964,9 @@ Stage 1 implements steps 1–4, 6, 7 (simplified) and 11, and step 8 for
    place. Only a model solved one instant at a time may set it (a lap case's
    inverse model: lsim-lib's Wheel with `lap`): a forward run integrates what
    index reduction decides, and a rate taken as 0 there would integrate a
-   wrong speed. What the rate taken as 0 leaves out, the change of the
+   wrong speed (w = v·(1 + s), w' + v' = 2, s = 0.1·t: v(10) = 9.109 for
+   7.333), so preparing one is refused (`STEADY-FORWARD`, naming the
+   variable). What the rate taken as 0 leaves out, the change of the
    energy the variable moves, is booked on its own (§10.1).
 
    **`stateSelect`** (Modelica's, read from the text format and Base
@@ -4154,7 +4156,13 @@ model has no answer at counts as outside. The car is solved no slower than
 0.5 m/s (at rest the pedal moves nothing). The lap is held below the
 highest speed the model solves at on the level, the motors' top speed in
 their gear; a stretch the motors hold at full load in their last 2 %,
-where their torque fades out, is named top speed. Each stretch's limit is
+where their torque fades out, is named top speed. A corner can have a motor
+cap of its own under the level's (its inner driven wheel slips more than the
+outer one gains, with load sensitivity or an open differential, and turns
+the motors faster): told where a motor is at the speed it has at the level's
+cap and every wheel has grip left. It is named top speed, and not held as a
+tyres' cornering speed is, since the motors give no torque at it: the car
+settles under it, as on the level. Each stretch's limit is
 today's code with a finer cause: which axle (braking, traction), the
 brakes' torque, and for a motor held by its supply the battery's power cap
 (its window at its Output Power Limit less its margin) or which part of
@@ -4196,9 +4204,12 @@ ends' limits, which the speed trace carries (`Profile::fine`); elsewhere a
 stretch takes the mean of its ends' limits (Heun).
 
 The lap model's wheel turns faster than the road by its slip (slower
-braking), `ω·r = v·max(1 + slip, 0)`, and passes the tyre's torque `F·r`,
+braking), `ω·r = v·(1 + slip)`, and passes the tyre's torque `F·r`,
 so a motor at full torque pushes as hard as in a time-domain run and is
-read at the speed it turns; its slip is settled (§6), so the acceleration
+read at the speed it turns (the slip is held to ±μ/slip stiffness, and the
+import refuses a wheel whose μ reaches its slip stiffness, `LAP-SLIP`: at
+a slip of −1 the wheel would stand with its slip loss still booked, and
+past it turn back); its slip is settled (§6), so the acceleration
 of every spinning part is `a·(1 + slip)/r` times its ratio and nothing pays
 for the slip changing. The books carry that as an entry of their own
 (`FastBooks::settling`): every part whose stored energy reads only speeds
@@ -4222,7 +4233,13 @@ before it (`cut`, `splice`), with the battery's charge taken 0.5 % lower each
 time (`RESOLVE_SOC`), at most `RESOLVES` (3) times a lap; beyond that the
 last pass that ran is kept, flagged, and the lap's rows are not valid, and a
 pass that cannot go on stops the run (`LapError::PassStopped`) with a
-message naming the lap. The reports are a full run's code
+message naming the lap. Where the pass asks the Driver past full throttle,
+the motors' full load has fallen with the voltage as the charge fell (a car
+held at its top speed, in the motors' fading last 2 %): the whole lap's
+profile is solved again with each battery's charge along the lap as the pass
+found it (`LapOptions::charge`, at the track's points and between them
+linearly), one of the same `RESOLVES`. A lap that asks neither is not solved
+again, so its profile keeps the lap's start charge. The reports are a full run's code
 (`new_engine._flows`, `_duty`, `reports.make_reports`, `references.hand_checks`)
 fed from each channel's integrals over the stretches (`stretch_integrals`),
 the per-part books of the energy pass (`Model::fast_energy_books`), each

@@ -49,6 +49,11 @@ const V_MAX: f64 = 150.0;
 /// out (MOD-18): a car the motors hold at full load there is at its top
 /// speed in its gear
 const TOP_FADE: f64 = 0.02;
+/// how close to its speed at the level's top speed a motor counts as at it
+const AT_TOP: f64 = 1e-3;
+/// the share of its grip a tyre has left for the motors to be a corner's
+/// limit (at a limit of the tyres' it has none)
+const GRIP_LEFT: f64 = 0.01;
 /// accelerations searched, m/s²
 const A_MAX: f64 = 60.0;
 /// how close a root is found: speed, m/s; acceleration, m/s²
@@ -193,6 +198,10 @@ pub struct LapOptions {
     /// profile (0: as they are; drive_resolving's, where the car could not
     /// follow the profile at their limit)
     pub soc_drop: f64,
+    /// each battery's charge at each of the track's points, in `Parts`'
+    /// order (drive_resolving's, as the lap's energy pass found it); empty:
+    /// held at the lap's start
+    pub charge: Vec<Vec<f64>>,
 }
 
 /// One lap's speed profile.
@@ -289,6 +298,10 @@ struct Car<'a> {
     lefts: Vec<usize>,
     sites: Vec<Site>,
     windows: Vec<Window>,
+    /// each E-Motor's speed, and that speed where the model ends on the
+    /// level (empty: it does not end)
+    motors: Vec<usize>,
+    w_top: Vec<f64>,
     apex: HashMap<(u64, u64), f64>,
     /// the cornering speeds that are the motors' top speed on their
     /// curvature, not the tyres' grip
@@ -297,6 +310,10 @@ struct Car<'a> {
     /// the last answers of the searches: where the next one starts
     /// (acceleration, deceleration, coasting), m/s²
     guess: [f64; 3],
+    /// each battery's charge at the track's points, with its state's place
+    /// (empty: held where it is), less what it is held lower by
+    charge: Vec<(usize, Vec<f64>)>,
+    soc_drop: f64,
 }
 
 /// The lap model's prescribed inputs at a point: the speed and its slope
@@ -388,13 +405,28 @@ impl<'a> Car<'a> {
             lefts,
             sites,
             windows,
+            motors: parts.motors.iter().filter_map(|m| var(format!("{m}.w")).ok()).collect(),
+            w_top: vec![],
             apex: HashMap::new(),
             apex_top: HashMap::new(),
             v_cap: V_MAX,
             guess: [0.0; 3],
+            charge: vec![],
+            soc_drop: soc_drop.max(0.0),
         };
         car.v_cap = car.top_speed();
         Ok(car)
+    }
+
+    /// Holds each battery at its charge at track point `x` (between two
+    /// points, linearly), where the lap has them.
+    fn hold(&mut self, x: f64) {
+        for (i, c) in &self.charge {
+            let k = (x.max(0.0) as usize).min(c.len() - 1);
+            let f = (x - k as f64).clamp(0.0, 1.0);
+            let soc = c[k] + f * (c[(k + 1).min(c.len() - 1)] - c[k]) - self.soc_drop;
+            self.s.hold_state(*i, soc.clamp(0.0, 1.0 - FULL_SHARE));
+        }
     }
 
     /// The limits at speed `v` and acceleration `a` on curvature `kappa` and
@@ -449,6 +481,8 @@ impl<'a> Car<'a> {
             let mid = 0.5 * (lo + hi);
             if self.at(mid, 0.0, 0.0, 0.0).is_some() {
                 lo = mid;
+                let vars = self.s.last_vars();
+                self.w_top = self.motors.iter().map(|&i| vars[i]).collect();
             } else {
                 hi = mid;
             }
@@ -483,24 +517,41 @@ impl<'a> Car<'a> {
         let (v, top) = if holds(self, cap) {
             (f64::INFINITY, false)
         } else {
-            let (mut lo, mut hi) = (0.0, cap);
+            let (mut lo, mut hi, mut top) = (0.0, cap, false);
             while hi - lo > V_TOL {
                 let mid = 0.5 * (lo + hi);
                 if holds(self, mid) {
                     lo = mid;
+                    // (read from this solve: another would move the next
+                    // one's start)
+                    top = self.motors_at_top() && self.grip_left();
                 } else {
                     hi = mid;
                 }
             }
-            // the motors' top speed on this curvature, not the tyres' grip:
-            // just above it the model has no answer (in a corner the inner
-            // driven wheel slips more and turns the motors faster than on
-            // the level), within the motors' last 2 % of the level's cap
-            (lo, lo > cap * (1.0 - TOP_FADE) && self.at(hi, 0.0, kappa, sin_t).is_none())
+            (lo, top)
         };
         self.apex.insert(key, v);
         self.apex_top.insert(key, top);
         v
+    }
+
+    /// Whether a motor turns, at the last solved point, at the speed it has
+    /// where the model ends on the level ([`Self::top_speed`]).
+    fn motors_at_top(&self) -> bool {
+        let vars = self.s.last_vars();
+        self.motors.iter().zip(&self.w_top).any(|(&i, w)| vars[i] >= w * (1.0 - AT_TOP))
+    }
+
+    /// Whether every wheel has grip left, at the last solved point.
+    fn grip_left(&mut self) -> bool {
+        let x = self.s.sites();
+        let vars = self.s.last_vars();
+        self.lefts.iter().all(|&i| vars[i] > GRIP_LEFT)
+            && self.sites.iter().enumerate().all(|(k, s)| {
+                !matches!(s, Site::Wheel(_))
+                    || (margin(x[k], true) > GRIP_LEFT && margin(x[k], false) > GRIP_LEFT)
+            })
     }
 
     /// Whether the cornering speed on curvature `kappa` and slope `sin_t`
@@ -683,6 +734,14 @@ pub fn solve(
         Car::new(model, params, parts, opt.v_start.clamp(0.0, V_MAX), state, opt.soc_drop)?;
     let apex: Vec<f64> =
         track.kappa.iter().zip(&track.sin_t).map(|(&k, &s)| car.apex(k, s)).collect();
+    for (b, c) in parts.batteries.iter().zip(&opt.charge) {
+        let soc = format!("{b}.soc");
+        if let Some(i) = model.info.y_names.iter().position(|n| *n == soc)
+            && c.len() == n + 1
+        {
+            car.charge.push((i, c.clone()));
+        }
+    }
     let (vf, why, subs) = forward(&mut car, track, &apex, opt.v_start, None);
     let mut prof = braking(&mut car, track, &apex, &vf, &why, &subs, opt)?;
     if opt.coast > 0.0 {
@@ -753,9 +812,13 @@ pub fn drive(
 /// point has no answer), or where the motors ask their supply for more than
 /// it gives over a stretch or more, the rest of the lap is solved again from
 /// the car's state a stretch before (its battery's charge then, not the
-/// lap's start), and the lap is driven again; at most RESOLVES times, then
-/// the last stop or the flagged pass is the answer. The profile driven, the
-/// pass, and how many times it was solved again.
+/// lap's start), and the lap is driven again. Where the pass asks the Driver
+/// past full throttle (the motors' full load falls with the charge, which
+/// the profile held at the lap's start: a car held at its top speed), the
+/// whole lap is solved again with the charge along it as the pass found it
+/// ([`LapOptions::charge`]). At most RESOLVES times in all, then the last
+/// stop or the flagged pass is the answer. The profile driven, the pass, and
+/// how many times it was solved again.
 #[allow(clippy::too_many_arguments)]
 pub fn drive_resolving(
     model: &Model,
@@ -768,6 +831,7 @@ pub fn drive_resolving(
     integrate: &[lsim_engine::lsim_ir::expr::Expr],
 ) -> Result<(Profile, lsim_fast::FastResult, usize), LapError> {
     let mut prof = prof.clone();
+    let mut opt = opt.clone();
     // the last pass that ran (flagged where the car could not follow): the
     // answer when solving again does not help (an empty battery)
     let mut ran: Option<(Profile, lsim_fast::FastResult, usize)> = None;
@@ -778,12 +842,35 @@ pub fn drive_resolving(
                     ran = Some((prof.clone(), r, k));
                     t
                 }
+                // the pedal asked past full throttle: the motors' full load
+                // fell with the batteries' charge, which the profile held at
+                // the lap's start; the whole lap again with the charge there
+                // as this pass found it
+                None if k < RESOLVES && pedal_short(parts, &r) => {
+                    let soc = |b: &String| r.channel(&format!("{b}.soc")).unwrap_or_default();
+                    opt.charge = parts.batteries.iter().map(soc).collect();
+                    ran = Some((prof, r, k));
+                    let p = match solve(model, params, parts, track, &opt, state) {
+                        Ok(p) => p,
+                        Err(e) => return ran.ok_or(e),
+                    };
+                    // (a profile the charge does not move: the pedal is past
+                    // for another reason, and the pass is the answer)
+                    let moved = |q: &Profile| {
+                        q.v.iter().zip(&p.v).any(|(a, b)| (a - b).abs() > 10.0 * V_TOL)
+                    };
+                    match ran.take() {
+                        Some((q, r, k)) if !moved(&q) => return Ok((q, r, k)),
+                        last => (ran, prof) = (last, p),
+                    }
+                    continue;
+                }
                 _ => return Ok((prof, r, k)),
             },
             Err(LapError::PassStopped(t, _)) if k < RESOLVES => t,
             Err(e) => return ran.ok_or(e),
         };
-        match resolve_from(model, params, parts, track, &prof, opt, state, integrate, t_bad, k) {
+        match resolve_from(model, params, parts, track, &prof, &opt, state, integrate, t_bad, k) {
             Ok(p) => prof = p,
             Err(e) => return ran.ok_or(e),
         }
@@ -824,6 +911,7 @@ fn resolve_from(
     let o = LapOptions {
         v_start: prof.v[i0],
         soc_drop: opt.soc_drop + RESOLVE_SOC * (k + 1) as f64,
+        charge: opt.charge.iter().map(|c| c.get(i0..).unwrap_or_default().to_vec()).collect(),
         ..opt.clone()
     };
     let tail = solve(model, params, parts, &rest, &o, Some(&at))?;
@@ -839,6 +927,11 @@ fn supply_short(parts: &Parts, prof: &Profile, r: &lsim_fast::FastResult) -> Opt
         .filter(|f| prof.t.iter().filter(|t| **t > f.t_start && **t < f.t_end).count() >= 2)
         .map(|f| f.t_start)
         .next()
+}
+
+/// Whether the pass asks the Driver past full throttle anywhere.
+fn pedal_short(parts: &Parts, r: &lsim_fast::FastResult) -> bool {
+    r.flags.iter().any(|f| f.upper && f.part == parts.driver)
 }
 
 /// The track and the profile up to point `i` (inclusive).
@@ -993,9 +1086,11 @@ fn forward(
     for i in 0..n {
         let v = vf[i];
         let mut fine = vec![];
+        car.hold(i as f64);
         let a = if coast.is_some_and(|c| c[i]) {
             let a1 = car.coast(tr.kappa[i], tr.sin_t[i], v);
             let v2 = (v * v + 2.0 * a1 * ds).max(0.0).sqrt().min(car.v_cap).min(apex[i + 1]);
+            car.hold((i + 1) as f64);
             let a2 = car.coast(tr.kappa[i + 1], tr.sin_t[i + 1], v2);
             why[i] = (Code::Coast, Cause::None);
             0.5 * (a1 + a2)
@@ -1003,17 +1098,22 @@ fn forward(
             // at a point's cornering speed the car holds it, no grip left to
             // speed up (the model, at the edge of its friction ellipse, may
             // have no answer there)
-            let held = |v: f64, apex: f64| v >= apex * (1.0 - APEX_HELD);
-            let (a1, code, cause) = if held(v, apex[i]) {
+            // (not a corner the motors limit: its speed is theirs at no
+            // torque, and the car settles under it, as on the level)
+            let held = |car: &Car, v: f64, k: usize| {
+                v >= apex[k] * (1.0 - APEX_HELD) && !car.apex_is_top(tr.kappa[k], tr.sin_t[k])
+            };
+            let (a1, code, cause) = if held(car, v, i) {
                 (0.0, Code::Corner, Cause::None)
             } else {
                 car.accel(tr.kappa[i], tr.sin_t[i], v)
             };
             let v2 = (v * v + 2.0 * a1 * ds).max(0.0).sqrt().min(car.v_cap).min(apex[i + 1]);
             why[i] = (code, cause);
-            if held(v2, apex[i + 1]) {
+            if held(car, v2, i + 1) {
                 a1 // (into a cornering speed: held there)
             } else {
+                car.hold((i + 1) as f64);
                 let (a2, code2, _) = car.accel(tr.kappa[i + 1], tr.sin_t[i + 1], v2);
                 let hard = |c: Code| matches!(c, Code::Motor | Code::Battery);
                 if hard(code) || hard(code2) {
@@ -1064,6 +1164,7 @@ fn sub_steps(car: &mut Car, tr: &Track, i: usize, v: f64, a1: f64) -> (f64, Vec<
     for k in 0..SUB_STEPS {
         let vp = (vk * vk + 2.0 * b1 * h).max(0.0).sqrt().min(car.v_cap);
         let (kappa, sin_t) = at(k + 1);
+        car.hold(i as f64 + (k + 1) as f64 / SUB_STEPS as f64);
         let b2 = car.accel(kappa, sin_t, vp).0;
         vk = (vk * vk + 2.0 * b1.min(b2) * h).max(0.0).sqrt().min(car.v_cap);
         if k + 1 < SUB_STEPS {
@@ -1113,8 +1214,10 @@ fn braking(
         if v.is_infinite() {
             continue;
         }
+        car.hold(j.min(n) as f64);
         let (d1, cause) = car.decel(kappa[j], sin_t[j], v);
         let v1 = (v * v + 2.0 * d1 * ds).max(0.0).sqrt().min(car.v_cap);
+        car.hold((j - 1).min(n) as f64);
         let (d2, _) = car.decel(kappa[j - 1], sin_t[j - 1], v1);
         let d = 0.5 * (d1 + d2);
         let v1 = (v * v + 2.0 * d * ds).max(0.0).sqrt();
@@ -1211,9 +1314,7 @@ mod tests {
         let mut pj: serde_json::Value =
             serde_json::from_str(&std::fs::read_to_string(path).expect("the FS example")).unwrap();
         edit(&mut pj);
-        let opts = ImportOptions { inverse: true, lap: true, ..Default::default() };
-        let (top, rep) = import_case(&pj, Some("case-autocross"), &standard_registry(), &opts)
-            .expect("its lap model imports");
+        let (top, rep) = import_lap(&pj).expect("its lap model imports");
         let pr = rep.inverse.clone().unwrap();
         let lp = rep.lap.clone().unwrap();
         let model = Engine::new(rep.library())
@@ -1227,6 +1328,65 @@ mod tests {
             batteries: lp.batteries,
         };
         (model, parts)
+    }
+
+    type Imported = (lsim_engine::lsim_ir::ComponentDef, lsim_project::ImportReport);
+
+    /// The autocross case's lap model, or why it is refused.
+    fn import_lap(
+        pj: &serde_json::Value,
+    ) -> Result<Imported, Vec<lsim_engine::lsim_ir::Diagnostic>> {
+        let opts = ImportOptions { inverse: true, lap: true, ..Default::default() };
+        import_case(pj, Some("case-autocross"), &standard_registry(), &opts)
+    }
+
+    /// A tyre whose μ reaches its slip stiffness grips only at a slip of
+    /// 100 % or more: a lap refuses it at import, naming the wheel and the
+    /// two parameters (solved, slip stiffness 1.9 at μ 2 stood its wheel
+    /// with 16.7 kW of slip loss booked for 15.5 kW, its books 2.1 kJ off
+    /// and nothing said). The load sensitivity counts: μ at no load, and at
+    /// the car's whole weight. Just below, at μ/c = 0.95, the books close.
+    #[test]
+    fn a_tyre_that_grips_only_past_full_slip_is_refused() {
+        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../../backend/projects/fs-electric.json");
+        let text = std::fs::read_to_string(path).unwrap();
+        let refusals = |c: f64, mu: f64, sensitivity: f64| {
+            let mut pj: serde_json::Value = serde_json::from_str(&text).unwrap();
+            set_all(&mut pj, "slip_stiffness", c);
+            set_all(&mut pj, "mu", mu);
+            set_all(&mut pj, "mu_load_sensitivity_per_kN", sensitivity);
+            match import_lap(&pj) {
+                Ok(_) => vec![],
+                Err(d) => d,
+            }
+        };
+        let d = refusals(1.5, 2.0, 0.0);
+        assert_eq!(d.len(), 4, "{d:#?}");
+        for x in &d {
+            assert_eq!(x.code, "LAP-SLIP");
+            assert!(x.message.contains("Wheel") && x.message.contains("μ reaches 2.000"), "{x}");
+            assert!(x.message.contains("Slip Stiffness is 1.500"), "{x}");
+            assert!(!x.message.contains("  "), "{x}");
+        }
+        assert_eq!(refusals(2.0, 2.0, 0.0).len(), 4); // (a slip of 100 % at the grip)
+        assert!(refusals(2.1, 2.0, 0.0).is_empty());
+        assert_eq!(refusals(2.1, 2.0, -0.3).len(), 4); // (a light wheel's μ is higher)
+        assert_eq!(refusals(2.1, 2.0, 0.3).len(), 4); // (a loaded one's)
+        let (model, parts) = fs_car_with(&mut |v| {
+            set_all(v, "slip_stiffness", 2.1);
+            set_all(v, "mu", 2.0);
+            set_all(v, "mu_load_sensitivity_per_kN", 0.0);
+        });
+        let (p, o) = (&model.info.params, LapOptions::default());
+        let (q, _) = model.books_quantities();
+        let tr = track(300, 12.0, 30);
+        let prof = solve(&model, p, &parts, &tr, &o, None).unwrap();
+        let (_, r, _) = drive_resolving(&model, p, &parts, &tr, &prof, &o, None, &q).unwrap();
+        let slip = r.channel("el_wheel_rl.slip").unwrap().iter().cloned().fold(0.0, f64::min);
+        assert!(slip < -0.9, "{slip}");
+        let b = model.books(&r);
+        assert!(b.closure.abs() < 1e-5 * b.throughput, "{} of {} J", b.closure, b.throughput);
     }
 
     /// A track a point a metre: `straight` m, a corner of `radius` m (+
@@ -1421,9 +1581,12 @@ mod tests {
 
     /// A car that reaches its top speed inside a wide corner it has the
     /// grip for (600 m straight, then 500 m at a radius of 150, 175 or 200 m,
-    /// then a straight): the inner driven wheel slips more there and turns
-    /// the motor faster, so the corner's top speed is a little under the
-    /// level's (34.662 to 34.665 m/s against 34.668); the profile solves, the
+    /// then a straight): the limited-slip differential shares the force by
+    /// the wheels' grip, and with the tyres' load sensitivity the inner one
+    /// slips more than the outer one less, so the motor turns faster (without
+    /// it no corner has a cap of its own) and the corner's top speed is a
+    /// little under the level's (34.662 to 34.665 m/s against 34.668); the
+    /// car does not reach it here (the next test does); the profile solves, the
     /// energy pass drives it with the motor under its top speed (0.993 of
     /// it) and nothing past its limits there, and the corner is named top
     /// speed, not cornering grip (the car holds about 34.42 m/s, as on the
@@ -1434,26 +1597,137 @@ mod tests {
         let p = &model.info.params;
         let w_max = 6500.0 * std::f64::consts::PI / 30.0;
         let (q, _) = model.books_quantities();
+        let o = LapOptions::default();
         for radius in [150.0, 175.0, 200.0] {
             let tr = track(600, radius, 500);
-            let prof = solve(&model, p, &parts, &tr, &LapOptions::default(), None).unwrap();
+            let prof = solve(&model, p, &parts, &tr, &o, None).unwrap();
             let corner = 650..1050;
             assert!(prof.code[corner.clone()].iter().all(|c| *c == Code::TopSpeed), "{radius}");
             let v = prof.v[corner].iter().cloned().fold(0.0, f64::max);
             assert!(v < prof.v_cap && v > (1.0 - TOP_FADE) * prof.v_cap, "{v} at {radius}");
-            let r = drive(&model, p, &tr, &prof, None, &q).unwrap();
+            let (prof, r, _) =
+                drive_resolving(&model, p, &parts, &tr, &prof, &o, None, &q).unwrap();
+            assert!(prof.code[650..1050].iter().all(|c| *c == Code::TopSpeed), "{radius}");
             let w = r.channel("el_motor.w").unwrap().iter().cloned().fold(0.0, f64::max);
             assert!(w <= w_max, "{w} at {radius}");
             // no part past its limits from the corner on (the launch's are the
-            // 80 kW cap's per stretch and the rear tyres' grip, KNOWN-LIMITS);
-            // the Driver's pedal is not checked: held at the top speed, the
-            // energy pass asks a few per cent beyond full throttle, on the
-            // level too and before the wheel turned with its slip (up to 5 %
-            // on a 2 km straight), an open defect of its own
-            let t_corner = prof.t[600];
-            let late: Vec<_> =
-                r.flags.iter().filter(|f| f.t_end > t_corner && f.part != "el_driver").collect();
+            // 80 kW cap's per stretch and the rear tyres' grip, KNOWN-LIMITS)
+            let late: Vec<_> = r.flags.iter().filter(|f| f.t_end > prof.t[600]).collect();
             assert!(late.is_empty(), "{late:?}");
+        }
+    }
+
+    /// Held at its top speed for 4 km the car draws its battery from 99.9 %
+    /// to 83.9 % and the motor's full load falls with the voltage (559 to
+    /// 534 V): a profile with the charge of the lap's start asks the pedal
+    /// 4.8 % past full throttle by the end (and on from where the motor first
+    /// holds the car); with the charge along the lap, solved once again, the
+    /// pedal stays within full throttle and the car ends the lap slower
+    /// (34.411 m/s against 34.423).
+    #[test]
+    fn a_car_held_at_its_top_speed_stays_within_full_throttle() {
+        let (model, parts) = fs_car();
+        let p = &model.info.params;
+        let (q, _) = model.books_quantities();
+        let (tr, o) = (track(2000, 1e9, 1), LapOptions::default());
+        let first = solve(&model, p, &parts, &tr, &o, None).unwrap();
+        let past = |r: &lsim_fast::FastResult| {
+            let cmd = r.channel("el_driver.cmd").unwrap();
+            (pedal_short(&parts, r), cmd.iter().cloned().fold(0.0, f64::max))
+        };
+        let (flagged, most) = past(&drive(&model, p, &tr, &first, None, &q).unwrap());
+        assert!(flagged && most > 1.04, "{most}"); // (the charge held at the start's)
+        let (prof, r, n) = drive_resolving(&model, p, &parts, &tr, &first, &o, None, &q).unwrap();
+        let (flagged, most) = past(&r);
+        assert!(!flagged && most <= 1.0 && most > 0.999 && n == 1, "{most}, {n} times");
+        assert!(prof.v.last() < first.v.last());
+        assert!(prof.code[200..].iter().all(|c| *c == Code::TopSpeed));
+    }
+
+    /// The FS car with the differential open and the tyres soft (slip
+    /// stiffness 3, drag 0.8): its corners' own motor cap lies well under the
+    /// straight's speed (32.64 m/s; at radii 50 to 80 m 31.72 to 32.43 m/s,
+    /// the tyres with 8 to 70 % of their grip left), so it brakes into them.
+    fn open_soft_car() -> (Model, Parts) {
+        fs_car_with(&mut |v| {
+            set_all(v, "slip_stiffness", 3.0);
+            set_all(v, "cd", 0.8);
+            open_differential(v);
+        })
+    }
+
+    fn open_differential(v: &mut serde_json::Value) {
+        match v {
+            serde_json::Value::Object(m) => {
+                if m.get("componentDefId").is_some_and(|d| d == "mech.differential") {
+                    m["parameterOverrides"]["type"] = serde_json::json!("Open");
+                }
+                m.values_mut().for_each(open_differential);
+            }
+            serde_json::Value::Array(a) => a.iter_mut().for_each(open_differential),
+            _ => {}
+        }
+    }
+
+    /// A corner whose own motor cap the car reaches from a faster straight:
+    /// it brakes into it, every stretch in it is named top speed (not
+    /// cornering grip, as before 30 November 2026, checked on that code), and
+    /// the energy pass drives it: held at the cap, where the motors give no
+    /// torque, the pass stopped (the pedal undetermined), so the forward pass
+    /// asks the motors there too.
+    #[test]
+    fn a_corner_at_its_own_motor_cap_is_braked_into_and_named_top_speed() {
+        let (model, parts) = open_soft_car();
+        let p = &model.info.params;
+        let w_max = 6500.0 * std::f64::consts::PI / 30.0;
+        let (q, _) = model.books_quantities();
+        let o = LapOptions::default();
+        for radius in [50.0, 60.0, 70.0, 80.0] {
+            let tr = track(600, radius, 200);
+            let prof = solve(&model, p, &parts, &tr, &o, None).unwrap();
+            let (apex, straight) =
+                (prof.apex[650], prof.v[..600].iter().cloned().fold(0.0, f64::max));
+            assert!(straight - apex > 0.2, "{straight} against {apex} at {radius}");
+            assert!(prof.code[601..799].iter().all(|c| *c == Code::TopSpeed), "{radius}");
+            if radius <= 60.0 {
+                assert_eq!(prof.code[599], Code::Braking, "{radius}");
+            }
+            assert!(prof.v[601..800].iter().all(|v| *v <= apex), "{radius}");
+            let (prof, r, _) =
+                drive_resolving(&model, p, &parts, &tr, &prof, &o, None, &q).unwrap();
+            let w = r.channel("el_motor.w").unwrap().iter().cloned().fold(0.0, f64::max);
+            assert!(w <= w_max, "{w} at {radius}");
+            let t_corner = prof.t[598];
+            let (from, to) = (t_corner, prof.t[799]);
+            for f in r.flags.iter().filter(|f| f.t_end > from && f.t_start < to) {
+                assert!(f.part != "el_driver" && f.part != "el_motor", "{radius}: {f:?}");
+                let inside = prof.t.iter().filter(|t| **t > f.t_start && **t < f.t_end).count();
+                assert!(inside < 2, "{radius}: {f:?}");
+            }
+        }
+    }
+
+    /// Whether a corner's limit is the motors' is told from the grip left
+    /// under it, at every radius alike (it was told from a solve 1e-6 m/s
+    /// above it, which answered or not by the solve before it, and only
+    /// within 2 % of the level's top speed).
+    #[test]
+    fn a_corners_limit_is_the_motors_where_its_tyres_have_grip_left() {
+        let (model, parts) = open_soft_car();
+        for (radius, top) in [
+            (30.0, false),
+            (40.0, false),
+            (50.0, true),
+            (60.0, true),
+            (70.0, true),
+            (80.0, true),
+            (100.0, true),
+            (150.0, true),
+            (200.0, true),
+        ] {
+            let mut car = Car::new(&model, &model.info.params, &parts, 0.0, None, 0.0).unwrap();
+            let a = car.apex(1.0 / radius, 0.0);
+            assert_eq!(car.apex_is_top(1.0 / radius, 0.0), top, "{radius}: {a}");
         }
     }
 

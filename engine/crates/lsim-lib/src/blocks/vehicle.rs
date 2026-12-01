@@ -625,10 +625,7 @@ pub fn wheel(cfg: WheelConfig) -> ComponentDef {
         if lap {
             eqs.push(eq(
                 n("w") * n("r"),
-                // (through max: the sort solves this for the wheel's speed,
-                // never for the slip, which at rest moves nothing; a braked
-                // wheel stops, it does not turn back)
-                n("v") * max(c(1.0) + n("slip"), c(0.0)),
+                n("v") * (c(1.0) + n("slip")),
                 "it turns faster than the road by its slip (slower braking), the slip settled",
             ));
         } else if cfg.prescribed {
