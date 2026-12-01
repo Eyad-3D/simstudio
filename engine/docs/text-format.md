@@ -363,8 +363,11 @@ In equations an option stands for its position, counting from 1:
 
 Attributes: `unit`, `displayUnit`, `start` (a number or an expression of
 parameters), `fixed`, `nominal` (the variable's typical size, which the
-solver uses to judge its accuracy), `stateSelect` (below). To bound a
-variable, write an `assert` in the equations.
+solver uses to judge its accuracy), `stateSelect` (below), `steady`. To
+bound a variable, write an `assert` in the equations. `steady = true` marks a
+quantity of a model solved one instant at a time (a lap case's tyre slip)
+whose rate is taken as 0 where the engine differentiates its equations
+(DESIGN.md §6); a model run forwards in time must not use it.
 
 Where parts are rigidly tied together (a pendulum's rod, a mechanism's
 joints, two inertias on one shaft), the engine chooses which of the

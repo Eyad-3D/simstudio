@@ -177,8 +177,12 @@ pub fn build(
         }
     };
     // the mandatory rows, matching non-state columns first so the states
-    // stay free for their start values
+    // stay free for their start values; a steady node only in its own
+    // equation (x = ...), as index reduction has it: no start value
+    // decides it in its place (a wheel's speed, which its settled slip and the
+    // prescribed motion decide)
     let state_like = |c: usize| sys.nodes[unknowns[c]].deriv.is_some();
+    let takes = |k: usize, n: usize| !sys.nodes[n].steady || (k < n_model && sys.eqs[k].aside);
     let mut g = Bipartite { n_cols: unknowns.len(), row_ptr: vec![0], cols: vec![] };
     let mut row = vec![];
     for k in 0..kinds.len() {
@@ -191,7 +195,7 @@ pub fn build(
             &extra_inc[k - n_model]
         };
         row.clear();
-        row.extend(ns.iter().filter(|&&n| col_of[n] != NONE).map(|&n| col_of[n]));
+        row.extend(ns.iter().filter(|&&n| col_of[n] != NONE && takes(k, n)).map(|&n| col_of[n]));
         row.sort_by_key(|&c| (state_like(c), c));
         g.push_row(&row);
     }

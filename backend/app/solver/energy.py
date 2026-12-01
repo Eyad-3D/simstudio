@@ -202,6 +202,11 @@ ORDER = ("battery.generic", "electric.voltage_source", "fuel.tank", "fuel.h2_tan
          "vehicle.body")
 
 
+# a lap's books: the energy its wheels' settled slip moved into the rotating
+# parts, no part's (the engine's own entry; new_lap.py)
+SETTLING = "lap.slip_settling"
+
+
 def add_lap(book: EnergyBook, lap_book, veh_id: str, label: str) -> None:
     """A lap case's mechanical side, from the lap's own energy pass (J): the
     Vehicle takes in what the lap needed of the motors (kinetic, road load,

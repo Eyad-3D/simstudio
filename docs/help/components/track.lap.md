@@ -18,7 +18,12 @@ car.
    fast mode (speed, curvature and grade are given, and the pedal is
    worked out back from them) in 0.01 s steps. Its energy books close to
    about 1e-7 of the energy through the parts, so the *Lap energy balance
-   error* reads about 0.00001 %. The laps are joined into one run.
+   error* reads about 0.00001 %. The laps are joined into one run. The
+   Energy tab of a lap case has one line more, *Wheel slip settling
+   (rotating parts)*: the energy the wheels, gears and motor rotor take up
+   or give back as the tyres' slip changes. A lap does not take it from the
+   battery (on an FS-sized car's autocross lap it is 2.2 % of the battery's
+   energy).
 
 The car is the one the engine models, so some things differ from an ideal
 lap solver:
@@ -32,7 +37,7 @@ lap solver:
   grip first and the car brakes less hard than its four tyres could: the
   lap brakes earlier and takes longer. The FS example uses 40 %; at 100 %
   its 30 kW of regeneration would hold its rear tyres at their grip below
-  about 33 m/s, and its autocross lap would take 60.2 s instead of 58.5 s.
+  about 33 m/s, and its autocross lap would take 60.0 s instead of 58.4 s.
 - **The differential.** The car drives through its differential as its
   *Type* says. Open: in a corner the unloaded inner driven wheel's grip can
   hold the car back (the FS autocross takes 58.48 s with the example's
@@ -42,14 +47,14 @@ lap solver:
   reaches; its clutch's heat in a corner and a locked axle's resistance to
   turning are not counted (the Differential's page says more).
 - **Tyre slip.** The tyres slip, and the lap counts the slip loss (force ×
-  slip × speed). Where the motors at full torque hold the car (below their
-  base speed), the lap takes that loss out of the drive force instead of
-  turning the wheel faster, so the acceleration there is short by about the
-  slip: over 75 m at μ 2.5 (10 % slip) the lap is 3.5 % slower than the
-  time-domain acceleration test.
+  slip × speed). A driven wheel turns faster than the road by its slip (a
+  braked one slower), and the motors are read at the speed they turn: over
+  75 m at μ 2.5 (12 % slip) the lap is 0.08 % slower than the time-domain
+  acceleration test.
 - **Top speed.** The top speed is the motors' in their gear: the highest
   speed the model solves at on the level (for the FS example 6,500 1/min
-  through 4.4 on 0.228 m wheels, 35.3 m/s). The car settles within the
+  through 4.4 on 0.228 m wheels and the rear tyres' slip, 34.7 m/s). The car
+  settles within the
   motors' last 2 %, where their torque fades out.
 
 The *Limit* channel says what held the car back: 1 cornering grip, 2

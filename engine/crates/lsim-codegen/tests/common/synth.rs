@@ -76,6 +76,7 @@ impl Builder {
             instance: InstanceId(0),
             role: VarRole::Local,
             state_select: Default::default(),
+            steady: false,
         });
         id
     }

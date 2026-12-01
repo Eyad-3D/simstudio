@@ -520,6 +520,7 @@ fn hold(
             instance,
             role: VarRole::Local,
             state_select: Default::default(),
+            steady: false,
         });
         let v = VarId(model.flat.vars.len() as u32 - 1);
         model.discretes.push(v);

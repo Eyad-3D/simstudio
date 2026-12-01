@@ -20,8 +20,8 @@ Power Limit* to 30 kW for itself, a typical endurance setting: teams turn
 the power down to make the energy last. You can see this override in the
 *Cases* tab on the right, under *Parameter overrides*.
 
-**Check:** the run ends as *success* after 1,442.62 s (*Total time*),
-22.515 km driven, with *Accumulator — final SOC* 20.83 %.
+**Check:** the run ends as *success* after 1,442.20 s (*Total time*),
+22.515 km driven, with *Accumulator — final SOC* 19.66 %.
 
 ## 2. Read the energy
 
@@ -32,8 +32,8 @@ Open **All summary values** under the chart.
 - The difference is the net energy the event took. It is also *Energy per
   lap* times the number of laps.
 
-**Check:** 6.3 kWh delivered and 0.690 kWh recuperated: 5.64 kWh net,
-and *Energy per lap* 0.2453 kWh. Braking gives back 11 % of the energy
+**Check:** 6.4 kWh delivered and 0.647 kWh recuperated: 5.72 kWh net,
+and *Energy per lap* 0.2488 kWh. Braking gives back 10 % of the energy
 drawn.
 
 The 14 teams scored for efficiency at FS Czech Republic 2025 used 3.19 to
@@ -52,8 +52,8 @@ numbers tell you how hard the event works them:
 - *Accumulator — time held at the output power limit*: how long the car
   ran at its 30 kW limit.
 
-**Check:** *RMS battery power* reads 21.440 kW, and the accumulator was
-held at its limit for 682.63 s, about 40 % of the event. is 468.70 V.
+**Check:** *RMS battery power* reads 21.468 kW, and the accumulator was
+held at its limit for 685.58 s, about 40 % of the event. is 467.33 V.
 
 Tick *Accumulator · Discharge Power* and *Accumulator · Terminal Voltage*
 to see it over the event: the voltage falls as the charge goes down and
@@ -65,7 +65,7 @@ The summary also says, for each limit, how long it held the car back over
 the event: *Time limited by cornering grip*, *traction grip*, *motor*,
 *battery*, *power cap* and *braking*.
 
-**Check:** *Time limited by power cap* reads 682.627 s and *Time limited
+**Check:** *Time limited by power cap* reads 685.582 s and *Time limited
 by cornering grip* 479.105 s. At 30 kW the car spends more time held back
 by its power limit than by its tyres in the corners.
 

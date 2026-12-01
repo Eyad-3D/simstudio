@@ -355,9 +355,9 @@ solver: 0.4 s and 3.9 s). It is not a driving simulation:
   their grip first and the car brakes less hard than its tyres together
   could: at a weight of 100 % the FS example's 30 kW of regeneration on its
   rear axle (1 500 to 3 000 N) is more than the rear tyres' 1 265 to 1 800 N
-  of grip below about 33 m/s, and its autocross lap takes 60.2 s. The
+  of grip below about 33 m/s, and its autocross lap takes 60.0 s. The
   example uses 40 %: the car brakes at up to 23.7 m/s² (25 m/s² in the
-  older solver) and the flying lap takes 58.5 s against the older solver's
+  older solver) and the flying lap takes 58.4 s against the older solver's
   57.7 s (+1.3 %).
 - The car drives through its differential as its Type says. With an open
   one the unloaded inner driven wheel's grip can hold the car back in a
@@ -374,20 +374,42 @@ solver: 0.4 s and 3.9 s). It is not a driving simulation:
   gives the fastest lap of the three.
 - The top speed is the motors' in their gear: the highest speed the model
   solves at on the level (for the FS example 6,500 1/min through 4.4 on
-  0.228 m wheels, 35.3 m/s). The car settles within the motors' last 2 %,
+  0.228 m wheels, 34.7 m/s: under the road load its rear wheels turn 1.7 %
+  faster than the road, their slip; 35.3 m/s without it). The car settles
+  within the motors' last 2 %,
   where their torque fades out. Those stretches are named top speed: the
   Race Track's *Limit* channel reads 8 there, and a *Time limited by top
   speed* row appears when the car reaches it. (The other codes are as
   before: 1 cornering grip, 2 traction grip, 3 motor, 4 battery, 5 power
   cap, 6 braking, 7 lift-and-coast.)
-- The tyres slip, and the lap counts the slip loss (force × slip × speed);
-  the older lap counted none. On the car of the lap tests (slip stiffness
-  20) it is 19 % of the battery's energy over an autocross lap. Where the
-  motors at full torque hold the car (below their base speed), the lap
-  takes that loss out of the drive force instead of turning the wheel
-  faster, so the acceleration there is short by about the slip: 3.5 %
-  slower over 75 m than the time-domain acceleration test at μ 2.5 (10 %
-  slip). The FS example's autocross and endurance have no such stretches.
+- The tyres slip as in a time-domain run: a driven wheel turns faster than
+  the road by its slip (a braked one slower), the motors are read at the
+  speed they turn, and the whole torque reaches the road. The lap counts
+  the slip loss (force × slip × speed); the older lap counted none. On the
+  car of the lap tests (slip stiffness 20) it is 18.5 % of the battery's
+  energy over an autocross lap. Over 75 m at μ 2.5 (11.9 % slip at the
+  motor's full torque) the lap takes 3.709 s against the time-domain
+  acceleration test's 3.706 s (+0.08 %), and its battery gives 282.83 kJ
+  against the time-domain run's 282.63 kJ (+0.07 %). Before the lap's
+  wheel turned with its slip (30 November 2026) it took the slip loss out
+  of the drive force instead: 3.835 s (+3.5 %) and 275.10 kJ (−2.7 %).
+- The lap holds each tyre's slip settled at each instant: it pays no torque
+  for the slip changing. So its battery energy leaves out the energy that
+  speeds the spinning parts (wheels, brakes, gears, the motor's rotor) up
+  into their slip, and the energy they give back as their slip falls. The
+  lap's books show it as a line of its own, *Wheel slip settling (rotating
+  parts)*. On the lap tests' car over an autocross lap it is −3.69 Wh
+  (−13.28 kJ) against the battery's 171.25 Wh net: the spinning parts give
+  back more than they take, so the lap's *Energy per lap* is 2.15 % higher
+  than a run that pays the settling would give, one whose battery gives the
+  3.22 Wh (11.6 kJ) they take out of the corners and gets back the 6.78 Wh
+  (24.4 kJ) they give under braking. A time-domain run gets back less than
+  all of that (brake heat, the regeneration's losses), which narrows the
+  gap; if none of it came back, *Energy per lap* would be 1.9 % lower than
+  such a run instead. Over the 75 m at μ 2.5 it is −0.17 Wh (−0.63 kJ,
+  −0.22 %): the rear wheels' slip falls from 11.9 % as the motor reaches its
+  power limit, so *Energy per lap* is 0.22 % higher than a run that pays
+  it.
 - The lap is solved per stretch of track (about 1 m). Inside a stretch the
   constant acceleration runs the battery's power a few per cent over the
   power cap at the stretch's end and under it at its start (6.5 % at the
@@ -408,16 +430,13 @@ solver: 0.4 s and 3.9 s). It is not a driving simulation:
   taken in pairs across the car, the same way in left and right corners:
   give the left and right wheels the same load share.
 - The lap's energy differs from the older lap solver's. The FS autocross
-  takes 0.424 kWh per lap against 0.397 kWh (+6.8 %); the FS endurance
-  (23 laps, 30 kW) 0.245 kWh per lap against 0.232, 5.64 kWh in all against
-  5.33 (+5.8 %), recuperating 11 % of the energy it draws (18 % before). The
+  takes 0.429 kWh per lap against 0.397 kWh (+8.0 %); the FS endurance
+  (23 laps, 30 kW) 0.249 kWh per lap against 0.232, 5.72 kWh in all against
+  5.33 (+7.3 %), recuperating 10 % of the energy it draws (18 % before). The
   car brakes earlier and peaks lower (31.9 m/s against 32.6 m/s on the
   autocross), gaining and shedding 8 % less kinetic energy per lap, and its
-  tyres' slip losses count. With the older solver's setup (a Recuperation
-  Weight of 100 %), the older solver's own speed profile driven through the
-  new engine's energy pass takes 2.8 % more than the older solver says,
-  mostly the slip losses. Lap times: the autocross's flying lap 58.5 s
-  (57.7 s before), the endurance's best lap 62.7 s (62.1 s).
+  tyres' slip losses count. Lap times: the autocross's flying lap 58.4 s
+  (57.7 s before), the endurance's best lap 62.6 s (62.1 s).
 - Driving a lap's speed as a drive cycle gives other energy figures: the
   drive cycles' Driver has no brake balance or ABS and can lock the driven
   wheels when braking hard (a Formula Student-sized car driving its

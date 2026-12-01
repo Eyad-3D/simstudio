@@ -247,6 +247,10 @@ pub struct FastResult {
     pub q_start: Vec<f64>,
     /// and at its last
     pub q_end: Vec<f64>,
+    /// [`FastProblem::stieltjes`]' pairs
+    pub stieltjes_of: Vec<(usize, usize)>,
+    /// and their line integrals over the run
+    pub stieltjes: Vec<f64>,
     /// the state the run ended in (`y = [x; z]`), to go on from
     pub end_y: Vec<f64>,
     /// and its discrete values
@@ -379,6 +383,14 @@ pub struct FastProblem<'a> {
     /// parameters) to integrate over the run ([`FastResult::integrals`]):
     /// a lap's energy books
     pub integrate: &'a [lsim_ir::expr::Expr],
+    /// pairs `(f, g)` of `integrate`'s quantities whose line integral
+    /// ∫ f dg is taken over the run ([`FastResult::stieltjes`]): within each
+    /// step by Simpson's rule on `f·g'` (`g'` from the quadratic through the
+    /// step's start, middle and end; the trapezoid without
+    /// [`FastOptions::interval_stats`]), and across each jump of `g` where
+    /// the stepper starts again (an input event, an event) by the mean of
+    /// `f`'s two sides times the jump (a lap's slip settling)
+    pub stieltjes: &'a [(usize, usize)],
 }
 
 impl<'a> FastProblem<'a> {
@@ -405,6 +417,7 @@ impl<'a> FastProblem<'a> {
             whens: &[],
             modes: &[],
             integrate: &[],
+            stieltjes: &[],
         }
     }
 }

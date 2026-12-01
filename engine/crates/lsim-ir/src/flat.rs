@@ -81,6 +81,10 @@ pub struct FlatVar {
     /// how strongly it is wanted as a state
     #[serde(default, skip_serializing_if = "StateSelect::is_default")]
     pub state_select: StateSelect,
+    /// its rate taken as 0 where index reduction differentiates
+    /// ([`crate::VarDecl::steady`])
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub steady: bool,
 }
 
 /// A parameter of the flat system.

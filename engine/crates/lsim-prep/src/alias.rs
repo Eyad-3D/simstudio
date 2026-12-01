@@ -433,6 +433,18 @@ pub fn carry_starts(
     notes
 }
 
+/// Marks each kept variable steady where a variable made one with it is
+/// ([`lsim_ir::VarDecl::steady`]: its rate is the same variable's rate).
+pub fn carry_steady(flat: &mut FlatSystem, aliases: &[AliasEntry]) {
+    for a in aliases {
+        if let AliasTarget::Var { var, .. } = a.target
+            && flat.var(a.var).steady
+        {
+            flat.vars[var.0 as usize].steady = true;
+        }
+    }
+}
+
 /// Gives each kept variable the `stateSelect` of the variables made one
 /// with it: a wish to keep it a state (`always`, then `prefer`) before a
 /// wish to avoid it (`never`, then `avoid`); wishes that pull both ways

@@ -879,6 +879,7 @@ fn lower_decls(
                 nominal: None,
                 doc,
                 state_select: StateSelect::Default,
+                steady: false,
             };
             let mut unit_span = None;
             for m in &el.mods {
@@ -901,6 +902,7 @@ fn lower_decls(
                     "stateSelect" => {
                         state_select(m.value.as_ref(), m.span).map(|s| decl.state_select = s)
                     }
+                    "steady" => bool_value(m).map(|b| decl.steady = b),
                     "quantity" => Ok(()),
                     "min" | "max" => Err(LangError::new(
                         "ATTRIBUTE",
@@ -913,8 +915,8 @@ fn lower_decls(
                         "ATTRIBUTE",
                         m.span,
                         format!(
-                            "a variable takes unit, displayUnit, start, fixed, nominal and \
-                             stateSelect, not '{other}'"
+                            "a variable takes unit, displayUnit, start, fixed, nominal, \
+                             stateSelect and steady, not '{other}'"
                         ),
                     )),
                 };

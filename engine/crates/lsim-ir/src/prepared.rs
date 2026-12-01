@@ -571,6 +571,7 @@ mod tests {
                 instance: InstanceId(0),
                 role: VarRole::Local,
                 state_select: Default::default(),
+                steady: false,
             });
         }
         let m = PreparedModel {

@@ -268,6 +268,12 @@ pub struct VarDecl {
     /// how strongly it is wanted as a state ([`StateSelect`])
     #[serde(default, skip_serializing_if = "StateSelect::is_default")]
     pub state_select: StateSelect,
+    /// a quasi-static model's quantity that settles at once next to what it
+    /// multiplies (fast mode's tyre slip): where index reduction
+    /// differentiates an equation in time, its rate is taken as 0. Only for
+    /// models solved one instant at a time (an inverse model's)
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub steady: bool,
 }
 
 /// A parameter value given to a sub-component.
@@ -524,6 +530,7 @@ pub mod build {
             nominal: None,
             doc: doc.into(),
             state_select: StateSelect::Default,
+            steady: false,
         }
     }
 

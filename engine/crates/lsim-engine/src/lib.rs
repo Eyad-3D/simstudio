@@ -131,7 +131,11 @@ pub struct FastBooks {
     pub lost: f64,
     /// change of the stored energy, from the states at the run's ends
     pub stored_change: f64,
-    /// supplied - lost - stored_change
+    /// the energy the settled slip moved into the rotating parts (a lap
+    /// model's: [`Model::settling_parts`]), J: the change of their kinetic
+    /// energy that no torque of the model paid
+    pub settling: f64,
+    /// supplied + settling - lost - stored_change
     pub closure: f64,
     /// half the sum of every part's ∫ |power in| dt
     pub throughput: f64,
@@ -720,6 +724,9 @@ impl Model {
             None => self.fast_start(params, traces, o)?,
         };
         let m = Started::with_start(&self.jit, y0, d0);
+        // a lap's books: the slip's settling (the last two quantities)
+        let pair = [(integrate.len().wrapping_sub(2), integrate.len().wrapping_sub(1))];
+        let settles = !integrate.is_empty() && self.settling_parts().is_some();
         let prob = FastProblem {
             model: &m,
             params,
@@ -735,6 +742,7 @@ impl Model {
             whens: &self.whens,
             modes: &self.modes,
             integrate,
+            stieltjes: if settles { &pair } else { &[] },
         };
         Ok(lsim_fast::run(&prob, blocks)?)
     }
@@ -744,6 +752,77 @@ impl Model {
     /// it declares them, its loss and stored energy, in that order, and for
     /// each part where its entries are (power, loss, stored).
     pub fn books_quantities(&self) -> (Vec<Expr>, Vec<BookEntry>) {
+        let (mut q, at) = self.part_quantities();
+        // a lap model's: ½·v² and q = 2·E/v² of its rotating parts, whose
+        // line integral ∫ ½·v² dq is the slip's settling ([`FastBooks`])
+        if let Some((v, e)) = self.settling_parts() {
+            use lsim_ir::expr::{CmpOp, Expr as X};
+            let v2 = || X::Var(v) * X::Var(v);
+            q.push(X::Const(0.5) * v2());
+            q.push(X::If(
+                Box::new(X::Compare(CmpOp::Gt, Box::new(v2()), Box::new(X::Const(1e-12)))),
+                Box::new(X::Const(2.0) * e / v2()),
+                Box::new(X::Const(0.0)),
+            ));
+        }
+        (q, at)
+    }
+
+    /// A lap model's rotating parts that follow its wheels' settled slip
+    /// (its variables marked steady, [`lsim_ir::VarDecl::steady`]): those
+    /// whose stored energy reads only speeds index reduction made follow
+    /// the prescribed motion (the variables whose derivatives are dummy
+    /// derivatives), so that each turns at `v·g(slips)` and stores
+    /// `½·v²·q(slips)`. Returns the prescribed speed and the sum of their
+    /// stored energies; None for every other model.
+    pub fn settling_parts(&self) -> Option<(lsim_ir::VarId, Expr)> {
+        let v = *self.prepared.inputs.first()?;
+        let parts: Vec<&lsim_solve::EnergyPart> =
+            self.info.energy.iter().flat_map(|e| e.parts.iter()).collect();
+        let sum = self
+            .rotating_parts()?
+            .into_iter()
+            .filter_map(|k| parts[k].stored.clone())
+            .reduce(|s, e| s + e)?;
+        Some((v, sum))
+    }
+
+    /// [`Self::settling_parts`]' parts, by their index in the books'
+    /// parts ([`Self::fast_energy_books`]); None for a model with no
+    /// variable marked steady.
+    pub fn rotating_parts(&self) -> Option<Vec<usize>> {
+        let flat = &self.prepared.flat;
+        if !flat.vars.iter().any(|v| v.steady) {
+            return None;
+        }
+        let follows: std::collections::HashSet<lsim_ir::VarId> = self
+            .prepared
+            .dummy_derivatives
+            .iter()
+            .filter_map(|d| {
+                let name = &flat.var(*d).name;
+                flat.find_var(name.strip_prefix("der(")?.strip_suffix(')')?)
+            })
+            .collect();
+        let mut out = vec![];
+        for (k, part) in self.info.energy.iter().flat_map(|e| e.parts.iter()).enumerate() {
+            let Some(e) = &part.stored else { continue };
+            let mut reads = vec![];
+            e.walk(&mut |x| {
+                if let Expr::Var(w) = x {
+                    reads.push(*w);
+                }
+            });
+            if !reads.is_empty() && reads.iter().all(|w| follows.contains(w)) {
+                out.push(k);
+            }
+        }
+        Some(out)
+    }
+
+    /// Each part's power in and, where it declares them, its loss and
+    /// stored energy, in that order, and where its entries are.
+    fn part_quantities(&self) -> (Vec<Expr>, Vec<BookEntry>) {
         let mut q = vec![];
         let mut at = vec![];
         for part in self.info.energy.iter().flat_map(|e| e.parts.iter()) {
@@ -783,7 +862,8 @@ impl Model {
             b.stored_change += stored.map_or(0.0, |k| get(&r.q_end, k) - get(&r.q_start, k));
         }
         b.throughput = 0.5 * twice;
-        b.closure = b.supplied - b.lost - b.stored_change;
+        b.settling = r.stieltjes.first().copied().unwrap_or(0.0);
+        b.closure = b.supplied + b.settling - b.lost - b.stored_change;
         b
     }
 

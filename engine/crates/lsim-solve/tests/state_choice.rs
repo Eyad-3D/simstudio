@@ -40,6 +40,7 @@ fn moving_pendulum(theta0: f64, v0: f64, x_select: StateSelect) -> ComponentDef 
         vars: vec![
             VarDecl {
                 state_select: x_select,
+                steady: false,
                 ..start("x", "m", n("L") * call(Builtin::Sin, vec![theta0e()]), true)
             },
             start("y", "m", -(n("L") * call(Builtin::Cos, vec![theta0e()])), false),

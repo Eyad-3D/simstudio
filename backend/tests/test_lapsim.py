@@ -17,6 +17,7 @@ from app.main import app
 from app.schemas import SimCase
 from app.solver import lapsim, simulate
 from app.solver.domains import RunContext
+from app.solver.energy import SETTLING
 from app.solver.network import WheelRef, build_model
 from app.solver.runtime import AIR_DENSITY, GRAVITY, RPM, Runtime, tyre_mu
 from app.storage import load_example
@@ -137,7 +138,8 @@ def test_75_m_straight_matches_the_time_domain_within_2_percent(mu, vehicle, whe
     """The item's metric: a lap case on the Acceleration 75 m layout gives
     the time the time-domain acceleration test (STU-37, 10 ms steps, slip
     tyres, the same wheel loads and tyre friction) takes over 75 m from
-    rest, within 2 % (measured +0.33, +0.42, 0.00 and +0.85 %)."""
+    rest, within 2 % (measured +0.01, +0.01, +0.08 and +0.02 %: the lap's
+    wheel turns faster than the road by its slip, as the time domain's)."""
     proj = fs_car("Acceleration 75 m", mu=mu, vehicle=vehicle, wheel=wheel)
     proj.cases.append(SimCase(id="accel", name="Acceleration", kind="acceleration",
                               endDistance=75.0, duration=25.0, timeStep=0.01))
@@ -169,8 +171,11 @@ def _closure(result, proj, aux_kw=0.0):
     friction brakes (their torque at the wheels' mean speed over each step),
     the gears (the motor's mechanical power × (1 − 97 % × 99 %), or its
     regenerated power × (1/(97 % × 99 %) − 1)), the motor's losses, the
-    tyres' slip losses and the consumer. A power is taken over each
-    recorded interval by its mean there (the channel's mean)."""
+    tyres' slip losses and the consumer, less the books' *Wheel slip
+    settling (rotating parts)* (the energy the spinning parts' speed changed
+    by as the tyres' slip changed, which no torque of the lap paid, so the
+    battery did not either). A power is taken over each recorded interval by
+    its mean there (the channel's mean)."""
     ts = [p["t"] for p in series(result, "batt", "sig_power")]
     dts = [b - a for a, b in zip(ts, ts[1:])]
 
@@ -198,7 +203,31 @@ def _closure(result, proj, aux_kw=0.0):
     motor = integral("mot", "sig_losses") * 1000.0
     slip = sum(integral(w, "sig_slip_losses") for w in ("fl", "fr", "rl", "rr")) * 1000.0
     parts = kinetic + road + friction + gears + motor + slip + aux_kw * 1000.0 * ts[-1]
-    return 100.0 * (parts - battery) / battery
+    return 100.0 * (parts - _settling(result) - battery) / battery
+
+
+def _settling(result):
+    """The books' *Wheel slip settling (rotating parts)* line, J."""
+    return next(p for p in result.energy.parts if p.kind == SETTLING).outKWh * 3.6e6
+
+
+def _settling_from_speeds(result):
+    """The slip's settling rebuilt from the recorded speeds, J: the sum over
+    the samples of the mean ½·v² times the change of q = Σ I·ω²/v², the
+    spinning parts' energy over ½·v² at their slipped speeds (each wheel 0.3
+    and its brake 0.02 kg·m² at the wheel's speed, the differential 0.005 and
+    the final drive's output 0.01 at the rear wheels' mean, the motor 0.02 and
+    the final drive's input 0.002 at the motor's)."""
+    v = [x / 3.6 for x in _values(result, "veh", "sig_speed")]
+    w = {k: [x / RPM for x in _values(result, k, "sig_speed")] for k in ("fl", "fr", "rl", "rr")}
+    wm = [x / RPM for x in _values(result, "mot", "sig_speed")]
+    q = []
+    for k, vk in enumerate(v):
+        rear = 0.5 * (w["rl"][k] + w["rr"][k])
+        e = sum(0.32 * w[j][k] ** 2 for j in w) + 0.015 * rear ** 2 + 0.022 * wm[k] ** 2
+        q.append(e / vk ** 2 if vk > 1e-6 else None)
+    return sum(0.25 * (v[k] ** 2 + v[k + 1] ** 2) * (q[k + 1] - q[k])
+               for k in range(len(v) - 1) if q[k] is not None and q[k + 1] is not None)
 
 
 @pytest.mark.parametrize("battery,aux_kw,dcdc_pct", [
@@ -211,10 +240,15 @@ def test_lap_energy_closes_against_the_component_losses(battery, aux_kw, dcdc_pc
     """The item's metric: over an Autocross lap the battery's net energy at
     its terminals matches the kinetic energy, road load, friction brakes,
     gear, motor and tyre slip losses (and a 1 kW consumer, with its
-    DC-DC's losses) within 0.5 %, from the recorded channels (measured
-    +0.23 % and +0.22 %), and so does the summary's Lap energy balance
-    error (the engine's books: 1e-5 %), also where the battery's
-    maximum-power point holds the motor back."""
+    DC-DC's losses) within 0.5 %, from the recorded channels, the books'
+    slip settling taken off (measured +0.11, +0.11, +0.10 and
+    +0.10 %), and so does the summary's
+    Lap energy balance error (the engine's books: 1e-5 %), also where the
+    battery's maximum-power point holds the motor back. The settling line
+    itself is rebuilt from the recorded speeds within 10 % of it (measured
+    3.7 to 3.8 %: the speeds are sampled at the track's points, so a step in the
+    slip lands on one side of a sample, and the rebuilt sum takes ½·v² as
+    the mean of an interval's ends)."""
     proj = fs_car(battery=battery)
     if aux_kw:
         s = proj.systems[0]
@@ -230,6 +264,8 @@ def test_lap_energy_closes_against_the_component_losses(battery, aux_kw, dcdc_pc
     rows = _rows(result)
     assert abs(rows["Lap energy balance error"]) <= 0.5
     assert abs(_closure(result, proj, aux_kw / (dcdc_pct or 100) * 100)) <= 0.5
+    settling, rebuilt = _settling(result), _settling_from_speeds(result)
+    assert abs(rebuilt - settling) <= 0.1 * abs(settling), (rebuilt, settling)
     if battery:
         assert rows["Time limited by battery"] > 0
 
