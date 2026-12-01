@@ -246,9 +246,8 @@ def test_lap_energy_closes_against_the_component_losses(battery, aux_kw, dcdc_pc
     Lap energy balance error (the engine's books: 1e-5 %), also where the
     battery's maximum-power point holds the motor back. The settling line
     itself is rebuilt from the recorded speeds within 10 % of it (measured
-    3.7 to 3.8 %: the speeds are sampled at the track's points, so a step in the
-    slip lands on one side of a sample, and the rebuilt sum takes ½·v² as
-    the mean of an interval's ends)."""
+    3.7 to 3.8 %, from a point a metre: the same pass recorded every 0.01 s
+    comes within 0.31 %, every 0.001 s within 0.03 %)."""
     proj = fs_car(battery=battery)
     if aux_kw:
         s = proj.systems[0]

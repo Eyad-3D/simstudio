@@ -1899,11 +1899,14 @@ than the road by its slip (slower braking), passes the tyre's torque, and the
 motor is read at the speed it turns, as in a time-domain run (3.709 s); the
 slip is held settled at each instant, and the energy its changes move in the
 spinning parts is the lap books' own line, *Wheel slip settling (rotating
-parts)*. Only the FS example's lap cases move: the motor turns a little
-faster for the same road speed, so the autocross's flying lap is 0.048 s
-quicker, and its Energy per lap is 1.14 % higher: 0.41 % more delivered and
-6.3 % less recuperated (0.0857 kWh against 0.0915: a braked wheel turns
-slower than the road, and the motor regenerates at that lower speed). The
+parts)*. Only the FS example's lap cases move: the autocross's flying lap is
+0.048 s quicker, and its Energy per lap is 1.14 % higher: 0.41 % more
+delivered and 6.3 % less recuperated (0.0857 kWh against 0.0915). On one
+braking stretch (points 261 to 284, 113 to 50 km/h) the motor turns 7 %
+slower than before: below about 85 km/h, where its torque limit holds in
+both, it recuperates at the same torque and 0.925 to 0.94 of the power, and
+above that, held at about 14.5 kW in both, the same power; 4.3 % less in
+all. The
 endurance takes 1.39 % more per lap, and 1.17 points less SOC are left. Every other
 case is unchanged to the bit.
 

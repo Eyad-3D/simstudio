@@ -406,7 +406,9 @@ solver: 0.4 s and 3.9 s). It is not a driving simulation:
   back more than they take, so the lap's *Energy per lap* is 2.15 % higher
   than a run that pays the settling would give, one whose battery gives the
   3.22 Wh (11.6 kJ) they take out of the corners and gets back the 6.78 Wh
-  (24.4 kJ) they give under braking. A time-domain run gets back less than
+  (24.4 kJ) they give under braking (both read from the speeds recorded at
+  the track's points, so they net −3.56 Wh, 3.7 % short of the books'
+  −3.69 Wh; recorded finer, they meet it). A time-domain run gets back less than
   all of that (brake heat, the regeneration's losses), which narrows the
   gap; if none of it came back, *Energy per lap* would be 1.9 % lower than
   such a run instead. Over the 75 m at μ 2.5 it is −0.17 Wh (−0.63 kJ,
