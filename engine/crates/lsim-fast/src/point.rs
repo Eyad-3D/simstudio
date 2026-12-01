@@ -10,10 +10,17 @@
 //! and updated by Broyden's method, fresh derivatives where it converges
 //! slowly; each solve starts from the last one's answer (a lap solver's
 //! points follow each other), and where that fails, once more from the
-//! consistent start with fresh derivatives. The modes are then set from
+//! consistent start with fresh derivatives, and then walked to: the inputs
+//! moved from the consistent start's to the point's, each step started from
+//! the last, halved where it fails. The modes are then set from
 //! their relations and the solve repeated while one changes. A point that
 //! does not solve is an error, never a value: the lap solver reads it as a
 //! point the car cannot reach.
+//!
+//! The equations can have more than one answer (a battery gives one power at
+//! two currents). An answer on the wrong side of a ceiling
+//! ([`PointSolver::keep_under`]: the current past the battery's
+//! maximum-power point) counts as a start that failed.
 
 use crate::limits::{self, DerSrc, LimitSite};
 use crate::lu::Lu;
@@ -21,6 +28,10 @@ use lsim_ir::runtime::{EvalInput, ModelFunctions};
 
 const MAX_NEWTON: usize = 30;
 const MAX_MODE_ROUNDS: usize = 5;
+/// the walk's shortest step, of the way from the start's inputs
+const MIN_WALK: f64 = 1.0 / 64.0;
+/// an answer this much past its ceiling, relative, is still at it
+const CEILING_TOL: f64 = 1e-9;
 /// an iteration variable this many times its size has run away (the stepper's RUNAWAY)
 const RUNAWAY: f64 = 1e10;
 
@@ -31,6 +42,8 @@ pub struct PointStats {
     pub solves: usize,
     /// of them, solved again from the consistent start
     pub cold: usize,
+    /// of them, walked to
+    pub walked: usize,
     /// of them, not solved
     pub failed: usize,
     /// Newton iterations
@@ -50,6 +63,7 @@ pub struct PointSolver<'a> {
     y: Vec<f64>,
     d: Vec<f64>,
     u: Vec<f64>,
+    u_ref: Vec<f64>,
     y_ref: Vec<f64>,
     d_ref: Vec<f64>,
     nom: Vec<f64>,
@@ -75,14 +89,21 @@ pub struct PointSolver<'a> {
     d_new: Vec<f64>,
     inputs: Vec<(usize, u8)>,
     vars: Vec<f64>,
+    /// the variables of an answer before it is taken
+    trial: Vec<f64>,
     limits: &'a [LimitSite],
     ders: &'a [Option<DerSrc>],
+    ceilings: Vec<(usize, usize)>,
     tol: f64,
+    /// whether a point not reached from the last answer or the start is
+    /// walked to (costly where it has no answer)
+    pub walks: bool,
     /// the work done so far
     pub stats: PointStats,
 }
 
 /// Where a point solver stands ([`PointSolver::save`]).
+#[derive(Clone)]
 pub struct PointMark {
     y: Vec<f64>,
     d: Vec<f64>,
@@ -94,7 +115,8 @@ pub struct PointMark {
 
 impl<'a> PointSolver<'a> {
     /// A solver started at the consistent point `y0`, `d0` (its states are
-    /// held there), with parameters `p`; `inputs` as
+    /// held there) of the prescribed variables at `start` (value, slope),
+    /// with parameters `p`; `inputs` as
     /// [`crate::FastProblem::inputs`] (empty: a value and a slope per
     /// prescribed variable, in order); `y_nominal` each entry's size
     /// (empty: 1).
@@ -102,6 +124,7 @@ impl<'a> PointSolver<'a> {
     pub fn new(
         m: &'a dyn ModelFunctions,
         p: &[f64],
+        start: &[(f64, f64)],
         y0: Vec<f64>,
         d0: Vec<f64>,
         y_nominal: &[f64],
@@ -120,7 +143,7 @@ impl<'a> PointSolver<'a> {
         } else {
             inputs.to_vec()
         };
-        PointSolver {
+        let mut s = PointSolver {
             m,
             p: p.to_vec(),
             nx,
@@ -128,6 +151,7 @@ impl<'a> PointSolver<'a> {
             y: y0.clone(),
             d: d0.clone(),
             u: vec![0.0; l.n_u],
+            u_ref: vec![],
             y_ref: y0,
             d_ref: d0,
             nom,
@@ -150,11 +174,25 @@ impl<'a> PointSolver<'a> {
             d_new: vec![0.0; l.n_d],
             inputs,
             vars: vec![0.0; l.n_vars],
+            trial: vec![0.0; l.n_vars],
             limits,
             ders,
+            ceilings: vec![],
             tol: newton_tol,
+            walks: true,
             stats: PointStats::default(),
-        }
+        };
+        let mut u_ref = vec![0.0; s.inputs.len()];
+        fill_inputs(&s.inputs, start, &mut u_ref);
+        s.u_ref = u_ref;
+        s
+    }
+
+    /// An answer with variable `value` above variable `ceiling` is not taken
+    /// from now on: another start is tried, and with none left the point has
+    /// no answer.
+    pub fn keep_under(&mut self, value: usize, ceiling: usize) {
+        self.ceilings.push((value, ceiling));
     }
 
     /// The states and iteration variables it holds (`y = [x; z]`).
@@ -232,23 +270,17 @@ impl<'a> PointSolver<'a> {
     pub fn solve(&mut self, prescribed: &[(f64, f64)]) -> Result<(), String> {
         let r = self.solve_from(prescribed);
         self.evaluated = r.is_ok();
-        self.read = false;
         r
     }
 
     fn solve_from(&mut self, prescribed: &[(f64, f64)]) -> Result<(), String> {
         self.stats.solves += 1;
-        for (j, &(i, order)) in self.inputs.iter().enumerate() {
-            let (v, s) = prescribed.get(i).copied().unwrap_or((0.0, 0.0));
-            self.u[j] = match order {
-                0 => v,
-                1 => s,
-                _ => 0.0,
-            };
-        }
+        fill_inputs(&self.inputs, prescribed, &mut self.u);
         self.warm.0.copy_from_slice(&self.y);
         self.warm.1.copy_from_slice(&self.d);
+        self.read = false;
         if self.settled().is_ok() {
+            self.take();
             return Ok(());
         }
         // once more from the consistent start, with fresh derivatives
@@ -256,8 +288,11 @@ impl<'a> PointSolver<'a> {
         self.y.copy_from_slice(&self.y_ref);
         self.d.copy_from_slice(&self.d_ref);
         self.valid = false;
-        match self.settled() {
-            Ok(()) => Ok(()),
+        match self.settled().or_else(|e| if self.walks && self.walk() { Ok(()) } else { Err(e) }) {
+            Ok(()) => {
+                self.take();
+                Ok(())
+            }
             Err(e) => {
                 self.stats.failed += 1;
                 // the next solve starts from the last good point
@@ -269,7 +304,43 @@ impl<'a> PointSolver<'a> {
         }
     }
 
-    /// Every variable as [`Self::vars`] or [`Self::sites`] last read them.
+    /// Walks to the inputs from the consistent start's, each step from the
+    /// last one's answer; whether it got there.
+    fn walk(&mut self) -> bool {
+        let to = self.u.clone();
+        self.u.copy_from_slice(&self.u_ref);
+        self.y.copy_from_slice(&self.y_ref);
+        self.d.copy_from_slice(&self.d_ref);
+        self.valid = false;
+        // (the point itself failed from the start already)
+        let (mut at, mut next): (f64, f64) = (0.0, 0.5);
+        let mut ok = self.settled().is_ok();
+        while ok && at < 1.0 {
+            let last = (self.y.clone(), self.d.clone());
+            for (u, (a, b)) in self.u.iter_mut().zip(self.u_ref.iter().zip(&to)) {
+                *u = if next < 1.0 { a + next * (b - a) } else { *b };
+            }
+            if self.settled().is_ok() {
+                (at, next) = (next, 1.0);
+            } else {
+                (self.y, self.d) = last;
+                self.valid = false;
+                next = 0.5 * (at + next);
+                ok = next - at >= MIN_WALK;
+            }
+        }
+        self.u = to;
+        self.stats.walked += usize::from(ok);
+        ok
+    }
+
+    /// The answer just found, its variables read.
+    fn take(&mut self) {
+        std::mem::swap(&mut self.vars, &mut self.trial);
+        self.read = true;
+    }
+
+    /// Every variable at the last point solved (or read by [`Self::vars`]).
     pub fn last_vars(&self) -> &[f64] {
         &self.vars
     }
@@ -320,21 +391,33 @@ impl<'a> PointSolver<'a> {
         self.stats.residuals += 1;
     }
 
+    /// Solves, reads the variables (into `trial`) and checks the ceilings.
+    fn settled(&mut self) -> Result<(), String> {
+        self.modes_settled()?;
+        let inp = EvalInput { t: 0.0, y: &self.y, p: &self.p, d: &self.d, u: &self.u };
+        self.m.vars(&inp, &mut self.work, &mut self.trial);
+        let v = &self.trial;
+        if self.ceilings.iter().any(|&(i, c)| v[i] > v[c] * (1.0 + CEILING_TOL)) {
+            return Err("its answer is past a ceiling".into());
+        }
+        Ok(())
+    }
+
     /// Solves, then sets the modes from their relations, solving again
     /// while one changes.
-    fn settled(&mut self) -> Result<(), String> {
+    fn modes_settled(&mut self) -> Result<(), String> {
         self.solve_z()?;
         if self.d.is_empty() {
             return Ok(());
         }
         let mut d_new = std::mem::take(&mut self.d_new);
         d_new.copy_from_slice(&self.d);
-        let r = self.modes_settled(&mut d_new);
+        let r = self.mode_rounds(&mut d_new);
         self.d_new = d_new;
         r
     }
 
-    fn modes_settled(&mut self, d_new: &mut [f64]) -> Result<(), String> {
+    fn mode_rounds(&mut self, d_new: &mut [f64]) -> Result<(), String> {
         for _ in 0..MAX_MODE_ROUNDS {
             {
                 let inp = EvalInput { t: 0.0, y: &self.y, p: &self.p, d: &self.d, u: &self.u };
@@ -475,5 +558,17 @@ impl<'a> PointSolver<'a> {
             prev = Some(norm);
         }
         Err(format!("its algebraic equations did not converge in {MAX_NEWTON} Newton iterations"))
+    }
+}
+
+/// The inputs' values at the prescribed variables' `(value, slope)`.
+fn fill_inputs(inputs: &[(usize, u8)], prescribed: &[(f64, f64)], out: &mut [f64]) {
+    for (u, &(i, order)) in out.iter_mut().zip(inputs) {
+        let (v, s) = prescribed.get(i).copied().unwrap_or((0.0, 0.0));
+        *u = match order {
+            0 => v,
+            1 => s,
+            _ => 0.0,
+        };
     }
 }

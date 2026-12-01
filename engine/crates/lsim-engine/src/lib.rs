@@ -914,27 +914,6 @@ impl Model {
         }
     }
 
-    /// One instant of this inverse model at a time, its states held at
-    /// `y` and `d` (a run's end: a lap's start), with parameters `params`.
-    pub fn point_solver_at(
-        &self,
-        params: &[f64],
-        y: Vec<f64>,
-        d: Vec<f64>,
-    ) -> lsim_fast::PointSolver<'_> {
-        lsim_fast::PointSolver::new(
-            &self.jit,
-            params,
-            y,
-            d,
-            &self.info.y_nominal,
-            &self.inputs,
-            &self.limits,
-            &self.ders,
-            FastOptions::default().newton_tol,
-        )
-    }
-
     /// One instant of this inverse model at a time (a lap case's
     /// `point()`, lsim-lap): a solver started at the model's consistent
     /// start with the prescribed variables at `start` (value, slope; the
@@ -963,6 +942,7 @@ impl Model {
         Ok(lsim_fast::PointSolver::new(
             &self.jit,
             params,
+            start,
             y0,
             d0,
             &self.info.y_nominal,

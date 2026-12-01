@@ -4150,10 +4150,28 @@ at one instant at a time: the states held where it started (the battery's
 charge does not move within a point), the stepper's Newton on the
 iteration variables (Broyden updates, fresh derivatives where it converges
 slowly, a mode change keeping them) from the last point's answer, once more
-from the consistent start where that fails, the modes set from their
+from the consistent start where that fails, then walked to from it (the inputs
+moved from the start's to the point's, halving a step that fails, none under
+1/64 of the way), the modes set from their
 relations; a point that does not solve is an error, never a value. The
 limit sites' values and bounds are read there, each search's own
-(`PointSolver::sites_into`). `lsim-lap` asks of them:
+(`PointSolver::sites_into`).
+
+The equations have more than one answer where a battery gives power: one at a
+current under its maximum-power point and one past it (the same power, at less
+than half the voltage behind R0). Its window `p_deliver` is a power and takes
+the first side for granted (`i_d = min(i_mpp, …)`); nothing in the equations or
+the limit sites holds the current there, and the motors' supply limit is a
+power too, so at the second every limit reads as at the first. The physical one
+is the first (the battery's load line from no load; the second is reached from
+it only through the maximum). lsim-lap tells the point solver so
+(`PointSolver::keep_under(i, i_mpp)`): an answer past it counts as a start that
+failed, and with no start left the point has no answer. (The energy pass keeps
+to the root it continues from, section 10.) A lap that goes on from another
+keeps its states and discrete values, not its iteration variables, so the
+points do not start where the energy pass's equations were last solved.
+
+`lsim-lap` asks of them:
 
 * the cornering speed: the highest v at a = 0 with every wheel inside its
   grip;
@@ -4168,7 +4186,13 @@ limit sites' values and bounds are read there, each search's own
 
 Each search brackets its root from the last point's answer (0.5 m/s²,
 doubling) and closes it by regula falsi with Illinois' step; a probe the
-model has no answer at counts as outside. The car is solved no slower than
+model has no answer at counts as outside. A probe the solver does not reach
+from where it stands is no edge yet: the outside end of a bracket is asked
+again from the inside one and walked to, and so is the point without an answer
+that a bracket closes to; where that has one the bracket is closed again,
+walking. (Far probes on the way down to an inside point, 60 m/s² in a corner,
+and every probe past a battery's maximum power are not walked to: it cost half
+as much time again, and three times as much.) The car is solved no slower than
 0.5 m/s (at rest the pedal moves nothing). The lap is held below the
 highest speed the model solves at on the level, the motors' top speed in
 their gear; a stretch the motors hold at full load in their last 2 %,

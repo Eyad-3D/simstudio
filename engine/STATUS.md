@@ -1903,10 +1903,6 @@ at 0.974 of its top speed, or is off at 1.026), so the latch's memory is needed.
 - **Not run:** three or more motors (whether they settle in each other's way), a
   hybrid (an engine driving a motor past its top speed), a motor past its top
   speed in a corner, laps after the first of several, a lap started over.
-- **A start with an extreme pedal guess** gave a level cap of 37.5 m/s for
-  37.796, and the full-throttle search can land on the battery's low-voltage
-  root (seen at 28.6 m/s: 52 V, 1 500 A, from a far start) and differs by up to
-  0.023 m/s² on this car from a search started fresh (6.5e-7 on the FS car).
 
 ## A located crossing fires (2 December 2026)
 
@@ -1979,6 +1975,44 @@ lift-and-coast trials of one (both with its conditions now); a lap driven again
 with the same. `resolve_from`'s tail, a point solver's, fires no events: the
 whole lap is driven after. A live edit between laps compares across the edit
 (read, not run). Quick mode and full dynamic runs start from none.
+
+## A lap's points do not depend on the point before (2 December 2026)
+
+Three things, told apart by runs:
+
+- **The low-voltage root** is a root of the same equations: at 28.589 m/s and
+  5.103 m/s² on the all-wheel-drive car 529.3 V and 149.1 A, or 52.2 V and
+  1 512.4 A, both 78 900.8 W, the line through 581.5 V to rounding, the Newton
+  step left under 1e-10 at each, every supply limit inside at both. From a bus
+  voltage guess of 10 V (and to 120 V at half the acceleration) the solver comes
+  out on it. No far start is needed to meet it: between ordinary points of a
+  7 by 9 grid in speed and acceleration 2 of 3 402 jumps on the FS
+  car and 4 of 3 339 with a second motor land there, with eight times the
+  resistance 44 of 2 268. On test_lapsim's and test_new_lap's laps and six
+  others, 84 profiles of 3.5 million points, two did (both coasting probes).
+- **A failed solve taken for an edge.** The differences between searches, which
+  were put down to that root, are this: 0.857 m/s² for 1.034 at 37 m/s after a
+  search at 34, no point of it on the low root. The bracket's outside end was a
+  point with an answer, reached neither from the last point nor from the start.
+  It was in real laps: the all-wheel-drive car leaving the 39 m corner, 5.019
+  m/s² at 23.820 m/s where a scan gives 7.154.
+- **The level cap** from a solver left at an extreme pedal, 37.5 m/s for 37.780
+  (and 18.75 from the top speed's own search), is the same: 4 of the first
+  points asked fail from such a start, and the search takes them for the end.
+
+Cure: the ceiling, the walk, asking a bracket's end again from the inside, and
+the model's own start for a lap that goes on (DESIGN.md 10.1). Each removed in
+turn fails a test of lsim-fast or lsim-lap. Five placed laps of test_lapsim are
+1.7 to 2.4 ms shorter (7 s), their short rear-wheel flags larger at the worst
+(292 to 473 N over 38 ms); of the other 30, 18 differ by at most 1e-5 of a flag's
+size and 12 not at all. The FS rows move in late digits (CHANGES.md).
+A lap held by its battery's maximum power takes 1.5 times as long (2.5 to 3.9 s
+for a test's laps; walking to every probe took 8.3), other laps as long as before.
+
+Not shown: cars other than these (a point that needs steps under 1/64 of the way
+counts as unanswered, and so does a far probe of a search whose nearest probes
+answer), and a pack of batteries in parallel, where one can be past its maximum
+with the other under it.
 
 ## The lap profile on the engine: lap port, stage 2 (21 November 2026)
 

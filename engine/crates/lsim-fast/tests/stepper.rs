@@ -508,7 +508,8 @@ fn the_sites_of_a_solved_point_do_not_evaluate_it_again() {
         unit: "1".into(),
     };
     let limits = [site(0), site(1)];
-    let mut s = PointSolver::new(&m, &[], vec![1.0, 1.0], vec![], &[], &[], &limits, &[], 1e-10);
+    let mut s =
+        PointSolver::new(&m, &[], &[], vec![1.0, 1.0], vec![], &[], &[], &limits, &[], 1e-10);
     let mark = s.save();
     s.solve(&[]).unwrap();
     let n = s.stats.residuals;
@@ -593,6 +594,65 @@ fn a_run_goes_on_from_anothers_conditions() {
     m.y0 = over.end_y.clone();
     m.d0 = over.end_d.clone();
     assert!(go(&m, 3.0, Some(&over.end_roots)).events.is_empty());
+}
+
+fn point(m: &Doubled, y0: f64) -> PointSolver<'_> {
+    PointSolver::new(m, &[], &[(0.0, 0.0)], vec![y0], vec![], &[], &[], &[], &[], 1e-10)
+}
+
+/// A battery of 100 V behind 0.5 ohm gives 1 kW at 10.56 A and at 189.4 A.
+/// Started from the second, the point solver comes out on it; kept under the
+/// maximum-power point (100 A, 5 kW) it finds the first, and a power past
+/// the maximum has no answer.
+#[test]
+fn a_point_keeps_under_its_ceiling() {
+    let m = Doubled::new(
+        0,
+        1,
+        2,
+        2,
+        Box::new(|i, out| out[0] = (100.0 - 0.5 * i.y[0]) * i.y[0] - i.u[0]),
+        Box::new(|i, out| (out[0], out[1]) = (i.y[0], 100.0)),
+    );
+    let root = 100.0 - f64::sqrt(8000.0);
+    let far = point(&m, 180.0).save();
+    let mut s = point(&m, 0.0);
+    s.restore(far);
+    s.solve(&[(1000.0, 0.0)]).unwrap();
+    assert!((s.last_vars()[0] - (200.0 - root)).abs() < 1e-6, "{}", s.last_vars()[0]);
+    let far = s.save();
+    s.keep_under(0, 1);
+    s.solve(&[(1000.0, 0.0)]).unwrap();
+    assert!((s.last_vars()[0] - root).abs() < 1e-6, "{}", s.last_vars()[0]);
+    s.restore(far);
+    assert!(s.solve(&[(5001.0, 0.0)]).is_err());
+}
+
+/// Newton's method on e / sqrt(1 + e²) = 0, e = z - u, runs away from e past
+/// 1: u = 20 is not reached from 0 (the last answer and the start), and is walked to;
+/// with the walk off it has no answer, and the next solve starts where the
+/// last one stood.
+#[test]
+fn a_point_too_far_for_newton_is_walked_to() {
+    let m = Doubled::new(
+        0,
+        1,
+        2,
+        1,
+        Box::new(|i, out| {
+            let e = i.y[0] - i.u[0];
+            out[0] = e / f64::sqrt(1.0 + e * e);
+        }),
+        Box::new(|i, out| out[0] = i.y[0]),
+    );
+    let mut s = point(&m, 0.0);
+    s.walks = false;
+    assert!(s.solve(&[(20.0, 0.0)]).is_err());
+    assert_eq!(s.y(), [0.0]);
+    s.walks = true;
+    s.solve(&[(20.0, 0.0)]).unwrap();
+    assert!((s.last_vars()[0] - 20.0).abs() < 1e-6, "{}", s.last_vars()[0]);
+    assert_eq!(s.stats.walked, 1);
 }
 
 #[test]
