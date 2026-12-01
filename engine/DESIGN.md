@@ -4156,7 +4156,13 @@ model has no answer at counts as outside. The car is solved no slower than
 0.5 m/s (at rest the pedal moves nothing). The lap is held below the
 highest speed the model solves at on the level, the motors' top speed in
 their gear; a stretch the motors hold at full load in their last 2 %,
-where their torque fades out, is named top speed. Each stretch's limit is
+where their torque fades out, is named top speed. A corner can have a motor
+cap of its own under the level's (its inner driven wheel slips more than the
+outer one gains, with load sensitivity or an open differential, and turns
+the motors faster): told where a motor is at the speed it has at the level's
+cap and every wheel has grip left. It is named top speed, and not held as a
+tyres' cornering speed is, since the motors give no torque at it: the car
+settles under it, as on the level. Each stretch's limit is
 today's code with a finer cause: which axle (braking, traction), the
 brakes' torque, and for a motor held by its supply the battery's power cap
 (its window at its Output Power Limit less its margin) or which part of

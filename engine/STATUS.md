@@ -1852,6 +1852,37 @@ the point solver behind the profile settles modes but runs no events. Not
 shown yet: that the latch alone explains the flags. This commit does not
 touch it.
 
+## Corrections to the lap's slip and corners (2 December 2026)
+
+Points of the lap-slip report closed by a run or a change:
+
+- **A corner's own motor cap.** f056f302 named one by solving again 1e-6 m/s
+  above it, where the model answers or not by the solve before it, and only
+  within 2 % of the level's top speed. So the radii 50, 55 and 60 m on the
+  car below were named cornering grip by the 2 %, and 70, 80 and 150 m on a
+  like one (limited-slip) by the solve above it; on 9b163e17's code the six
+  radii 50 to 80 m of the car below were all named cornering grip.
+  Worse, the forward pass held the car at such a corner's speed, where the
+  motors give no torque, and the energy pass stopped there ("the equations
+  do not determine el_driver.cmd") on every such corner it was run on
+  (radii 50 to 80 m, the FS car with the differential open, slip stiffness 3
+  and drag 0.8). The cap is now told from the motors' speed and the grip
+  left, and the forward pass asks the motors there. Ordinary laps and the
+  FS laps are as before to the last digit printed.
+- **`steady` in a forward model** gave 9.109 for 7.333 and is refused
+  (`STEADY-FORWARD`).
+- **A tyre with its μ at or over its slip stiffness** stood its wheel with a
+  loss booked that it did not have; a lap refuses it (`LAP-SLIP`), and
+  `max(1 + slip, 0)` is gone.
+- **The settling rebuilt from the recorded speeds** is 3.7 % short of the
+  books' entry because a point a metre is coarse: the same pass recorded at
+  0.01 s is 0.31 % short, at 0.001 s 0.03 %, the entry unchanged.
+- **The FS example's recuperation** (6.3 % less): below about 85 km/h, where
+  the motor's torque limit holds, its power falls as its speed does (0.925
+  to 0.94 on one braking stretch, the same torque); above, where the
+  regeneration is capped at about 14.5 kW, it does not change (1.002 to
+  1.007). That stretch: 4.3 % less; the whole lap's motor: 6.9 % less.
+
 ## The lap profile on the engine: lap port, stage 2 (21 November 2026)
 
 A lap's speed profile is computed from the engine's own model of the car
