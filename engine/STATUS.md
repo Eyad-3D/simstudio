@@ -1843,8 +1843,8 @@ they are not solved again.
 **Open: a motor past its own top speed.** A second motor driven past its
 top speed by another (test_lapsim's all-wheel drive: the front motor passes
 6 500 1/min at 24 m/s, the car goes on to 37.5 m/s) has the Driver 7 % past
-full throttle for 13 s and the rear wheels up to 57 N past their grip, on
-main before this commit too, and its lap is marked not valid. Another cause:
+full throttle for 13 s and the rear wheels up to 113 N past their grip (57 N
+in the flag of 2.3 s that covers whole stretches), on main before this commit too, and its lap is marked not valid. Another cause:
 the charge moves its profile by 7e-8 m/s. Where the two passes differ there,
 the front motor's `over` latch is 1 in the energy pass (off, 0.5 N·m of
 drag) and 0 in the profile (on, no drag): the block sets it in an event, and
