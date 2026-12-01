@@ -61,12 +61,18 @@ pub struct PointSolver<'a> {
     /// whether `out` is the residual where the solver stands (a solve ends
     /// on it, so the limit sites need not evaluate it again)
     evaluated: bool,
+    /// whether `vars` are read where the solver stands
+    read: bool,
     jv: Vec<f64>,
     jo: Vec<f64>,
     dz: Vec<f64>,
     sz: Vec<f64>,
     g_old: Vec<f64>,
     hy: Vec<f64>,
+    block: Vec<f64>,
+    lu: Lu,
+    warm: (Vec<f64>, Vec<f64>),
+    d_new: Vec<f64>,
     inputs: Vec<(usize, u8)>,
     vars: Vec<f64>,
     limits: &'a [LimitSite],
@@ -131,12 +137,17 @@ impl<'a> PointSolver<'a> {
             work: vec![0.0; l.n_work],
             out: vec![0.0; ny],
             evaluated: false,
+            read: false,
             jv: vec![0.0; ny],
             jo: vec![0.0; ny],
             dz: vec![0.0; nz],
             sz: vec![0.0; nz],
             g_old: vec![0.0; nz],
             hy: vec![0.0; nz],
+            block: vec![0.0; nz * nz],
+            lu: Lu::new(nz),
+            warm: (vec![0.0; ny], vec![0.0; l.n_d]),
+            d_new: vec![0.0; l.n_d],
             inputs,
             vars: vec![0.0; l.n_vars],
             limits,
@@ -165,6 +176,7 @@ impl<'a> PointSolver<'a> {
             self.d_ref[i] = value;
             self.valid = false;
             self.evaluated = false;
+            self.read = false;
         }
     }
 
@@ -187,6 +199,7 @@ impl<'a> PointSolver<'a> {
         (self.y, self.d, self.d_ref, self.hinv) = (m.y, m.d, m.d_ref, m.hinv);
         (self.zmag, self.valid) = (m.zmag, m.valid);
         self.evaluated = false;
+        self.read = false;
     }
 
     /// Holds state `i` of `y` at `value` from now on (and in the start it
@@ -197,12 +210,14 @@ impl<'a> PointSolver<'a> {
             self.y_ref[i] = value;
             self.valid = false;
             self.evaluated = false;
+            self.read = false;
         }
     }
 
     /// The parameters (a lap solver sets the curvature and grade here).
     pub fn params_mut(&mut self) -> &mut [f64] {
         self.evaluated = false;
+        self.read = false;
         &mut self.p
     }
 
@@ -217,6 +232,7 @@ impl<'a> PointSolver<'a> {
     pub fn solve(&mut self, prescribed: &[(f64, f64)]) -> Result<(), String> {
         let r = self.solve_from(prescribed);
         self.evaluated = r.is_ok();
+        self.read = false;
         r
     }
 
@@ -230,7 +246,8 @@ impl<'a> PointSolver<'a> {
                 _ => 0.0,
             };
         }
-        let warm = (self.y.clone(), self.d.clone());
+        self.warm.0.copy_from_slice(&self.y);
+        self.warm.1.copy_from_slice(&self.d);
         if self.settled().is_ok() {
             return Ok(());
         }
@@ -244,7 +261,8 @@ impl<'a> PointSolver<'a> {
             Err(e) => {
                 self.stats.failed += 1;
                 // the next solve starts from the last good point
-                (self.y, self.d) = warm;
+                self.y.copy_from_slice(&self.warm.0);
+                self.d.copy_from_slice(&self.warm.1);
                 self.valid = false;
                 Err(e)
             }
@@ -258,18 +276,28 @@ impl<'a> PointSolver<'a> {
 
     /// Every variable at the last solved point (`ModelFunctions::vars`).
     pub fn vars(&mut self) -> &[f64] {
-        let inp = EvalInput { t: 0.0, y: &self.y, p: &self.p, d: &self.d, u: &self.u };
-        self.m.vars(&inp, &mut self.work, &mut self.vars);
+        if !self.read {
+            let inp = EvalInput { t: 0.0, y: &self.y, p: &self.p, d: &self.d, u: &self.u };
+            self.m.vars(&inp, &mut self.work, &mut self.vars);
+            self.read = true;
+        }
         &self.vars
     }
 
     /// Each limit site's `[value, lo, hi]` at the last solved point.
     pub fn sites(&mut self) -> Vec<[f64; 3]> {
+        let mut out = vec![[0.0; 3]; self.limits.len()];
+        self.sites_into(&mut out, &mut |_| true);
+        out
+    }
+
+    /// [`Self::sites`] into `out` (one a site), only the sites (by index)
+    /// that are `wanted` (the others are left as they are there).
+    pub fn sites_into(&mut self, out: &mut [[f64; 3]], wanted: &mut dyn FnMut(usize) -> bool) {
         if !self.evaluated {
             self.residual();
         }
-        let inp = EvalInput { t: 0.0, y: &self.y, p: &self.p, d: &self.d, u: &self.u };
-        self.m.vars(&inp, &mut self.work, &mut self.vars);
+        self.vars();
         let pt = limits::Point {
             t: 0.0,
             vars: &self.vars,
@@ -279,7 +307,11 @@ impl<'a> PointSolver<'a> {
             ders: self.ders,
             model: self.m,
         };
-        self.limits.iter().map(|s| pt.site(s)).collect()
+        for (k, (s, x)) in self.limits.iter().zip(out).enumerate() {
+            if wanted(k) {
+                *x = pt.site(s);
+            }
+        }
     }
 
     fn residual(&mut self) {
@@ -295,18 +327,25 @@ impl<'a> PointSolver<'a> {
         if self.d.is_empty() {
             return Ok(());
         }
-        let mut d_new = self.d.clone();
+        let mut d_new = std::mem::take(&mut self.d_new);
+        d_new.copy_from_slice(&self.d);
+        let r = self.modes_settled(&mut d_new);
+        self.d_new = d_new;
+        r
+    }
+
+    fn modes_settled(&mut self, d_new: &mut [f64]) -> Result<(), String> {
         for _ in 0..MAX_MODE_ROUNDS {
             {
                 let inp = EvalInput { t: 0.0, y: &self.y, p: &self.p, d: &self.d, u: &self.u };
-                self.m.modes(&inp, &mut self.work, &mut d_new);
+                self.m.modes(&inp, &mut self.work, d_new);
             }
-            if d_new == self.d {
+            if d_new == self.d.as_slice() {
                 return Ok(());
             }
             // (the derivatives are kept: where the new mode changes them,
             // slow convergence refreshes them)
-            self.d.copy_from_slice(&d_new);
+            self.d.copy_from_slice(d_new);
             self.solve_z()?;
         }
         Err("its modes did not settle".into())
@@ -314,24 +353,21 @@ impl<'a> PointSolver<'a> {
 
     fn refresh(&mut self) -> Result<(), String> {
         let (nx, nz) = (self.nx, self.nz);
-        let mut block = vec![0.0; nz * nz];
         for k in 0..nz {
             self.jv.iter_mut().for_each(|v| *v = 0.0);
             self.jv[nx + k] = 1.0;
             let inp = EvalInput { t: 0.0, y: &self.y, p: &self.p, d: &self.d, u: &self.u };
             self.m.jvp(&inp, &self.jv, &mut self.work, &mut self.jo);
-            block[k * nz..(k + 1) * nz].copy_from_slice(&self.jo[nx..]);
+            self.block[k * nz..(k + 1) * nz].copy_from_slice(&self.jo[nx..]);
         }
         self.stats.refreshes += 1;
-        let mut lu = Lu::new(nz);
-        if lu.factor(&block).is_err() {
+        if self.lu.factor(&self.block).is_err() {
             return Err("the algebraic equations' Jacobian is singular there".into());
         }
-        for c in 0..nz {
-            let col = &mut self.hinv[c * nz..(c + 1) * nz];
+        for (c, col) in self.hinv.chunks_exact_mut(nz).enumerate() {
             col.iter_mut().for_each(|v| *v = 0.0);
             col[c] = 1.0;
-            lu.solve(col);
+            self.lu.solve(col);
         }
         self.valid = true;
         Ok(())
@@ -340,10 +376,8 @@ impl<'a> PointSolver<'a> {
     fn newton_step(&mut self) {
         let (nx, nz) = (self.nx, self.nz);
         self.dz.iter_mut().for_each(|v| *v = 0.0);
-        for c in 0..nz {
-            let g = self.out[nx + c];
+        for (col, &g) in self.hinv.chunks_exact(nz).zip(&self.out[nx..]) {
             if g != 0.0 {
-                let col = &self.hinv[c * nz..(c + 1) * nz];
                 for (d, h) in self.dz.iter_mut().zip(col) {
                     *d -= h * g;
                 }
@@ -354,9 +388,9 @@ impl<'a> PointSolver<'a> {
     fn broyden(&mut self) {
         let (nx, nz) = (self.nx, self.nz);
         self.hy.iter_mut().for_each(|v| *v = 0.0);
-        for c in 0..nz {
-            let yc = self.out[nx + c] - self.g_old[c];
-            let col = &self.hinv[c * nz..(c + 1) * nz];
+        let g = self.out[nx..].iter().zip(&self.g_old);
+        for (col, (new, old)) in self.hinv.chunks_exact(nz).zip(g) {
+            let yc = new - old;
             for (h, x) in self.hy.iter_mut().zip(col) {
                 *h += x * yc;
             }
@@ -367,8 +401,7 @@ impl<'a> PointSolver<'a> {
         if !(shy.is_finite() && shy.abs() > 1e-12 * sn * hn) {
             return;
         }
-        for c in 0..nz {
-            let col = &mut self.hinv[c * nz..(c + 1) * nz];
+        for col in self.hinv.chunks_exact_mut(nz) {
             let sth: f64 = self.sz.iter().zip(col.iter()).map(|(a, b)| a * b).sum();
             if sth == 0.0 {
                 continue;

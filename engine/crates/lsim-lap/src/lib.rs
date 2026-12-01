@@ -454,7 +454,7 @@ impl<'a> Car<'a> {
             latches,
             over,
             asked: false,
-            x: vec![],
+            x: vec![[0.0; 3]; model.limits.len()],
             apex: HashMap::new(),
             apex_top: HashMap::new(),
             v_cap: V_MAX,
@@ -477,22 +477,34 @@ impl<'a> Car<'a> {
         }
     }
 
-    /// The limits at speed `v` and acceleration `a` on curvature `kappa` and
-    /// slope `sin_t`: each site's `[value, lo, hi]`; None where the model
-    /// has no answer.
-    fn at(&mut self, v: f64, a: f64, kappa: f64, sin_t: f64) -> Option<Vec<[f64; 3]>> {
+    /// The car at speed `v` and acceleration `a` on curvature `kappa` and
+    /// slope `sin_t`; None where the model has no answer. Its variables are
+    /// the solver's last ones; no limit is read.
+    fn at(&mut self, v: f64, a: f64, kappa: f64, sin_t: f64) -> Option<()> {
+        self.limits_at(v, a, kappa, sin_t, |_| false)
+    }
+
+    /// [`Self::at`], with the `wanted` limits' `[value, lo, hi]` in `x` (the
+    /// others keep an earlier point's: they are dear, a motor's supply reads
+    /// its loss map, and each search decides by its own).
+    fn limits_at(
+        &mut self,
+        v: f64,
+        a: f64,
+        kappa: f64,
+        sin_t: f64,
+        wanted: impl Fn(Site) -> bool,
+    ) -> Option<()> {
         let at = prescribed(v.max(V_MIN), a, kappa, sin_t);
         self.s.solve(&at).ok()?;
-        let mut x = self.s.sites();
-        let (moved, mark) = self.settle(&at)?;
-        if moved {
-            x = self.s.sites();
-        }
+        self.s.vars();
+        let (_, mark) = self.settle(&at)?;
+        let (sites, x) = (&self.sites, &mut self.x);
+        self.s.sites_into(x, &mut |k| wanted(sites[k]));
         if let Some(mark) = mark {
             self.s.restore(mark);
         }
-        self.x.clone_from(&x);
-        Some(x)
+        Some(())
     }
 
     /// Settles the motors' latches at a solved point, which the point
@@ -582,11 +594,14 @@ impl<'a> Car<'a> {
     /// pedal at most full throttle, no motor past its supply) and its
     /// site; -1 where the model has no answer.
     fn drive(&mut self, v: f64, a: f64, kappa: f64, sin_t: f64) -> (f64, Option<usize>) {
-        let Some(x) = self.at(v, a, kappa, sin_t) else { return (-1.0, None) };
+        let drives = |s| matches!(s, Site::Pedal | Site::Supply | Site::Wheel(_));
+        if self.limits_at(v, a, kappa, sin_t, drives).is_none() {
+            return (-1.0, None);
+        }
         let mut worst = (f64::INFINITY, None);
         for (k, site) in self.sites.iter().enumerate() {
-            if matches!(site, Site::Pedal | Site::Supply | Site::Wheel(_)) {
-                let m = margin(x[k], true);
+            if drives(*site) {
+                let m = margin(self.x[k], true);
                 if m < worst.0 {
                     worst = (m, Some(k));
                 }
@@ -599,11 +614,14 @@ impl<'a> Car<'a> {
     /// pedal at least full brake) and its site; -1 where the model has no
     /// answer.
     fn brake(&mut self, v: f64, a: f64, kappa: f64, sin_t: f64) -> (f64, Option<usize>) {
-        let Some(x) = self.at(v, a, kappa, sin_t) else { return (-1.0, None) };
+        let brakes = |s| matches!(s, Site::Pedal | Site::Wheel(_));
+        if self.limits_at(v, a, kappa, sin_t, brakes).is_none() {
+            return (-1.0, None);
+        }
         let mut worst = (f64::INFINITY, None);
         for (k, site) in self.sites.iter().enumerate() {
-            if matches!(site, Site::Pedal | Site::Wheel(_)) {
-                let m = margin(x[k], false);
+            if brakes(*site) {
+                let m = margin(self.x[k], false);
                 if m < worst.0 {
                     worst = (m, Some(k));
                 }
@@ -646,7 +664,11 @@ impl<'a> Car<'a> {
         // needs no force at a = 0, which a band of no width (no grip left,
         // the corner past its lateral grip) would hold
         let holds = |car: &mut Self, v: f64| -> bool {
-            let Some(x) = car.at(v, 0.0, kappa, sin_t) else { return false };
+            let grips = |s| matches!(s, Site::Wheel(_));
+            if car.limits_at(v, 0.0, kappa, sin_t, grips).is_none() {
+                return false;
+            }
+            let x = &car.x;
             let vars = car.s.last_vars();
             car.lefts.iter().all(|&i| vars[i] > 0.0)
                 && car.sites.iter().enumerate().all(|(k, s)| {

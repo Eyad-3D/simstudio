@@ -499,12 +499,26 @@ fn a_latch_fires_at_every_level_in_its_order() {
 #[test]
 fn the_sites_of_a_solved_point_do_not_evaluate_it_again() {
     let m = cubic_dae();
-    let mut s = PointSolver::new(&m, &[], vec![1.0, 1.0], vec![], &[], &[], &[], &[], 1e-10);
+    let site = |k: usize| LimitSite {
+        label: "v".into(),
+        part: "p".into(),
+        value: Term::Var(k),
+        lo: Term::Const(-2.0),
+        hi: Term::Const(2.0),
+        unit: "1".into(),
+    };
+    let limits = [site(0), site(1)];
+    let mut s = PointSolver::new(&m, &[], vec![1.0, 1.0], vec![], &[], &[], &limits, &[], 1e-10);
     let mark = s.save();
     s.solve(&[]).unwrap();
     let n = s.stats.residuals;
     s.sites();
     assert_eq!(s.stats.residuals, n);
+    // only the wanted ones are read, the others left as they are
+    let mut x = [[7.0; 3]; 2];
+    s.sites_into(&mut x, &mut |k| k == 1);
+    assert_eq!(x[0], [7.0; 3]);
+    assert_eq!(x[1], s.sites()[1]);
     s.restore(mark);
     s.sites();
     assert_eq!(s.stats.residuals, n + 1);

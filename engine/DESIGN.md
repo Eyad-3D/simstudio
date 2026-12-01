@@ -4146,8 +4146,9 @@ charge does not move within a point), the stepper's Newton on the
 iteration variables (Broyden updates, fresh derivatives where it converges
 slowly, a mode change keeping them) from the last point's answer, once more
 from the consistent start where that fails, the modes set from their
-relations; a point that does not solve is an error, never a value. Every
-limit site's value and bounds are read there. `lsim-lap` asks of them:
+relations; a point that does not solve is an error, never a value. The
+limit sites' values and bounds are read there, each search's own
+(`PointSolver::sites_into`). `lsim-lap` asks of them:
 
 * the cornering speed: the highest v at a = 0 with every wheel inside its
   grip;

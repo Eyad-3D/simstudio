@@ -1939,7 +1939,20 @@ text. 1.7 % slower than before the latches.
 
 A point's limit sites evaluated the residual again that its solve had just ended
 on: not any more (`PointSolver::sites`), 1.3 million of 8.5 million evaluations.
-The same figures to the last digit; 2.3 % faster than before the latches.
+The same figures to the last digit; 3 % faster than before the latches.
+
+Against 8d2dc724, before lap-slip, each commit with its own backend (one machine,
+in turn, four rounds): the endurance 9.50 s there, 10.35 on main of 1 December,
+11.70 with the latches and the crossings, 9.74 now; with an energy target of 5
+kWh 18.80, 20.36, 24.10 and 18.84. No lap is solved again in either at any of
+these commits (23 profiles and passes; 31 with the target). The settled slip gives
+the lap model a sixth iteration variable: fewer Newton iterations and residuals
+(8.36 million for 8.97), the residual 3 % dearer, and each derivative product 424
+ns for 317, so a refresh of the derivatives about 2.5 µs for 1.6 (610 000 of them an
+endurance, 0.6 s). That stays. The rest is won back exactly: each search reads
+only the limits it decides by (coasting none, braking not the motors' supply with
+its loss map), a point's variables are read once, and the point solver allocates
+nothing a solve.
 
 ## The lap profile on the engine: lap port, stage 2 (21 November 2026)
 
