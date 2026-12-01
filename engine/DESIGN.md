@@ -4244,8 +4244,8 @@ again, so its profile keeps the lap's start charge.
 An E-Motor past its maximum speed is off until it is 0.1 % under it: a latch
 with memory (`over`), set by events. The lap's point solver runs no events, so
 lsim-lap settles it at each point (`Car::settle`) with the motor's own two
-thresholds, and the lap model's text is the time-domain motor's. Past the upper
-one the motor is off. Recuperating, one instant can have two answers, the motor
+thresholds; the lap model's motor keeps its latch, its text as it was. Past the
+upper one the motor is off. Recuperating, one instant can have two answers, the motor
 running (its wheels' slip takes it back under its maximum) and off (its drag,
 and its rotor's inertia pushing the wheel on), so no function of the instant
 can tell which: what came before decides. The forward pass follows the latch
