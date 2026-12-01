@@ -1888,3 +1888,82 @@ The hybrid Hybrid Control Unit ticks every 10 ms; many ticks land a few ulps fro
 | hybrid-car Mixed Cycle | HV Battery — final SOC | 51.9106 % | 51.9106 % | +5.256e-08 (+0.00 %) |
 | hybrid-car Mixed Cycle | HV Battery — energy delivered | 0.207155 kWh | 0.207155 kWh | -1.336e-10 (-0.00 %) |
 | hybrid-car Mixed Cycle | Fuel consumption | 2.86948 l/100km | 2.86948 l/100km | -1.529e-07 (-0.00 %) |
+
+## A lap's wheel turns with its slip: the FS example's lap rows
+
+A lap case's wheel (fast mode's inverse model in a lap) turned with the road
+and took its tyre's slip loss out of the force, so where the motor's full
+torque held the car the force fell short by the slip (NEW-LAP-SLIP: 3.835 s
+over 75 m at μ 2.5 against the time domain's 3.706 s). It now turns faster
+than the road by its slip (slower braking), passes the tyre's torque, and the
+motor is read at the speed it turns, as in a time-domain run (3.709 s); the
+slip is held settled at each instant, and the energy its changes move in the
+spinning parts is the lap books' own line, *Wheel slip settling (rotating
+parts)*. Only the FS example's lap cases move: the motor turns a little
+faster for the same road speed, so the autocross's flying lap is 0.048 s
+quicker, and its Energy per lap is 1.14 % higher: 0.41 % more delivered and
+6.3 % less recuperated (0.0857 kWh against 0.0915: a braked wheel turns
+slower than the road, and the motor regenerates at that lower speed). The
+endurance takes 1.39 % more per lap, and 1.17 points less SOC are left. Every other
+case is unchanged to the bit.
+
+| Case | Figure | Before | After | Change |
+|---|---|---|---|---|
+| aero-bev EPA city (UDDS) | HV Battery Pack — final SOC | 87.9737 % | 87.9737 % | +0 (+0.00 %) |
+| aero-bev EPA city (UDDS) | HV Battery Pack — energy delivered | 1.92569 kWh | 1.92569 kWh | +0 (+0.00 %) |
+| aero-bev EPA city (UDDS) | Consumption | 9.5163 kWh/100km | 9.5163 kWh/100km | +0 (+0.00 %) |
+| aero-bev EPA city (UDDS) | Fuel-economy equivalent (MPGe, AC) | 189.267 MPGe | 189.267 MPGe | +0 (+0.00 %) |
+| aero-bev EPA highway (HWFET) | HV Battery Pack — final SOC | 86.7837 % | 86.7837 % | +0 (+0.00 %) |
+| aero-bev EPA highway (HWFET) | HV Battery Pack — energy delivered | 2.08813 kWh | 2.08813 kWh | +0 (+0.00 %) |
+| aero-bev EPA highway (HWFET) | Consumption | 11.0643 kWh/100km | 11.0643 kWh/100km | +0 (+0.00 %) |
+| aero-bev EPA highway (HWFET) | Fuel-economy equivalent (MPGe, AC) | 162.787 MPGe | 162.787 MPGe | +0 (+0.00 %) |
+| aero-bev WLTC Class 3b | HV Battery Pack — final SOC | 85.1105 % | 85.1105 % | +0 (+0.00 %) |
+| aero-bev WLTC Class 3b | HV Battery Pack — energy delivered | 3.90915 kWh | 3.90915 kWh | +0 (+0.00 %) |
+| aero-bev WLTC Class 3b | Consumption | 11.7854 kWh/100km | 11.7854 kWh/100km | +0 (+0.00 %) |
+| aero-bev WLTC Class 3b | Fuel-economy equivalent (MPGe, AC) | 152.827 MPGe | 152.827 MPGe | +0 (+0.00 %) |
+| bev-car City Cycle | HV Battery Pack — final SOC | 88.7648 % | 88.7648 % | +0 (+0.00 %) |
+| bev-car City Cycle | HV Battery Pack — energy delivered | 0.880344 kWh | 0.880344 kWh | +0 (+0.00 %) |
+| bev-car City Cycle | Consumption | 11.113 kWh/100km | 11.113 kWh/100km | +0 (+0.00 %) |
+| bev-car City Cycle | Fuel-economy equivalent (MPGe, AC) | 162.073 MPGe | 162.073 MPGe | +0 (+0.00 %) |
+| bev-car WLTC Class 3b | HV Battery Pack — final SOC | 84.9236 % | 84.9236 % | +0 (+0.00 %) |
+| bev-car WLTC Class 3b | HV Battery Pack — energy delivered | 4.37127 kWh | 4.37127 kWh | +0 (+0.00 %) |
+| bev-car WLTC Class 3b | Consumption | 14.0524 kWh/100km | 14.0524 kWh/100km | +0 (+0.00 %) |
+| bev-car WLTC Class 3b | Fuel-economy equivalent (MPGe, AC) | 128.172 MPGe | 128.172 MPGe | +0 (+0.00 %) |
+| bev-car WLTC, heating/air-con on | HV Battery Pack — final SOC | 83.1887 % | 83.1887 % | +0 (+0.00 %) |
+| bev-car WLTC, heating/air-con on | HV Battery Pack — energy delivered | 5.25559 kWh | 5.25559 kWh | +0 (+0.00 %) |
+| bev-car WLTC, heating/air-con on | Consumption | 18.8877 kWh/100km | 18.8877 kWh/100km | +0 (+0.00 %) |
+| bev-car WLTC, heating/air-con on | Fuel-economy equivalent (MPGe, AC) | 95.3599 MPGe | 95.3599 MPGe | +0 (+0.00 %) |
+| bev-car WLTC, winter day (−7 °C, heating on) | HV Battery Pack — final SOC | 81.4262 % | 81.4262 % | +0 (+0.00 %) |
+| bev-car WLTC, winter day (−7 °C, heating on) | HV Battery Pack — energy delivered | 6.2101 kWh | 6.2101 kWh | +0 (+0.00 %) |
+| bev-car WLTC, winter day (−7 °C, heating on) | Consumption | 23.7626 kWh/100km | 23.7626 kWh/100km | +0 (+0.00 %) |
+| bev-car WLTC, winter day (−7 °C, heating on) | Fuel-economy equivalent (MPGe, AC) | 75.7967 MPGe | 75.7967 MPGe | +0 (+0.00 %) |
+| bev-car WLTC, hot day (35 °C, air-con on) | HV Battery Pack — final SOC | 83.951 % | 83.951 % | +0 (+0.00 %) |
+| bev-car WLTC, hot day (35 °C, air-con on) | HV Battery Pack — energy delivered | 4.85376 kWh | 4.85376 kWh | +0 (+0.00 %) |
+| bev-car WLTC, hot day (35 °C, air-con on) | Consumption | 16.7704 kWh/100km | 16.7704 kWh/100km | +0 (+0.00 %) |
+| bev-car WLTC, hot day (35 °C, air-con on) | Fuel-economy equivalent (MPGe, AC) | 107.399 MPGe | 107.399 MPGe | +0 (+0.00 %) |
+| fs-electric Acceleration 75 m | Time to 75 m | 3.75372 s | 3.75372 s | +0 (+0.00 %) |
+| fs-electric Acceleration 75 m | Accumulator — final SOC | 98.8399 % | 98.8399 % | +0 (+0.00 %) |
+| fs-electric Acceleration 75 m | Accumulator — energy delivered | 0.0867386 kWh | 0.0867386 kWh | +0 (+0.00 %) |
+| fs-electric Autocross (flying lap) | Lap time | 58.4772 s | 58.4295 s | -0.0477 (-0.08 %) |
+| fs-electric Autocross (flying lap) | Total time | 118.349 s | 118.253 s | -0.09591 (-0.08 %) |
+| fs-electric Autocross (flying lap) | Energy per lap | 0.423966 kWh | 0.428802 kWh | +0.004836 (+1.14 %) |
+| fs-electric Autocross (flying lap) | Accumulator — final SOC | 88.4795 % | 88.3536 % | -0.1259 (-0.14 %) |
+| fs-electric Autocross (flying lap) | Accumulator — energy delivered | 0.939403 kWh | 0.943292 kWh | +0.003889 (+0.41 %) |
+| fs-electric Autocross (flying lap) | Consumption | 43.3098 kWh/100km | 43.8038 kWh/100km | +0.494 (+1.14 %) |
+| fs-electric Autocross (flying lap) | Fuel-economy equivalent (MPGe, AC) | 41.587 MPGe | 41.1181 MPGe | -0.469 (-1.13 %) |
+| fs-electric Endurance energy | Lap time | 62.6609 s | 62.6437 s | -0.01726 (-0.03 %) |
+| fs-electric Endurance energy | Total time | 1442.62 s | 1442.2 s | -0.415 (-0.03 %) |
+| fs-electric Endurance energy | Energy per lap | 0.245337 kWh | 0.248757 kWh | +0.00342 (+1.39 %) |
+| fs-electric Endurance energy | Accumulator — final SOC | 20.8278 % | 19.6581 % | -1.17 (-5.62 %) |
+| fs-electric Endurance energy | Accumulator — energy delivered | 6.33272 kWh | 6.36885 kWh | +0.03614 (+0.57 %) |
+| fs-electric Endurance energy | Consumption | 25.0621 kWh/100km | 25.4115 kWh/100km | +0.3494 (+1.39 %) |
+| fs-electric Endurance energy | Fuel-economy equivalent (MPGe, AC) | 71.8665 MPGe | 70.8784 MPGe | -0.9881 (-1.37 %) |
+| hybrid-car EPA city (UDDS) | HV Battery — final SOC | 56.281 % | 56.281 % | +0 (+0.00 %) |
+| hybrid-car EPA city (UDDS) | HV Battery — energy delivered | 0.788645 kWh | 0.788645 kWh | +0 (+0.00 %) |
+| hybrid-car EPA city (UDDS) | Fuel consumption | 2.80866 l/100km | 2.80866 l/100km | +0 (+0.00 %) |
+| hybrid-car EPA highway (HWFET) | HV Battery — final SOC | 58.8873 % | 58.8873 % | +0 (+0.00 %) |
+| hybrid-car EPA highway (HWFET) | HV Battery — energy delivered | 0.429039 kWh | 0.429039 kWh | +0 (+0.00 %) |
+| hybrid-car EPA highway (HWFET) | Fuel consumption | 3.22801 l/100km | 3.22801 l/100km | +0 (+0.00 %) |
+| hybrid-car Mixed Cycle | HV Battery — final SOC | 51.9106 % | 51.9106 % | +0 (+0.00 %) |
+| hybrid-car Mixed Cycle | HV Battery — energy delivered | 0.207155 kWh | 0.207155 kWh | +0 (+0.00 %) |
+| hybrid-car Mixed Cycle | Fuel consumption | 2.86948 l/100km | 2.86948 l/100km | +0 (+0.00 %) |

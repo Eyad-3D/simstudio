@@ -559,6 +559,7 @@ pub fn run(
     let aliases = alias::eliminate_with(&mut flat, &input);
     warnings.extend(alias::carry_starts(&mut flat, &mut extras.start, &aliases));
     warnings.extend(alias::carry_state_select(&mut flat, &aliases));
+    alias::carry_steady(&mut flat, &aliases);
     clock.lap("aliases");
     let restarted = reinit::apply(&mut flat, &mut extras.start, &aliases, &input, &mut warnings)?;
     let limits_flat = if spec.is_some() { inverse::pass_limits(&mut flat) } else { vec![] };
@@ -576,7 +577,9 @@ pub fn run(
     for (k, e) in flat.equations.iter().enumerate() {
         let r = crate::symbolic::simplify(e.lhs.clone() - e.rhs.clone());
         let r = sys.from_flat_owned(r);
-        sys.push(r, k, None);
+        let i = sys.push(r, k, None);
+        // a steady variable's own equation (`x = …`)
+        sys.eqs[i].aside = matches!(e.lhs, Expr::Var(v) if flat.var(v).steady);
     }
     for v in &prescribed {
         if let Some(n) = sys.base[v.0 as usize] {

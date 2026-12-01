@@ -24,24 +24,24 @@ ops = [
 
 # The finished event of the example's own car.
 [wrong]
-answer = "ANSWER: 22.5; 0.2453"
+answer = "ANSWER: 22.5; 0.2488"
 
 # The energy the accumulator delivered over the 20 laps, without what braking
 # put back: outside the band of both readings.
 [[also_wrong]]
-answer = "ANSWER: 19.578; 0.2724"
+answer = "ANSWER: 19.578; 0.2739"
 
 # The distance of one reading with the energy of the other.
 [[also_wrong]]
-answer = "ANSWER: 19.578; 0.2464"
+answer = "ANSWER: 19.578; 0.2543"
 
 # "Before the accumulator is empty" reads two ways, and both are right: the
 # run's Distance driven (20 laps), or where the charge reaches its 5 %
 # minimum, after which the car coasts on. The second reading's
-# distance is the vehicle's distance channel at that moment, 19.238 km. Its
+# distance is the vehicle's distance channel at that moment, 18.918 km. Its
 # energy per lap is either the run's own Energy per lap (as the first
 # reading) or the battery's net energy (delivered less recuperated,
-# 4.843 kWh) over the laps up to there, 0.2464 kWh; a test works the
+# 4.914 kWh) over the laps up to there, 0.2543 kWh; a test works the
 # figures out from the run. So there are three right answers, each taken as
 # a whole (also[0] and also[1] are the second and third): the run's
 # distance goes only with the run's energy per lap.
@@ -51,18 +51,20 @@ answer = "ANSWER: 19.578; 0.2464"
 [[answer]]
 value = 19.578
 rtol = 0.01
-also = [{ value = 19.238 }, { value = 19.238 }]
+also = [{ value = 18.918 }, { value = 18.918 }]
 figure = { file = "car.json", case = "Endurance energy", key = "distance_km" }
 
 # The brief names no precision, so the band takes the energy to two decimals:
-# 0.24 is 0.9 % off 0.24217 and 0.25 is 1.4 % off 0.24645 (the comparison of
-# 6 November failed five tries with a 2 % band, when the key was 0.22462 and
-# 0.22 was 2.06 % off). The two readings' energies, 0.24217 and 0.24645, lie
-# 1.8 % apart (4.9 % before the example had a limited-slip differential), so
-# 1.5 % keeps them apart even to two decimals (0.24 and 0.25), and the mixed
-# readings fail (0.24645 is 1.8 % off the run's energy, 0.25 3.2 %).
+# both readings' energies, 0.24571 and 0.25428, are 0.25 to two decimals,
+# 1.75 % and 1.7 % off (the comparison of 6 November failed five tries with a
+# 2 % band, when the key was 0.22462 and 0.22 was 2.06 % off), so the band is
+# 2 %. The two readings' energies lie 3.5 % apart (1.8 % before a lap's wheel
+# turned with its slip, 30 November 2026; 4.9 % before the example had a
+# limited-slip differential), so the mixed reading fails (0.25428 with the
+# run's distance is 3.5 % off the run's energy); to two decimals both
+# readings are 0.25, which goes with either distance.
 [[answer]]
-value = 0.24217
-rtol = 0.015
-also = [{ value = 0.24645 }, { value = 0.24217 }]
+value = 0.24571
+rtol = 0.02
+also = [{ value = 0.25428 }, { value = 0.24571 }]
 figure = { file = "car.json", case = "Endurance energy", key = "energy_per_lap_kwh" }

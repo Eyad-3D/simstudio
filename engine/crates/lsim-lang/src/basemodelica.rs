@@ -850,6 +850,7 @@ impl<'a> Importer<'a> {
                     nominal,
                     doc,
                     state_select,
+                    steady: false,
                 });
             }
             if let Some(b) = &el.binding {

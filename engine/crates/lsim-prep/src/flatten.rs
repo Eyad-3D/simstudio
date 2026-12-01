@@ -666,6 +666,7 @@ impl<'a> Flattener<'a> {
                             instance: id,
                             role,
                             state_select: StateSelect::Default,
+                            steady: false,
                         });
                         self.own_var(id, fresh, || join(&port.name, &q.name));
                     }
@@ -698,6 +699,7 @@ impl<'a> Flattener<'a> {
                         instance: id,
                         role: if output { VarRole::Output } else { VarRole::Input },
                         state_select: StateSelect::Default,
+                        steady: false,
                     });
                     self.own_var(id, fresh, || port.name.clone());
                     self.ports.insert((id, k), PortVars::Signal { var: v, output });
@@ -724,6 +726,7 @@ impl<'a> Flattener<'a> {
                 instance: id,
                 role: VarRole::Local,
                 state_select: v.state_select,
+                steady: v.steady,
             });
             self.extras.start[vid.0 as usize] = start_expr;
             self.own_var(id, fresh, || v.name.clone());

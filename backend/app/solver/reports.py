@@ -38,7 +38,7 @@ from ..schemas import (
     LimitLane,
     LimitReport,
 )
-from .energy import ORDER
+from .energy import ORDER, SETTLING
 from .maps import interp1
 from .runtime import SPEED_LIMIT_BAND, tyre_mu
 
@@ -457,6 +457,8 @@ def book_report(flows, fuel_tank: bool = True, h2_tank: bool = True,
             sources.append((f"{_SOURCE_TANKS[k]} ({p.label})", p.out_wh - p.in_wh, el))
         elif k == "electric.voltage_source":
             sources.append((p.label, p.out_wh - p.in_wh, el))
+        elif k == SETTLING:  # a lap's: what its wheels' settled slip moved
+            sources.append((p.label, p.out_wh, el))
         elif k == "vehicle.body" and f.terms:
             for term, joules in f.terms.items():
                 name, group = _VEHICLE_TERMS.get(term, (f"{p.label} — {term}", "losses"))

@@ -64,6 +64,7 @@ impl Ctx<'_> {
             instance: inst,
             role: VarRole::Local,
             state_select: StateSelect::Default,
+            steady: false,
         });
         let v = VarId(self.flat.vars.len() as u32 - 1);
         self.discrete.push(true);

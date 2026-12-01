@@ -21,7 +21,10 @@ that went into, came out of and was lost in each part.
    part keeps its own books, so each gear, differential, clutch, brake and
    wheel has a row of its own, and In − Out − Lost − Stored change is 0 on
    every row. *Rotating parts* is a driveline's spinning parts together
-   (motor rotors, gears, shafts and wheels): the energy in their speed.
+   (motor rotors, gears, shafts and wheels): the energy in their speed. In a
+   lap case the spinning parts' rows add up with the *Wheel slip settling
+   (rotating parts)* line: the energy their speed changes by as the tyres'
+   slip changes, which no torque of the lap pays.
 
 On the Battery Electric Car's *City Cycle*, the battery gives 0.887 kWh:
 air drag takes 0.242 kWh (27.3 %), rolling resistance 0.421 kWh (47.5 %),

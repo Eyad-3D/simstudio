@@ -932,6 +932,15 @@ pub fn join(
         a.max_error_at = b.max_error_at + t0;
     }
     run.wall_seconds += lap.wall_seconds;
+    // the line integrals, and across the join (the lap's start where the
+    // run ended: its quantities' jump there)
+    for (k, &(f, g)) in run.stieltjes_of.clone().iter().enumerate() {
+        let at = |q: &Vec<f64>, i: usize| q.get(i).copied().unwrap_or(0.0);
+        let jump = 0.5
+            * (at(&run.q_end, f) + at(&lap.q_start, f))
+            * (at(&lap.q_start, g) - at(&run.q_end, g));
+        run.stieltjes[k] += lap.stieltjes.get(k).copied().unwrap_or(0.0) + jump;
+    }
     for (x, y) in run.integrals.iter_mut().zip(&lap.integrals) {
         *x += y;
     }
@@ -1171,10 +1180,16 @@ mod tests {
 
     /// The FS example's car as its autocross case's lap model, and its parts.
     fn fs_car() -> (Model, Parts) {
+        fs_car_with(&mut |_| {})
+    }
+
+    /// As [`fs_car`], the example's project edited by `edit` first.
+    fn fs_car_with(edit: &mut dyn FnMut(&mut serde_json::Value)) -> (Model, Parts) {
         let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
             .join("../../../backend/projects/fs-electric.json");
-        let pj: serde_json::Value =
+        let mut pj: serde_json::Value =
             serde_json::from_str(&std::fs::read_to_string(path).expect("the FS example")).unwrap();
+        edit(&mut pj);
         let opts = ImportOptions { inverse: true, lap: true, ..Default::default() };
         let (top, rep) = import_case(&pj, Some("case-autocross"), &standard_registry(), &opts)
             .expect("its lap model imports");
@@ -1204,17 +1219,25 @@ mod tests {
     }
 
     /// The top speed is the motor's in its gear: 6 500 1/min through the
-    /// chain's 4.4 on 0.228 m wheels, 35.272 m/s, the highest speed the model
-    /// solves at; the car settles within the motor's last 2 %, where its
-    /// torque fades out, and the limit is named so.
+    /// chain's 4.4 on 0.228 m wheels, the highest speed the model solves at,
+    /// where the motor turns the driven wheels faster than the road by their
+    /// slip under the road load (34.668 m/s, 1.7 % under the 35.272 m/s the
+    /// motor's speed gives without slip); the car settles within the motor's
+    /// last 2 %, where its torque fades out, and the limit is named so.
     #[test]
     fn the_lap_is_held_at_the_motors_top_speed() {
         let (model, parts) = fs_car();
-        let by_hand = 6500.0 * std::f64::consts::PI / 30.0 / 4.4 * 0.228;
+        let w_max = 6500.0 * std::f64::consts::PI / 30.0;
         let tr = track(2000, 1e9, 1);
         let p =
             solve(&model, &model.info.params, &parts, &tr, &LapOptions::default(), None).unwrap();
-        assert!((p.v_cap - by_hand).abs() < 1e-3 * by_hand, "{} against {by_hand}", p.v_cap);
+        let mut car = Car::new(&model, &model.info.params, &parts, 0.0, None, 0.0).unwrap();
+        car.at(p.v_cap, 0.0, 0.0, 0.0).expect("it solves at its top speed");
+        let i = model.info.var_names.iter().position(|n| n == "el_motor.w").unwrap();
+        let w = car.s.last_vars()[i];
+        assert!((w - w_max).abs() < 1e-3 * w_max, "{w} against {w_max} at {} m/s", p.v_cap);
+        let no_slip = w_max / 4.4 * 0.228;
+        assert!(p.v_cap < no_slip && p.v_cap > 0.97 * no_slip, "{} against {no_slip}", p.v_cap);
         let top = p.v.iter().cloned().fold(0.0, f64::max);
         // (where the fading torque meets the road load: 35.005 m/s)
         assert!(top <= p.v_cap * (1.0 + 1e-12) && top > (1.0 - TOP_FADE) * p.v_cap, "{top}");
@@ -1223,7 +1246,11 @@ mod tests {
 
     /// Every braking probe at or below the top speed solves (a failed one
     /// would read as out of reach): the deceleration search on the level and
-    /// in corners, from 0.5 m/s to the cap.
+    /// in corners, from 0.5 m/s to the cap. (At the cap in a corner 1 m/s²
+    /// less than the road load is still driving, and the inner wheel's larger
+    /// slip turns the motor past its top speed there: a speed the motor
+    /// cannot reach, as on the level above the cap; so in corners from
+    /// 5 m/s², where the car brakes.)
     #[test]
     fn braking_probes_at_or_below_the_cap_all_solve() {
         let (model, parts) = fs_car();
@@ -1232,7 +1259,9 @@ mod tests {
         for kappa in [0.0, 0.02, 0.1] {
             for k in 0..=40 {
                 let v = cap * k as f64 / 40.0;
-                for a in [-1.0, -5.0, -10.0, -20.0] {
+                let all = [-1.0, -5.0, -10.0, -20.0];
+                for a in if kappa == 0.0 { &all[..] } else { &all[1..] } {
+                    let a = *a;
                     assert!(
                         car.at(v, a, kappa, 0.0).is_some(),
                         "braking at {v} m/s, {a} m/s², κ {kappa}"
@@ -1310,6 +1339,63 @@ mod tests {
         assert_eq!(*run.channel("el_battery.e_delivered").unwrap().last().unwrap(), ends[1].1);
         let b = model.books(&run);
         assert!(b.closure.abs() < 1e-6 * b.throughput, "{b:?}");
+    }
+
+    /// Every `key` in `v` set to `x`.
+    fn set_all(v: &mut serde_json::Value, key: &str, x: f64) {
+        match v {
+            serde_json::Value::Object(m) => {
+                for (k, w) in m.iter_mut() {
+                    if k == key {
+                        *w = serde_json::json!(x);
+                    } else {
+                        set_all(w, key, x);
+                    }
+                }
+            }
+            serde_json::Value::Array(a) => a.iter_mut().for_each(|w| set_all(w, key, x)),
+            _ => {}
+        }
+    }
+
+    /// The books' entry for the wheels' settled slip (∫ ½v² dq, its own
+    /// line integral) is what the rotating parts stored at the slipped
+    /// speed that no torque of the model paid them: each one's stored
+    /// energy's change less its energy in through its ports and its loss,
+    /// as its own books have it (to 1.3e-9 on this track: -2770.17546 J
+    /// over 11 parts). With an almost rigid tyre (slip stiffness 1e9) there
+    /// is almost none (-5.9e-5 J against 7.4e5 J through the parts).
+    #[test]
+    fn the_slip_settling_is_what_the_rotating_parts_stored_unpaid() {
+        let mut runs = vec![];
+        for stiffness in [None, Some(1e9)] {
+            let (model, parts) = fs_car_with(&mut |pj| {
+                if let Some(c) = stiffness {
+                    set_all(pj, "slip_stiffness", c);
+                }
+            });
+            let tr = track(150, 20.0, 60);
+            let (q, _) = model.books_quantities();
+            let p = &model.info.params;
+            let prof = solve(&model, p, &parts, &tr, &LapOptions::default(), None).unwrap();
+            let r = drive(&model, p, &tr, &prof, None, &q).unwrap();
+            let b = model.books(&r);
+            let parts = model.fast_energy_books(&r).parts;
+            let rotating = model.rotating_parts().unwrap();
+            let names: Vec<&str> = rotating.iter().map(|&k| parts[k].path.as_str()).collect();
+            let unpaid: f64 = rotating
+                .iter()
+                .map(|&k| parts[k].stored_change - (parts[k].energy_in - parts[k].lost))
+                .sum();
+            runs.push((b.settling, unpaid, b.throughput, names.len()));
+            assert!(b.closure.abs() < 1e-6 * b.throughput, "{b:?}");
+            assert!(names.len() >= 4, "{names:?}");
+        }
+        let (settling, unpaid, throughput, _) = runs[0];
+        assert!(settling.abs() > 1e-4 * throughput, "{runs:?}");
+        assert!((settling - unpaid).abs() < 1e-6 * settling.abs(), "{runs:?}");
+        let (settling, unpaid, throughput, _) = runs[1];
+        assert!(settling.abs() < 1e-9 * throughput && unpaid.abs() < 1e-6 * throughput, "{runs:?}");
     }
 
     fn window() -> Window {

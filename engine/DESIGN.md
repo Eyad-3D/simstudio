@@ -953,6 +953,20 @@ Stage 1 implements steps 1–4, 6, 7 (simplified) and 11, and step 8 for
    Symbolic time differentiation of equations is in `symbolic.rs`'s rule
    set, with `limit` and tables.
 
+   **Settled variables** (`VarDecl::steady`, carried through aliases): a
+   quasi-static model's quantity that settles at once next to what it
+   multiplies (a lap's tyre slip) is known to index reduction.
+   Differentiating an equation in time takes its rate as 0, and its own
+   equation, written `x = …`, is set aside with it, so that neither drives
+   Pantelides' differentiation; after index reduction both are solved as any
+   other. The initialisation system matches it only to that equation, so no
+   start value (a wheel's, a gear's, a motor's speed) decides it in its
+   place. Only a model solved one instant at a time may set it (a lap case's
+   inverse model: lsim-lib's Wheel with `lap`): a forward run integrates what
+   index reduction decides, and a rate taken as 0 there would integrate a
+   wrong speed. What the rate taken as 0 leaves out, the change of the
+   energy the variable moves, is booked on its own (§10.1).
+
    **`stateSelect`** (Modelica's, read from the text format and Base
    Modelica; before, read and ignored) is the preference's first key:
    `never` and `avoid` are demoted before the default, `prefer` is kept
@@ -4179,7 +4193,23 @@ part's power, loss and stored energy by Simpson's rule over each step
 laps into one run. A stretch the motors at full load or the battery's window
 hold, at either end, is driven in four sub-steps each at the lesser of its
 ends' limits, which the speed trace carries (`Profile::fine`); elsewhere a
-stretch takes the mean of its ends' limits (Heun). A battery that starts a
+stretch takes the mean of its ends' limits (Heun).
+
+The lap model's wheel turns faster than the road by its slip (slower
+braking), `ω·r = v·max(1 + slip, 0)`, and passes the tyre's torque `F·r`,
+so a motor at full torque pushes as hard as in a time-domain run and is
+read at the speed it turns; its slip is settled (§6), so the acceleration
+of every spinning part is `a·(1 + slip)/r` times its ratio and nothing pays
+for the slip changing. The books carry that as an entry of their own
+(`FastBooks::settling`): every part whose stored energy reads only speeds
+index reduction made follow the prescribed motion (`Model::rotating_parts`)
+turns at `v·g(slips)` and stores `½·v²·q(slips)`, and the entry is the line
+integral `∫ ½·v² dq` (`FastProblem::stieltjes`): Simpson's rule on
+`½·v²·q'` over each step, `q'` from the quadratic through its three points,
+and the mean of `½·v²` times `q`'s jump wherever the stepper starts again
+(an input event, an event) and where laps join. The closure is then
+supplied + settling − lost − stored change. Drive cycles in fast mode keep
+their wheel turning with the road (the slip's loss as torque). A battery that starts a
 lap full is held 0.1 % below full for the profile. In fast mode's inverse
 model the E-Motor takes its current as p / v (v at least 1 V): v · i = p
 let a power of 0 stand at v = 0.

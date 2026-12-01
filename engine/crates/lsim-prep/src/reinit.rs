@@ -180,6 +180,7 @@ pub fn apply(
             fixed: true,
             role: VarRole::Local,
             state_select: lsim_ir::StateSelect::Default,
+            steady: false,
             ..x.clone()
         });
         start.push(Some(Expr::Const(0.0)));

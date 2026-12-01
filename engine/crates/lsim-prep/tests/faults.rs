@@ -503,6 +503,7 @@ fn rod_at(x_select: StateSelect, theta0_value: f64) -> ComponentDef {
         vars: vec![
             VarDecl {
                 state_select: x_select,
+                steady: false,
                 ..state_expr("x", "m", call(Builtin::Sin, vec![theta0()]))
             },
             guess("y", "m", -call(Builtin::Cos, vec![theta0()])),

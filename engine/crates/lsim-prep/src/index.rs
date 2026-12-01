@@ -82,9 +82,13 @@ const MAX_ORDER: u32 = 8;
 pub fn pantelides(sys: &mut Sys, continuity: &[u32]) -> Result<usize, IndexFault> {
     let n_eq0 = sys.eqs.len();
     let mut assign: Vec<usize> = vec![NONE; sys.nodes.len()];
+    // (a steady variable's own equation is set aside with it)
     let unmatched: Vec<usize> = {
         let rows: Vec<Vec<usize>> = (0..n_eq0)
-            .map(|e| sys.eqs[e].inc.iter().copied().filter(|&n| sys.highest_unknown(n)).collect())
+            .map(|e| {
+                let inc = sys.eqs[e].inc.iter().copied();
+                inc.filter(|&n| !sys.eqs[e].aside && sys.highest_unknown(n)).collect()
+            })
             .collect();
         let g = Bipartite::from_rows(sys.nodes.len(), &rows);
         let m = hopcroft_karp(&g);
@@ -93,7 +97,7 @@ pub fn pantelides(sys: &mut Sys, continuity: &[u32]) -> Result<usize, IndexFault
                 assign[m.row[e]] = e;
             }
         }
-        (0..n_eq0).filter(|&e| m.row[e] == NONE).collect()
+        (0..n_eq0).filter(|&e| m.row[e] == NONE && !sys.eqs[e].aside).collect()
     };
     let mut differentiated = 0;
     let mut eq_mark: Vec<u32> = vec![0; sys.eqs.len()];

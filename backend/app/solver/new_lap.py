@@ -380,7 +380,7 @@ def lap_result(project, case, ctx, lm, run, books: dict, lap, messages: list, st
     peaks and time at its limit per stretch of track), the rows a failed
     check makes not valid, the Formula Student event rows."""
     from . import core, fs_events
-    from .energy import energy_flows
+    from .energy import SETTLING, BookFlow, energy_flows
     from .evidence import Evidence
     from .keys import fill_keys
     from .labfig import lab_base
@@ -500,6 +500,11 @@ def lap_result(project, case, ctx, lm, run, books: dict, lap, messages: list, st
     ev.distance = dist[-1] if dist else 0.0
     books_all = run.energy or {}
     ev.flows = _flows(model, inst, books_all, integ, {})
+    if "settling" in books:
+        # the energy the wheels' settled slip moved into the rotating parts,
+        # which no torque of the lap's model paid (the engine's books)
+        ev.flows.append(BookFlow(None, "Wheel slip settling (rotating parts)", SETTLING, 0.0,
+                                 float(books["settling"]), 0.0, 0.0))
     ev.time_s = ev.duty_s = times[-1] - times[0]
     ev.duty = _duty(ctx, inst, integ)
     ev.lanes = lap_lanes(RunRecorder(ctx).lanes, times, raw.get(f"{model.track}:sig_limit", []))

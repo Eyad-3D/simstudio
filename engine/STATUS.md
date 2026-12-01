@@ -1805,9 +1805,31 @@ FS example's brakes are 600/250 N·m and its Recuperation Weight 40 %.
 Golden 0 differences, check.sh passes, the full-mode model text of every
 example case is unchanged but the Race Track's description (fast mode: the
 E-Motor's p / v). FS autocross 0.63 s, endurance 7.5 s (today 0.37 s,
-3.8 s). Open: where the motors' torque holds the car, fast mode's inverse
-wheel takes the tyre's slip loss out of the force (3.5 % slower over 75 m
-at μ 2.5; a strict expected failure, KNOWN-LIMITS).
+3.8 s). (The lap's wheel took the tyre's slip loss out of the force where
+the motors' torque held the car, 3.5 % slower over 75 m at μ 2.5: closed
+30 November 2026, the section below.)
+
+## A lap's wheel turns with its slip (30 November 2026)
+
+The last strict expected failure (NEW-LAP-SLIP) is closed: over 75 m at μ
+2.5 the lap took 3.835 s against the time-domain test's 3.706 s. Where the
+motors at full torque held the car, the lap's wheel (fast mode's inverse
+model) turned with the road and took its slip loss out of the force, so the
+force fell short by the slip (1640 N against 1795 N on a rear wheel at
+30 km/h, 10.9 % slip). Now in a lap case's model the wheel turns at
+`ω·r = v·(1 + slip)` and passes `F·r`, the slip settled
+(`VarDecl::steady`: index reduction takes its rate as 0 and sets its own
+equation aside, DESIGN.md §6; the initialisation matches it only to that
+equation). The lap gives 3.7086 s against 3.7057 s (+0.08 %), the battery
+282.83 kJ against 282.63 kJ (+0.07 %; 275.10 kJ before). What the settled
+slip leaves out, the spinning parts' energy as their slip changes, is the
+lap's books' own entry (`FastBooks::settling`, ∫ ½v² dq over each step and
+across each jump, DESIGN.md §10.1): it equals the rotating parts' stored
+change less what their torques paid to 1.3e-9 (lsim-lap's test), and the
+books close as before (Autocross +0.00001 %). Drive cycles in fast mode keep
+their wheel (the slip's loss as torque). Moved: the FS example's lap rows
+only (tests/golden/CHANGES.md); golden 0 differences. The top speed in a
+gear now has the slip under the road load (FS example 34.7 m/s, 35.3 before).
 
 ## The lap profile on the engine: lap port, stage 2 (21 November 2026)
 

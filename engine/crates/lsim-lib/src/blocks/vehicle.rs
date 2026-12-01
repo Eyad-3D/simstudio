@@ -443,7 +443,13 @@ pub struct WheelConfig {
     pub prescribed: bool,
     /// a lap case's model (with `prescribed`): its pair's lateral load
     /// transfer, its lateral grip, and the share of its grip the corner
-    /// leaves for driving and braking
+    /// leaves for driving and braking; and it turns faster than the road by
+    /// its slip (slower braking), `ω·r = v·(1 + slip)`, the slip settled
+    /// (its rate 0 where index reduction differentiates: the wheel's
+    /// acceleration is `a·(1 + slip)/r`), and takes the tyre's torque `F·r`:
+    /// the whole torque reaches the road and the slip's loss is paid in
+    /// speed, as in a full dynamic run, so a motor at full torque pushes as
+    /// hard as there and is read at the speed it turns at
     pub lap: bool,
     /// fast mode (with `prescribed`), on a locked or limited-slip
     /// differential's output: it says its grip (`f_grip`), which sets how
@@ -535,7 +541,7 @@ pub fn wheel(cfg: WheelConfig) -> ComponentDef {
         vec![w, var("N", "N", "normal load"), var("F", "N", "tyre force, driving positive")];
     let mut eqs = vec![
         eq(n("w"), n("shaft.w"), "it turns with its shaft"),
-        if cfg.prescribed && cfg.on_vehicle {
+        if cfg.prescribed && cfg.on_vehicle && !lap {
             eq(
                 n("inertia_kgm2") * der("w"),
                 n("shaft.tau") - n("F") * n("r") * (c(1.0) + n("slip")),
@@ -557,7 +563,8 @@ pub fn wheel(cfg: WheelConfig) -> ComponentDef {
     if cfg.on_vehicle {
         vars.extend([
             var("v", "m/s", "the vehicle's speed"),
-            var("slip", "1", "longitudinal slip"),
+            // a lap case: settled (its rate 0 where index reduction differentiates)
+            lsim_ir::VarDecl { steady: lap, ..var("slip", "1", "longitudinal slip") },
             var("mu_eff", "1", "friction coefficient at this load"),
             var("at_grip", "1", "1 while its force is at the tyre's grip limit"),
         ]);
@@ -615,7 +622,16 @@ pub fn wheel(cfg: WheelConfig) -> ComponentDef {
                 ),
             )
         };
-        if cfg.prescribed {
+        if lap {
+            eqs.push(eq(
+                n("w") * n("r"),
+                // (through max: the sort solves this for the wheel's speed,
+                // never for the slip, which at rest moves nothing; a braked
+                // wheel stops, it does not turn back)
+                n("v") * max(c(1.0) + n("slip"), c(0.0)),
+                "it turns faster than the road by its slip (slower braking), the slip settled",
+            ));
+        } else if cfg.prescribed {
             eqs.push(eq(
                 n("w") * n("r"),
                 n("v"),

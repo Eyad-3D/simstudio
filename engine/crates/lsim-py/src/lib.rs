@@ -1370,6 +1370,7 @@ fn books_map(b: &lsim_engine::FastBooks) -> BTreeMap<String, f64> {
         ("supplied", b.supplied),
         ("lost", b.lost),
         ("stored_change", b.stored_change),
+        ("settling", b.settling),
         ("closure", b.closure),
         ("throughput", b.throughput),
     ]

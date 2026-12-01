@@ -1079,6 +1079,9 @@ struct Quantities<'t> {
     int: Vec<f64>,
     int_abs: Vec<f64>,
     first: Option<Vec<f64>>,
+    /// the line integrals' pairs and their sums
+    pairs: &'t [(usize, usize)],
+    line: Vec<f64>,
 }
 
 impl Quantities<'_> {
@@ -1161,6 +1164,18 @@ impl Recording<'_, '_> {
                 q.int[k] += area;
                 q.int_abs[k] += abs;
             }
+            for (j, &(f, g)) in q.pairs.iter().enumerate() {
+                let (f0, g0, f1, g1) = (q.at_start[f], q.at_start[g], end[f], end[g]);
+                q.line[j] += if self.stats {
+                    // g' at 0, ½ and 1 of the step (per unit of the step)
+                    let (fm, gm) = (q.mid[f], q.mid[g]);
+                    let (d0, dm, d1) =
+                        (4.0 * gm - 3.0 * g0 - g1, g1 - g0, 3.0 * g1 + g0 - 4.0 * gm);
+                    (f0 * d0 + 4.0 * fm * dm + f1 * d1) / 6.0
+                } else {
+                    0.5 * (f0 + f1) * (g1 - g0)
+                };
+            }
             q.at_start.copy_from_slice(&end);
             q.end = end;
         }
@@ -1191,10 +1206,17 @@ impl Recording<'_, '_> {
             if !self.quant.exprs.is_empty() {
                 let mut s0 = std::mem::take(&mut self.quant.at_start);
                 self.quant.eval_into(st, t, &self.v_start, &st.out[..st.nx], &mut s0);
-                if self.quant.first.is_none() {
-                    self.quant.first = Some(s0.clone());
-                    self.quant.end.copy_from_slice(&s0);
+                // across a jump (after the run's first point): the mean of
+                // f's two sides times g's jump
+                let q = &mut self.quant;
+                if q.first.is_none() {
+                    q.first = Some(s0.clone());
+                } else {
+                    for (j, &(f, g)) in q.pairs.iter().enumerate() {
+                        q.line[j] += 0.5 * (q.end[f] + s0[f]) * (s0[g] - q.end[g]);
+                    }
                 }
+                q.end.copy_from_slice(&s0);
                 self.quant.at_start = s0;
             }
             let st: &Stepper<'_> = st;
@@ -1454,6 +1476,8 @@ pub fn run(prob: &FastProblem<'_>, blocks: &mut [BoundBlock]) -> Result<FastResu
             int: vec![0.0; nq],
             int_abs: vec![0.0; nq],
             first: None,
+            pairs: prob.stieltjes,
+            line: vec![0.0; prob.stieltjes.len()],
         },
     };
     let mut times = Vec::with_capacity(n_out + 1);
@@ -1772,6 +1796,8 @@ pub fn run(prob: &FastProblem<'_>, blocks: &mut [BoundBlock]) -> Result<FastResu
         wall_seconds: started.elapsed().as_secs_f64(),
         q_start: q.first.unwrap_or_else(|| vec![0.0; nq]),
         q_end: q.end,
+        stieltjes_of: q.pairs.to_vec(),
+        stieltjes: q.line,
         integrals: q.int,
         integrals_abs: q.int_abs,
     })

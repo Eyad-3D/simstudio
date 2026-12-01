@@ -40,6 +40,9 @@ pub struct Node {
     pub deriv: Option<usize>,
     /// the node it is the derivative of
     pub integral: Option<usize>,
+    /// a steady variable ([`lsim_ir::VarDecl::steady`]): differentiated
+    /// in time, its rate is 0
+    pub steady: bool,
 }
 
 /// An equation of the system: `res = 0`.
@@ -56,6 +59,9 @@ pub struct SysEq {
     pub derived: Option<usize>,
     /// the nodes it refers to, increasing
     pub inc: Vec<usize>,
+    /// the equation that defines a steady variable (`x = …`): index
+    /// reduction sets it aside with that variable, which it takes as known
+    pub aside: bool,
 }
 
 /// The system.
@@ -110,6 +116,7 @@ impl Sys {
                 kind,
                 deriv: None,
                 integral: None,
+                steady: v.steady,
             });
         }
         sys
@@ -128,6 +135,7 @@ impl Sys {
             kind: parent.kind,
             deriv: None,
             integral: Some(n),
+            steady: false,
         });
         self.nodes[n].deriv = Some(d);
         d
@@ -215,7 +223,7 @@ impl Sys {
     /// Adds `res = 0`.
     pub fn push(&mut self, res: Expr, src: usize, diff_of: Option<usize>) -> usize {
         let inc = nodes_of(&res);
-        self.eqs.push(SysEq { res, src, diff_of, derived: None, inc });
+        self.eqs.push(SysEq { res, src, diff_of, derived: None, inc, aside: false });
         self.eqs.len() - 1
     }
 
@@ -224,7 +232,7 @@ impl Sys {
     pub fn time_derivative(&mut self, e: &Expr) -> Result<Expr, String> {
         let mut dvar = |v: VarId| {
             let n = v.0 as usize;
-            if self.nodes[n].kind == NodeKind::Discrete {
+            if self.nodes[n].kind == NodeKind::Discrete || self.nodes[n].steady {
                 Expr::Const(0.0)
             } else {
                 node(self.deriv_node(n))
@@ -247,10 +255,11 @@ impl Sys {
         Ok(k)
     }
 
-    /// Whether a node is an unknown with no derivative in the system.
+    /// Whether a node is an unknown with no derivative in the system, as
+    /// index reduction sees it (a steady node is known to it).
     pub fn highest_unknown(&self, n: usize) -> bool {
         let nd = &self.nodes[n];
-        nd.kind == NodeKind::Unknown && nd.deriv.is_none()
+        nd.kind == NodeKind::Unknown && nd.deriv.is_none() && !nd.steady
     }
 
     /// The equation an equation was made from by differentiating it (itself
@@ -379,6 +388,7 @@ impl Sys {
                     instance: base.instance,
                     role: VarRole::Local,
                     state_select: lsim_ir::StateSelect::Default,
+                    steady: false,
                 };
                 flat.vars.push(rec);
                 let v = VarId(flat.vars.len() as u32 - 1);
@@ -405,6 +415,7 @@ impl Sys {
                         instance: base.instance,
                         role: VarRole::Local,
                         state_select: lsim_ir::StateSelect::Default,
+                        steady: false,
                     });
                     kept.push((VarId(flat.vars.len() as u32 - 1), pv));
                 }

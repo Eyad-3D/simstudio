@@ -460,6 +460,9 @@ pub fn to_text(def: &ComponentDef) -> String {
         if !v.state_select.is_default() {
             a.push(format!("stateSelect = StateSelect.{}", v.state_select.name()));
         }
+        if v.steady {
+            a.push("steady = true".into());
+        }
         let kw = if v.kind == VarKind::Discrete { "discrete Real" } else { "Real" };
         let _ = writeln!(s, "  {kw} {}{}{};", decl_name(&v.name), attrs(&a), doc(&v.doc));
     }
