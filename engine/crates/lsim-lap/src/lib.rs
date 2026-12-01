@@ -1280,9 +1280,7 @@ mod tests {
         let mut pj: serde_json::Value =
             serde_json::from_str(&std::fs::read_to_string(path).expect("the FS example")).unwrap();
         edit(&mut pj);
-        let opts = ImportOptions { inverse: true, lap: true, ..Default::default() };
-        let (top, rep) = import_case(&pj, Some("case-autocross"), &standard_registry(), &opts)
-            .expect("its lap model imports");
+        let (top, rep) = import_lap(&pj).expect("its lap model imports");
         let pr = rep.inverse.clone().unwrap();
         let lp = rep.lap.clone().unwrap();
         let model = Engine::new(rep.library())
@@ -1296,6 +1294,65 @@ mod tests {
             batteries: lp.batteries,
         };
         (model, parts)
+    }
+
+    type Imported = (lsim_engine::lsim_ir::ComponentDef, lsim_project::ImportReport);
+
+    /// The autocross case's lap model, or why it is refused.
+    fn import_lap(
+        pj: &serde_json::Value,
+    ) -> Result<Imported, Vec<lsim_engine::lsim_ir::Diagnostic>> {
+        let opts = ImportOptions { inverse: true, lap: true, ..Default::default() };
+        import_case(pj, Some("case-autocross"), &standard_registry(), &opts)
+    }
+
+    /// A tyre whose μ reaches its slip stiffness grips only at a slip of
+    /// 100 % or more: a lap refuses it at import, naming the wheel and the
+    /// two parameters (solved, slip stiffness 1.9 at μ 2 stood its wheel
+    /// with 16.7 kW of slip loss booked for 15.5 kW, its books 2.1 kJ off
+    /// and nothing said). The load sensitivity counts: μ at no load, and at
+    /// the car's whole weight. Just below, at μ/c = 0.95, the books close.
+    #[test]
+    fn a_tyre_that_grips_only_past_full_slip_is_refused() {
+        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../../backend/projects/fs-electric.json");
+        let text = std::fs::read_to_string(path).unwrap();
+        let refusals = |c: f64, mu: f64, sensitivity: f64| {
+            let mut pj: serde_json::Value = serde_json::from_str(&text).unwrap();
+            set_all(&mut pj, "slip_stiffness", c);
+            set_all(&mut pj, "mu", mu);
+            set_all(&mut pj, "mu_load_sensitivity_per_kN", sensitivity);
+            match import_lap(&pj) {
+                Ok(_) => vec![],
+                Err(d) => d,
+            }
+        };
+        let d = refusals(1.5, 2.0, 0.0);
+        assert_eq!(d.len(), 4, "{d:#?}");
+        for x in &d {
+            assert_eq!(x.code, "LAP-SLIP");
+            assert!(x.message.contains("Wheel") && x.message.contains("μ reaches 2.000"), "{x}");
+            assert!(x.message.contains("Slip Stiffness is 1.500"), "{x}");
+            assert!(!x.message.contains("  "), "{x}");
+        }
+        assert_eq!(refusals(2.0, 2.0, 0.0).len(), 4); // (a slip of 100 % at the grip)
+        assert!(refusals(2.1, 2.0, 0.0).is_empty());
+        assert_eq!(refusals(2.1, 2.0, -0.3).len(), 4); // (a light wheel's μ is higher)
+        assert_eq!(refusals(2.1, 2.0, 0.3).len(), 4); // (a loaded one's)
+        let (model, parts) = fs_car_with(&mut |v| {
+            set_all(v, "slip_stiffness", 2.1);
+            set_all(v, "mu", 2.0);
+            set_all(v, "mu_load_sensitivity_per_kN", 0.0);
+        });
+        let (p, o) = (&model.info.params, LapOptions::default());
+        let (q, _) = model.books_quantities();
+        let tr = track(300, 12.0, 30);
+        let prof = solve(&model, p, &parts, &tr, &o, None).unwrap();
+        let (_, r, _) = drive_resolving(&model, p, &parts, &tr, &prof, &o, None, &q).unwrap();
+        let slip = r.channel("el_wheel_rl.slip").unwrap().iter().cloned().fold(0.0, f64::min);
+        assert!(slip < -0.9, "{slip}");
+        let b = model.books(&r);
+        assert!(b.closure.abs() < 1e-5 * b.throughput, "{} of {} J", b.closure, b.throughput);
     }
 
     /// A track a point a metre: `straight` m, a corner of `radius` m (+

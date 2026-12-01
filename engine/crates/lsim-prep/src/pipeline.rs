@@ -542,6 +542,12 @@ pub fn run(
     if !faults.is_empty() {
         return Err(faults);
     }
+    if spec.is_none() {
+        let faults = diagnose::steady_forward(&flat);
+        if !faults.is_empty() {
+            return Err(faults);
+        }
+    }
     clock.lap("units");
     let (flat_vars, flat_equations) = (flat.vars.len(), flat.equations.len());
     let isolated = isolated_parts(&flat, lib);

@@ -1016,6 +1016,7 @@ impl<'a> Builder<'a> {
                     .errors
                     .push(err("LAP-PARTS", "A lap case needs a Race Track.".to_string()));
             }
+            self.errors.extend(lap_slip_errors(facts, &veh));
             // the speed, and the Race Track's curvature and grade where the
             // car is: inputs freed from the constants that feed them, and
             // prescribed as the speed is (point by point, or along the lap)
@@ -1581,6 +1582,39 @@ fn finish_line() -> ComponentDef {
 }
 
 // ---- the mappings ------------------------------------------------------
+
+/// The wheels a lap cannot solve: where the friction coefficient reaches the
+/// slip stiffness, the tyre reaches its grip only at a slip of 100 % or more,
+/// and a braked wheel's speed `v·(1 + slip)` would be 0 or below, where its
+/// slip loss is no longer force × slip × speed (slip stiffness 1.9, μ 2: the
+/// wheel stands with 16.7 kW booked for 15.5 kW lost, the books 2.1 kJ off).
+/// μ is taken at its highest over the loads a wheel can have: none, and the
+/// vehicle's whole weight.
+fn lap_slip_errors(f: &Facts, vehicle: &str) -> Vec<Diagnostic> {
+    let weight = f.el(vehicle).num("mass_kg", 1800.0) * vehicle::GRAVITY;
+    f.of_kind("propulsion.wheel")
+        .filter_map(|w| {
+            let side = f.wheels.get(&w.id)?;
+            let (mu, c) = (w.num("mu", 1.0).max(0.0), w.num("slip_stiffness", 10.0).max(0.1));
+            let per_n = w.num("mu_load_sensitivity_per_kN", 0.0) / 1e3;
+            let nominal = w.num("mu_nominal_load_N", 0.0);
+            let fz0 = if nominal > 0.0 { nominal } else { side.share * weight };
+            let most = mu.max(mu - per_n * fz0).max(mu + per_n * (weight - fz0));
+            (most >= c).then(|| {
+                err(
+                    "LAP-SLIP",
+                    format!(
+                        "'{}': its Friction Coefficient μ reaches {most:.3} and its Slip \
+                         Stiffness is {c:.3}: it would reach its grip only at a slip of 100 % or \
+                         more, which a lap case cannot solve. Give it a Slip Stiffness above its \
+                         μ.",
+                        w.label
+                    ),
+                )
+            })
+        })
+        .collect()
+}
 
 /// A wheel's side in a lap case: its axle's wheels in project order, the
 /// first half each pair's outer wheel (+1: it takes the load), the second

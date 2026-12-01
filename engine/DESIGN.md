@@ -964,7 +964,9 @@ Stage 1 implements steps 1–4, 6, 7 (simplified) and 11, and step 8 for
    place. Only a model solved one instant at a time may set it (a lap case's
    inverse model: lsim-lib's Wheel with `lap`): a forward run integrates what
    index reduction decides, and a rate taken as 0 there would integrate a
-   wrong speed. What the rate taken as 0 leaves out, the change of the
+   wrong speed (w = v·(1 + s), w' + v' = 2, s = 0.1·t: v(10) = 9.109 for
+   7.333), so preparing one is refused (`STEADY-FORWARD`, naming the
+   variable). What the rate taken as 0 leaves out, the change of the
    energy the variable moves, is booked on its own (§10.1).
 
    **`stateSelect`** (Modelica's, read from the text format and Base
@@ -4196,9 +4198,12 @@ ends' limits, which the speed trace carries (`Profile::fine`); elsewhere a
 stretch takes the mean of its ends' limits (Heun).
 
 The lap model's wheel turns faster than the road by its slip (slower
-braking), `ω·r = v·max(1 + slip, 0)`, and passes the tyre's torque `F·r`,
+braking), `ω·r = v·(1 + slip)`, and passes the tyre's torque `F·r`,
 so a motor at full torque pushes as hard as in a time-domain run and is
-read at the speed it turns; its slip is settled (§6), so the acceleration
+read at the speed it turns (the slip is held to ±μ/slip stiffness, and the
+import refuses a wheel whose μ reaches its slip stiffness, `LAP-SLIP`: at
+a slip of −1 the wheel would stand with its slip loss still booked, and
+past it turn back); its slip is settled (§6), so the acceleration
 of every spinning part is `a·(1 + slip)/r` times its ratio and nothing pays
 for the slip changing. The books carry that as an entry of their own
 (`FastBooks::settling`): every part whose stored energy reads only speeds

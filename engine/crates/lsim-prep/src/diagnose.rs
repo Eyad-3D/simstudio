@@ -34,6 +34,7 @@
 //! | `STATE-SELECT-CONFLICT` | one variable (its aliases) marked with different `stateSelect` (warning) |
 //! | `REINIT-NOT-STATE` | `reinit` of something that is not a state, or cannot stay one |
 //! | `WHEN-AT-LIMIT` | a `when` threshold equal to a limit the model holds a value at (warning; [`crate::at_limit`]) |
+//! | `STEADY-FORWARD` | a variable marked `steady` in a model run forwards in time |
 //! | `INVERSE-OVER`, `INVERSE-UNDER` | fast mode's prescription over- or under-determines the model |
 //! | `STRUCT-OVER`, `STRUCT-UNDER` | anything else structurally singular |
 
@@ -42,6 +43,31 @@ use lsim_ir::component::{Library, PortKind};
 use lsim_ir::flat::{FlatSystem, InstanceId, Origin, OriginKind, VarId, VarRole};
 use lsim_ir::{Diagnostic, Severity};
 use std::collections::BTreeSet;
+
+/// The variables marked `steady` ([`lsim_ir::VarDecl::steady`]) of a model
+/// run forwards in time, each a fault: index reduction takes their rate as
+/// 0, and the run would integrate a wrong answer without a word.
+pub fn steady_forward(flat: &FlatSystem) -> Vec<Diagnostic> {
+    flat.vars
+        .iter()
+        .filter(|v| v.steady)
+        .map(|v| {
+            let mut d = Diagnostic::error(
+                "STEADY-FORWARD",
+                format!(
+                    "'{}' is marked steady, and this model runs forwards in time: its rate \
+                     would be taken as 0, and what depends on it would come out wrong. Only a \
+                     model solved one instant at a time (a lap case's) may mark a variable \
+                     steady.",
+                    v.name
+                ),
+            )
+            .with_hint("Remove the variable's steady mark.");
+            d.parts = parts_of(flat, std::iter::once(v.instance));
+            d
+        })
+        .collect()
+}
 
 /// The physical quantity a variable is.
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug)]

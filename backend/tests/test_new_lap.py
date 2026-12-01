@@ -15,8 +15,9 @@ at the example's setup: the autocross lap from rest 59.87 s against 59.14 s
 with an open differential 10.55 s, +1.7 %), cornering speeds up to 5.9 %
 lower, increasingly with speed."""
 import pytest
+from helpers import fs_car
 
-from app.solver import lapsim, new_lap
+from app.solver import lapsim, new_lap, simulate
 from app.solver.domains import RunContext
 from app.solver.network import build_model
 from app.solver.runtime import Runtime
@@ -43,6 +44,18 @@ def test_the_skidpad_is_within_2_percent_of_todays():
     assert new["t"][-1] > 0.999 * today.t[-1]  # (at most the pooled grip: never faster)
     braking = sum(new["t"][i + 1] - new["t"][i] for i, c in enumerate(new["code"]) if c == 6)
     assert braking < 0.01 * new["t"][-1]  # (into the next lap's first corner only)
+
+
+def test_a_tyre_that_grips_only_past_full_slip_is_refused_by_name():
+    """A lap with Slip Stiffness 1.5 at μ 2 does not run, and the message
+    names the wheel and both parameters (the books would be off, and the
+    pass would stop, without a word about the tyre)."""
+    proj = fs_car("Autocross", 1, mu=2.0, wheel={"slip_stiffness": 1.5})
+    result = simulate(proj, "case")
+    assert result.status == "failed"
+    text = " ".join(m.text for m in result.messages)
+    assert "Slip Stiffness is 1.500" in text and "Friction Coefficient μ reaches 2.000" in text
+    assert "'FL'" in text or "Wheel FL" in text
 
 
 def test_the_autocross_brakes_as_the_cars_brakes_are_set():
