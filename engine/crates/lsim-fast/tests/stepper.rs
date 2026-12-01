@@ -524,6 +524,77 @@ fn the_sites_of_a_solved_point_do_not_evaluate_it_again() {
     assert_eq!(s.stats.residuals, n + 1);
 }
 
+/// A run that goes on from another's end is given its conditions: a clause
+/// on the input's slope (u' >= 1) that becomes true between the two fires at
+/// the second run's first point, once, at its start; one true at the first
+/// run's end already does not fire again; and with no conditions given none
+/// fires there (as at a run of its own).
+#[test]
+fn a_run_goes_on_from_anothers_conditions() {
+    let model = || {
+        let mut m = Doubled::new(
+            1,
+            0,
+            2,
+            2,
+            Box::new(|i, out| out[0] = 1.0 + i.d[0]),
+            Box::new(|i, out| {
+                out[0] = i.y[0];
+                out[1] = i.d[0];
+            }),
+        );
+        m.layout.n_d = 1;
+        m.layout.n_roots = 1;
+        m.layout.n_whens = 1;
+        m.d0 = vec![0.0];
+        m.roots = Box::new(|i, out| out[0] = i.u[1] - 1.0);
+        m.when = Some(Box::new(|_, fired, d| {
+            if fired[0] != 0.0 {
+                d[0] = 1.0;
+            }
+        }));
+        m
+    };
+    let whens = [WhenInfo {
+        crossing: 0,
+        direction: Direction::Rising,
+        strict: false,
+        label: "the slope".into(),
+    }];
+    let o = FastOptions::default();
+    let go = |m: &Doubled, slope: f64, roots: Option<&[f64]>| {
+        let traces = [Trace::new(vec![0.0, 2.0], vec![0.0, 2.0 * slope]).unwrap()];
+        let mut p = FastProblem::new(m, &[], &traces, &o);
+        p.whens = &whens;
+        p.start_roots = roots;
+        run(&p, &mut []).unwrap()
+    };
+    let first = go(&model(), 0.0, None);
+    assert!(first.events.is_empty() && first.end_roots == [-1.0], "{:?}", first.end_roots);
+    let next = |slope: f64, roots: Option<&[f64]>| {
+        let mut m = model();
+        m.y0 = first.end_y.clone();
+        m.d0 = first.end_d.clone();
+        go(&m, slope, roots)
+    };
+    // crossed between the two: fires at the start, and from there x' = 2
+    let r = next(2.0, Some(&first.end_roots));
+    assert_eq!(r.events.len(), 1, "{:?}", r.events);
+    assert_eq!(r.events[0].t, 0.0);
+    assert_eq!(r.end_d, [1.0]);
+    assert!((last(&r, 0) - (2.0 + 4.0)).abs() < 1e-12, "{}", last(&r, 0));
+    // not crossed: no event; no conditions: none at the start
+    assert!(next(0.5, Some(&first.end_roots)).events.is_empty());
+    assert!(next(2.0, None).events.is_empty());
+    // true at the end already: no event
+    let over = go(&model(), 2.0, None);
+    assert!(over.events.is_empty() && over.end_roots[0] > 0.0);
+    let mut m = model();
+    m.y0 = over.end_y.clone();
+    m.d0 = over.end_d.clone();
+    assert!(go(&m, 3.0, Some(&over.end_roots)).events.is_empty());
+}
+
 #[test]
 fn an_event_at_a_steps_end_ends_the_step() {
     // x' = d, d = 1 while v > 0: v falls from 2 m/s to 0 at t = 2 s, a

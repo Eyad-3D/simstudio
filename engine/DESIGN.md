@@ -4112,6 +4112,11 @@ save most of those 10 ms in every run, sequential or not (a change to
   crossing counts as passed where a state reads it so within the noise it read
   at the crossing, and a state farther on the other side is a return (a latch
   that turns several times a step keeps its events: `lsim-fast/tests/stepper.rs`).
+  A run's first point has nothing before it and fires no `when`, unless the
+  run goes on from another (a lap from the last): that run's end state carries
+  its conditions (`FastResult::end_roots`, `Start::roots`,
+  `FastProblem::start_roots`), and what became true between them and the first
+  point fires there, as at an input event.
   `engine/judge/fast.py` is the outside judge of these runs (its README:
   the full dynamic run of each case, the battery-electric cars on every
   bundled cycle, and FASTSim on EPA's reference cars).

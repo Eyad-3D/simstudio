@@ -679,16 +679,16 @@ impl Model {
         self.fast_from(params, None, traces, o, record, blocks, &[])
     }
 
-    /// Fast mode as [`Self::fast_with`], from the state `start` (`y = [x;
-    /// z]` and the discrete values, a run's [`FastResult::end_y`] and
-    /// `end_d`: a lap goes on from the last; `None`: the model's consistent
-    /// start), integrating the quantities `integrate` over the run
+    /// Fast mode as [`Self::fast_with`], from the state `start` (a run's end,
+    /// [`lsim_fast::Start`]: a lap goes on from the last, its conditions
+    /// compared with that end's; `None`: the model's consistent start),
+    /// integrating the quantities `integrate` over the run
     /// ([`FastResult::integrals`]: a lap's energy books, [`Self::books`]).
     #[allow(clippy::too_many_arguments)]
     pub fn fast_from(
         &self,
         params: &[f64],
-        start: Option<(&[f64], &[f64])>,
+        start: Option<lsim_fast::Start<'_>>,
         traces: &[Trace],
         o: &FastOptions,
         record: Option<&[usize]>,
@@ -716,10 +716,10 @@ impl Model {
             )));
         }
         let (y0, d0) = match start {
-            Some((y, d))
-                if y.len() == self.jit.layout().n_y() && d.len() == self.jit.layout().n_d =>
+            Some(s)
+                if s.y.len() == self.jit.layout().n_y() && s.d.len() == self.jit.layout().n_d =>
             {
-                (y.to_vec(), d.to_vec())
+                (s.y.to_vec(), s.d.to_vec())
             }
             Some(_) => return Err(RunError::Param("a start state of the wrong size".into())),
             None => self.fast_start(params, traces, o)?,
@@ -744,6 +744,7 @@ impl Model {
             modes: &self.modes,
             integrate,
             stieltjes: if settles { &pair } else { &[] },
+            start_roots: start.map(|s| s.roots).filter(|r| !r.is_empty()),
         };
         Ok(lsim_fast::run(&prob, blocks)?)
     }

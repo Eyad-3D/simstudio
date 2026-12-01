@@ -255,6 +255,21 @@ pub struct FastResult {
     pub end_y: Vec<f64>,
     /// and its discrete values
     pub end_d: Vec<f64>,
+    /// and its conditions there: its zero-crossing functions
+    /// ([`Start::roots`] of a run that goes on from it)
+    pub end_roots: Vec<f64>,
+}
+
+/// A run's end, for another to go on from (a lap from the last).
+#[derive(Clone, Copy)]
+pub struct Start<'a> {
+    /// its `y = [x; z]` ([`FastResult::end_y`])
+    pub y: &'a [f64],
+    /// its discrete values ([`FastResult::end_d`])
+    pub d: &'a [f64],
+    /// its conditions ([`FastResult::end_roots`]; empty: not known, and no
+    /// `when` fires at the start)
+    pub roots: &'a [f64],
 }
 
 impl FastResult {
@@ -391,6 +406,10 @@ pub struct FastProblem<'a> {
     /// the stepper starts again (an input event, an event) by the mean of
     /// `f`'s two sides times the jump (a lap's slip settling)
     pub stieltjes: &'a [(usize, usize)],
+    /// the conditions of the run this one goes on from ([`Start::roots`]):
+    /// a `when` whose condition became true between them and the first point
+    /// fires there, as at an input event. None: no `when` fires at the start
+    pub start_roots: Option<&'a [f64]>,
 }
 
 impl<'a> FastProblem<'a> {
@@ -418,6 +437,7 @@ impl<'a> FastProblem<'a> {
             modes: &[],
             integrate: &[],
             stieltjes: &[],
+            start_roots: None,
         }
     }
 }

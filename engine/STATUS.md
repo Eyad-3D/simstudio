@@ -1891,12 +1891,15 @@ at 0.974 of its top speed, or is off at 1.026), so the latch's memory is needed.
 
 **Open:**
 
-- **A clause whose condition becomes true across the join of two laps is
-  lost.** A run's first point fires no `when`. The all-wheel-drive car braking
-  at 6.2 m/s² and then held: driven whole, its latch clears at 24.05 and 24.00
-  m/s; in two runs joined where the acceleration jumps, it stays on (0.998 and
-  0.996 of the top speed, under the lower threshold). Found by a run in the
-  lost-event piece; needs the last run's conditions carried into the next.
+- **A motor whose drag takes it across its own latch can stop a lap** ("events
+  keep firing"). The FS example with a second motor on the front wheels through
+  a 6.5 final drive, its own drag (1.86 N·m at 6 500 1/min), 600 m straight
+  from rest: main's code of 1 December (5cc45790) stops, e3011f57 ran with a
+  Driver flag, 9b7c4bb5 and later run to the end; a run-up made by hand (no
+  lap profile) stops on this code too, with 0.5 N·m it does not. Reading, not
+  run: off, the drag slows the wheels by their slip by more than the latch's
+  0.1 %, so it neither stays on nor off. Why the lap passes since 9b7c4bb5 is
+  not shown.
 - **Not run:** three or more motors (whether they settle in each other's way), a
   hybrid (an engine driving a motor past its top speed), a motor past its top
   speed in a corner, laps after the first of several, a lap started over.
@@ -1953,6 +1956,29 @@ endurance, 0.6 s). That stays. The rest is won back exactly: each search reads
 only the limits it decides by (coasting none, braking not the motors' supply with
 its loss map), a point's variables are read once, and the point solver allocates
 nothing a solve.
+
+## A lap goes on with the last one's conditions (2 December 2026)
+
+A run's first point fired no `when`, so a condition that became true across the
+join of two laps had no edge. Over the backend suite, before the fix: 429 joins
+(a run started from another's end state, bit for bit), 431 conditions that
+became true there without firing, in 409 joins: 396 "the time it is held at its
+Output Power Limit", 35 "the rolling resistance against the prescribed motion".
+Both are modes, set at the next run's start from their relations, so no lap's
+figure moved; a latch has no relation and was lost (no lap of the suite meets
+it). Now a run's end state has its conditions, and the next one fires what
+crossed. The all-wheel-drive car braking at 6.2 m/s² and then held, whole
+against joined where the acceleration jumps, agrees at 24.10, 24.05, 24.00,
+23.95 and 23.90 m/s (0.99808 and 0.99922 of the top speed at 24.00 and 24.05;
+the joined run's latch stayed on there). 35 laps as text, the FS laps at four
+charges and every figure of six lap runs are as before.
+
+Which runs start from an end state: every lap after the first, and
+lift-and-coast trials of one (both with its conditions now); a lap driven again
+(`drive_resolving`) and the head of `resolve_from` start where the lap did, so
+with the same. `resolve_from`'s tail, a point solver's, fires no events: the
+whole lap is driven after. A live edit between laps compares across the edit
+(read, not run). Quick mode and full dynamic runs start from none.
 
 ## The lap profile on the engine: lap port, stage 2 (21 November 2026)
 

@@ -872,6 +872,17 @@ pub struct State {
     pub y: Vec<f64>,
     /// the discrete values
     pub d: Vec<f64>,
+    /// the conditions there (`FastResult::end_roots`; empty: not known): a
+    /// `when` whose condition became true between that end and the next
+    /// lap's first point fires at the join
+    pub roots: Vec<f64>,
+}
+
+impl State {
+    /// Where an energy pass ended.
+    pub fn end_of(r: &lsim_fast::FastResult) -> State {
+        State { y: r.end_y.clone(), d: r.end_d.clone(), roots: r.end_roots.clone() }
+    }
 }
 
 /// One lap's speed profile on `track` (today's LapRun.solve: the cornering
@@ -962,7 +973,7 @@ pub fn drive(
         output_trace: 1,
         ..Default::default()
     };
-    let start = state.map(|s| (s.y.as_slice(), s.d.as_slice()));
+    let start = state.map(|s| lsim_fast::Start { y: &s.y, d: &s.d, roots: &s.roots });
     model.fast_from(params, start, &traces, &o, None, &mut [], integrate).map_err(|e| match &e {
         lsim_engine::RunError::Fast(
             lsim_fast::FastError::NoConvergence { t, .. }
@@ -1064,7 +1075,7 @@ fn resolve_from(
     }
     let head = cut(track, prof, i0);
     let r0 = drive(model, params, &head.0, &head.1, state, integrate)?;
-    let at = State { y: r0.end_y, d: r0.end_d };
+    let at = State::end_of(&r0);
     let rest = Track {
         kappa: track.kappa[i0..].to_vec(),
         sin_t: track.sin_t[i0..].to_vec(),
@@ -1224,6 +1235,7 @@ pub fn join(
     run.q_end = lap.q_end;
     run.end_y = lap.end_y;
     run.end_d = lap.end_d;
+    run.end_roots = lap.end_roots;
     run
 }
 
@@ -1742,7 +1754,7 @@ mod tests {
             let e = r.channel("el_battery.e_delivered").unwrap();
             ends.push((*e.first().unwrap(), *e.last().unwrap(), r.times.len()));
             v0 = *prof.v.last().unwrap();
-            state = Some(State { y: r.end_y.clone(), d: r.end_d.clone() });
+            state = Some(State::end_of(&r));
             run = Some(join(run, r));
         }
         let run = run.unwrap();
@@ -2040,6 +2052,127 @@ mod tests {
         };
         assert!(torque(false) < -20.0, "{}", torque(false));
         assert!((-3.0..0.0).contains(&torque(true)), "{}", torque(true));
+    }
+
+    /// The FS example's car with a second E-Motor on the front wheels through
+    /// a 6.5 final drive, past its 6 500 1/min at 24 m/s.
+    fn awd_car() -> (Model, Parts) {
+        fs_car_with(&mut |pj| {
+            let s = &mut pj["systems"][0];
+            let find = |s: &serde_json::Value, id: &str| {
+                s["elements"].as_array().unwrap().iter().find(|e| e["id"] == id).unwrap().clone()
+            };
+            for (id, of) in [
+                ("el-motor-f", "el-motor"),
+                ("el-fd-f", "el-final-drive"),
+                ("el-diff-f", "el-diff"),
+                ("el-node-fl", "el-node-rl"),
+                ("el-node-fr", "el-node-rr"),
+            ] {
+                let mut e = find(s, of);
+                e["id"] = id.into();
+                e["label"] = format!("{} F", e["label"].as_str().unwrap()).into();
+                if id == "el-fd-f" {
+                    e["parameterOverrides"]["ratio"] = 6.5.into();
+                }
+                if id == "el-motor-f" {
+                    // (the FS motor's own 1.86 N·m slows its wheels, by their
+                    // slip, 0.13 % when it goes off: more than the latch's 0.1 %)
+                    e["parameterOverrides"]["drag_torque"] =
+                        serde_json::json!({"0": 0, "6500": 0.5});
+                }
+                s["elements"].as_array_mut().unwrap().push(e);
+            }
+            let c = s["connections"].as_array_mut().unwrap();
+            c.retain(|c| !["c-11", "c-12"].contains(&c["id"].as_str().unwrap()));
+            for (i, (a, pa, b, pb)) in [
+                ("el-hvbus", "t4", "el-motor-f", "pos"),
+                ("el-motor-f", "shaft", "el-fd-f", "flange_in"),
+                ("el-fd-f", "flange_out", "el-diff-f", "flange_in"),
+                ("el-diff-f", "flange_out_a", "el-node-fl", "f1"),
+                ("el-diff-f", "flange_out_b", "el-node-fr", "f1"),
+                ("el-node-fl", "f2", "el-brake-fl", "flange"),
+                ("el-node-fl", "f3", "el-wheel-fl", "shaft"),
+                ("el-node-fr", "f2", "el-brake-fr", "flange"),
+                ("el-node-fr", "f3", "el-wheel-fr", "shaft"),
+            ]
+            .iter()
+            .enumerate()
+            {
+                c.push(serde_json::json!({
+                    "id": format!("c-awd-{i}"), "sourceElementId": a, "sourcePortId": pa,
+                    "targetElementId": b, "targetPortId": pb
+                }));
+            }
+            pj["dataBusConnections"].as_array_mut().unwrap().push(serde_json::json!({
+                "id": "db-awd", "element1Id": "el-driver", "port1Id": "sig_traction_cmd",
+                "element2Id": "el-motor-f", "port2Id": "sig_demand_in"
+            }));
+        })
+    }
+
+    /// A lap that goes on from the last is driven as the two in one run: an
+    /// all-wheel-drive car brakes at 6.2 m/s² (its front motor over its top
+    /// speed, the rotor's inertia pushing its wheels on), and is then held at
+    /// a speed near it. The acceleration jumps where the lap joins; the
+    /// motor's latch must turn on or off there as it does in one run. (With
+    /// the conditions not carried over it did not: at 24.00 m/s the motor ran
+    /// on at 1.005 of its top speed.)
+    #[test]
+    fn laps_joined_where_a_latch_turns_run_as_one() {
+        let (model, _) = awd_car();
+        let p = &model.info.params;
+        let (q, _) = model.books_quantities();
+        let mk = |v: &[f64]| {
+            let mut t = vec![0.0];
+            for k in 1..v.len() {
+                t.push(t[k - 1] + 2.0 / (v[k] + v[k - 1]));
+            }
+            let n = v.len() - 1;
+            let tr =
+                Track { kappa: vec![0.0; n + 1], sin_t: vec![0.0; n + 1], ds: 1.0, closed: false };
+            let v = v.to_vec();
+            (
+                tr,
+                Profile {
+                    v,
+                    t,
+                    code: vec![Code::Motor; n],
+                    cause: vec![Cause::None; n],
+                    ..Default::default()
+                },
+            )
+        };
+        let up: Vec<f64> = (0..=300).map(|k| (100.0 + 525.0 * k as f64 / 300.0).sqrt()).collect();
+        let (tu, pu) = mk(&up);
+        let s0 = State::end_of(&drive(&model, p, &tu, &pu, None, &q).unwrap());
+        let latch =
+            |r: &lsim_fast::FastResult| *r.channel("el_motor_f.over").unwrap().last().unwrap();
+        let mut decided = 0;
+        for k in 0..60 {
+            let hold = 23.0 + 0.025 * k as f64;
+            // held at 25 m/s (the motor over), braked to `hold`, held
+            let mut v = vec![25.0; 21];
+            while v.last().unwrap() * v.last().unwrap() - 2.0 * 6.2 > hold * hold {
+                let x: f64 = *v.last().unwrap();
+                v.push((x * x - 2.0 * 6.2).sqrt());
+            }
+            v.push(hold);
+            let cut = v.len() - 1;
+            v.extend(vec![hold; 15]);
+            let (tw, pw) = mk(&v);
+            let whole = drive(&model, p, &tw, &pw, Some(&s0), &q).unwrap();
+            let (t1, p1) = mk(&v[..=cut]);
+            let first = drive(&model, p, &t1, &p1, Some(&s0), &q).unwrap();
+            let (t2, p2) = mk(&v[cut..]);
+            let second = drive(&model, p, &t2, &p2, Some(&State::end_of(&first)), &q).unwrap();
+            assert_eq!(latch(&second), latch(&whole), "held at {hold}");
+            // (without the conditions the join can leave it as it was)
+            let bare = State { roots: vec![], ..State::end_of(&first) };
+            let bare = drive(&model, p, &t2, &p2, Some(&bare), &q).unwrap();
+            decided += usize::from(latch(&bare) != latch(&whole));
+        }
+        assert!(decided > 0, "no case the join decides");
     }
 
     fn window() -> Window {
