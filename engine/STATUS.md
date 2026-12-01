@@ -1831,6 +1831,35 @@ their wheel (the slip's loss as torque). Moved: the FS example's lap rows
 only (tests/golden/CHANGES.md); golden 0 differences. The top speed in a
 gear now has the slip under the road load (FS example 34.7 m/s, 35.3 before).
 
+## The pedal of a lap held at its top speed (1 December 2026)
+
+A lap's profile held the battery's charge at the lap's start. The energy
+pass discharges it, the bus voltage falls (559 to 534 V over 4 km at the
+top speed) and with it the motor's full load, so a car the motor holds was
+asked for more than it gives: the Driver past full throttle, growing with
+the distance (4.8 % after 4 km, 2.2 % in the corner track's 1.7 km), and the
+lap marked not valid. Of the pass's values that differ from the profile's,
+only the charge moves the car's acceleration at full load (held at its end
+value: 0.0927 to 0.0450 m/s² at 34.4 m/s; the others leave it as it was).
+`drive_resolving` now solves such a lap again with the charge along it as
+the pass found it (`LapOptions::charge`); on the FS car's 4 km straight one
+time clears the pedal (the most it asks: 0.9999998). It is tried only where
+the pass asks the Driver past full throttle, and kept only where the charge
+moves the profile by more than 1e-5 m/s: the FS laps never ask it, so
+they are not solved again.
+
+**Open: a motor past its own top speed.** A second motor driven past its
+top speed by another (test_lapsim's all-wheel drive: the front motor passes
+6 500 1/min at 24 m/s, the car goes on to 37.5 m/s) has the Driver 7 % past
+full throttle for 13 s and the rear wheels up to 57 N past their grip, on
+main before this commit too, and its lap is marked not valid. Another cause:
+the charge moves its profile by 7e-8 m/s. Where the two passes differ there,
+the front motor's `over` latch is 1 in the energy pass (off, 0.5 N·m of
+drag) and 0 in the profile (on, no drag): the block sets it in an event, and
+the point solver behind the profile settles modes but runs no events. Not
+shown yet: that the latch alone explains the flags. This commit does not
+touch it.
+
 ## The lap profile on the engine: lap port, stage 2 (21 November 2026)
 
 A lap's speed profile is computed from the engine's own model of the car

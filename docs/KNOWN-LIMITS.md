@@ -456,7 +456,10 @@ solver: 0.4 s and 3.9 s). It is not a driving simulation:
   gives less than the lap's start assumed (its charge falls during the lap,
   and with it the most it can give), the rest of the lap is solved again
   from the car's state there, the battery held a further 0.5 % of its
-  charge lower each time, at most 3 times a lap; the run says so. Beyond
+  charge lower each time, at most 3 times a lap; the run says so. Where it
+  would push the pedal past full throttle (held at its top speed, the
+  motors' full load falls with the battery's voltage), the whole lap is
+  solved again with its charge along the lap, within the same 3 times. Beyond
   that, or where solving again cannot help (an empty battery), the lap's
   rows are marked not valid.
 

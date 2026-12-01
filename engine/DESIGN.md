@@ -4222,7 +4222,13 @@ before it (`cut`, `splice`), with the battery's charge taken 0.5 % lower each
 time (`RESOLVE_SOC`), at most `RESOLVES` (3) times a lap; beyond that the
 last pass that ran is kept, flagged, and the lap's rows are not valid, and a
 pass that cannot go on stops the run (`LapError::PassStopped`) with a
-message naming the lap. The reports are a full run's code
+message naming the lap. Where the pass asks the Driver past full throttle,
+the motors' full load has fallen with the voltage as the charge fell (a car
+held at its top speed, in the motors' fading last 2 %): the whole lap's
+profile is solved again with each battery's charge along the lap as the pass
+found it (`LapOptions::charge`, at the track's points and between them
+linearly), one of the same `RESOLVES`. A lap that asks neither is not solved
+again, so its profile keeps the lap's start charge. The reports are a full run's code
 (`new_engine._flows`, `_duty`, `reports.make_reports`, `references.hand_checks`)
 fed from each channel's integrals over the stretches (`stretch_integrals`),
 the per-part books of the energy pass (`Model::fast_energy_books`), each

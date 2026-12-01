@@ -72,13 +72,12 @@ power cap at the stretch's end and under it at its start (a peak up to
 stretch's mean is on the cap; the channels' minimum and maximum show the
 values inside the stretches. On stretches held by the motors at full load
 or by the battery's own limits the profile takes four sub-steps, so the
-energy pass never asks for more than they give. Where a battery gives less
-than the lap's start assumed (its charge falls during the lap), the rest of
-the lap is solved again from the car's state there, at most 3 times a lap,
-and the run says so. A battery that starts a lap exactly full is taken
+energy pass never asks for more than they give. Where a battery or a motor
+gives less than the lap's start assumed (the battery's charge falls during
+the lap), the lap is solved again, at most 3 times, and the run says so. A battery that starts a lap exactly full is taken
 0.1 % below full for that lap's profile: at exactly full it takes no charge
 back, and the profile would brake without regeneration while the car
-regenerates from the first braking on.first braking on.
+regenerates from the first braking on.
 
 The Race Track's channels are recorded in lap cases only.
 

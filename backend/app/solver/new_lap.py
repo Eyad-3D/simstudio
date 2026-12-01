@@ -320,9 +320,9 @@ def run_lap(project: Project, case_id: str, emit: Optional[EmitFn] = None,
             prof = got["profile"]
             n = got["resolves"]
             messages.append(SimMessage(level="info", text=(
-                f"Lap {k + 1}: its battery gave less than the lap's start assumed (its charge "
-                f"fell during the lap), so the rest of the lap was solved again from the car's "
-                f"state there ({n} time{'s' if n > 1 else ''}).")))
+                f"Lap {k + 1}: its battery or motors gave less than the lap's start assumed "
+                f"(the charge fell during the lap), so the lap was solved again "
+                f"({n} time{'s' if n > 1 else ''}).")))
         lap.end = got["end"]
         used = battery_net(lap.end) - lap.net_j
         lap.net_j += used
