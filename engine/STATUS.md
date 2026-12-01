@@ -567,8 +567,8 @@ Failed or not measured, with the numbers:
   mark. **Measured on Windows CI for the first time** (run 43116535929,
   989204b, 11 November): the live stop fails, p95 0.296 s against the 0.25
   s mark (20 stops, all shown; median 0.176 s, maximum 0.308 s, 3 stops
-  over 0.25 s); the study stop passes. S2 is a known issue (the owner's
-  decision of 10 November).
+  over 0.25 s); the study stop passes. S2 was a known issue (the owner's
+  decision of 10 November), closed on 1 December ("Expected failures in CI").
   **The study stop at its mark (Windows CI, 12 to 16 November):** p95
   1.024 s (a02d591; it passed on a rerun) and 1.226 s (d19c5e7: 18 of 20
   stops shown, median 0.468 s, 6 of the 18 over 0.9 s). Measured on Linux
@@ -625,25 +625,17 @@ one: its failure was the test's own, and is fixed (fix round 3).
   pass into a CI failure until the mark is removed, so a fix shows. A
   failure counts as expected only when its message holds the run's whole
   `RUN-BLOCK` refusal (`KNOWN_FMU_FAILURES`).
-- `test_stop_latency.py::test_a_live_run_stops_within_its_mark` (S2's
-  live stop): **not strict**, and no mark: the test calls `pytest.xfail`
-  itself. It is a timing near its mark (0.296 s on Windows CI, 0.233 s
-  locally), so some runs pass; a pass must not turn CI red. Only a
-  measured run over its mark by no more than the known issue's size
-  (state `fail`, p95 at most 0.4 s, `KNOWN_LIVE_P95_S`) reports XFAIL,
-  with its p95; a larger p95 is a new slowdown and fails (since 12
-  November, fix round 3: before, any p95 over 0.25 s gave XFAIL, 5 s
-  too), and so does a run where nothing was measured (`not measured`).
-- `test_stop_latency.py::test_a_study_stops_within_its_mark` (S2's study
-  stop): the same rule since 17 November, with the ceiling 1.5 s
-  (`KNOWN_STUDY_P95_S`). Four Windows CI runs of 17 November gave p95 0.729,
-  0.754, 0.988 and 1.088 s (the last one failed) while the unstopped study
-  took 11.7, 15.3, 22.3 and 22.3 s and the module's own tests 224, 244, 340
-  and 364 s: the wait follows the speed of the runner, not the change under
-  test (the last run's change was to the Engine block; the battery electric
-  car has none, and one run of its WLTC took 1.52 s before and after on one
-  machine). The mark stays 1.0 s; what the stopped study waits for is not
-  changed (point 1 of step 3's list below).
+- `test_stop_latency.py`: S2's live and study stops had an allowance from
+  12 and 17 November (p95 up to 0.4 s against 0.25 s, and up to 1.5 s
+  against 1.0 s, reported XFAIL; a larger one failed). **Removed on
+  1 December:** on the seven Windows CI runs from 29 November to 1
+  December (from the result-cost work on) the live p95 is 0.074 to 0.153 s
+  against 0.25 s and the study's 0.49 to 0.69 s against 1.0 s; every live
+  stop was shown, and the study's 19 or 20. The runners differ by 1.5 times
+  (a fixed test of 1.41 to 2.12 s), so a slow one is inside these. Before
+  that work, three runs of 27 November: the live stop over its mark (0.41 s
+  in one) and the study 0.76 to 0.97 s. A p95 over its mark fails now, for
+  either.
 
 The same run's two licence failures are fixed (12 November): FMPy 0.3.32
 declares no licence in its metadata, so `scripts/licenses/clarifications.json`
@@ -776,8 +768,8 @@ The time and memory limits (`RUN-TIME-LIMIT`, `RUN-MEMORY-LIMIT`) came with it; 
 
 Step 3's four pieces are merged: the hard problems, the below-zero watch at a cut step, the fuzzing of the engine's inputs and the study stop's wait. None of the points below blocked a merge; each is a thing known and not done.
 
-1. **The study stop on Windows still sits near its mark.** After the loop fix its one Windows CI run gave p95 0.913 s against 1.0 s (the paragraph on the study stop above). On Linux the same fix halved it (an independent check, the two versions run in turn on one build: p95 0.69 to 0.95 s before, 0.33 to 0.43 s after). What a stopped study still waits for: each running point's result up to where it stopped (0.006 to 0.3 s to assemble, more the further the run got), its dump and its decoding on the server, and one round trip for each point the pool had already queued. None of these was changed. The CI log now holds the number on every run, so the next runs say whether Windows needs more.
-2. **The live stop** is still the known issue of 10 November (an expected failure on Windows CI).
+1. **The study stop on Windows sat near its mark** (well under it since 29 November; "Expected failures in CI"). After the loop fix its one Windows CI run gave p95 0.913 s against 1.0 s (the paragraph on the study stop above). On Linux the same fix halved it (an independent check, the two versions run in turn on one build: p95 0.69 to 0.95 s before, 0.33 to 0.43 s after). What a stopped study still waits for: each running point's result up to where it stopped (0.006 to 0.3 s to assemble, more the further the run got), its dump and its decoding on the server, and one round trip for each point the pool had already queued. None of these was changed. The CI log now holds the number on every run, so the next runs say whether Windows needs more.
+2. **The live stop** was still the known issue of 10 November (an expected failure on Windows CI); closed on 1 December.
 3. **The below-zero watch at a cut step.** Four planted changes to it (the recorded low, the largest value seen, a member leaving the watched set, the state handed over at a clock tick) are caught by no test, and no model was found in which they change a run's output. Its tests reach their case only through the steps CVODE takes on the machine they were written on; each test's comment names what to turn if a new CVODE moves them. With the diffsol integrator and the stateless one there is no error estimate, so the watch's floor stays at the start values.
 4. **`DESIGN.md` has no section** on the below-zero warning or on the step limit counted over a run.
 5. **A run the integrator cannot follow** can take minutes to be refused, or not end, and the app sets no time limit (the fuzzing section's last paragraph; `docs/KNOWN-LIMITS.md`).
@@ -943,8 +935,8 @@ the switch):
   paths in the wheel; the engine's and the notices' licence lists differ on
   MIT-0 and BSL-1.0; the notices file grew from 438 KB to 1.2 MB; the local
   build scripts were not run on Windows. The study-stop test on Windows ran
-  at p95 0.78 to 1.23 s against its 1.0 s mark (a known issue with the
-  ceiling 1.5 s). `scripts/mcp/launcher.js` and `matlab/lightsim_run.m` read
+  at p95 0.78 to 1.23 s against its 1.0 s mark (an allowance up to 1.5 s
+  until 1 December, then gone). `scripts/mcp/launcher.js` and `matlab/lightsim_run.m` read
   `LIGHTSIM_ENGINE` as the path of an installed engine, a name clash that is
   harmless (any value but `today` means the new engine).
 

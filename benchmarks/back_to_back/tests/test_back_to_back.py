@@ -1153,7 +1153,7 @@ def test_the_noskip_probe_says_which_code_made_it(tmp_path, monkeypatch):
 
 
 def test_the_noskip_probe_counts_an_expected_failure_as_run_not_skipped(tmp_path):
-    """An XFAIL ran (the live stop's known issue on Windows): it is no skip."""
+    """An XFAIL ran: it is no skip."""
     (tmp_path / "test_x.py").write_text(
         "import pytest\n"
         "def test_ok(): pass\n"
