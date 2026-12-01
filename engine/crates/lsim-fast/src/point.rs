@@ -58,6 +58,9 @@ pub struct PointSolver<'a> {
     valid: bool,
     work: Vec<f64>,
     out: Vec<f64>,
+    /// whether `out` is the residual where the solver stands (a solve ends
+    /// on it, so the limit sites need not evaluate it again)
+    evaluated: bool,
     jv: Vec<f64>,
     jo: Vec<f64>,
     dz: Vec<f64>,
@@ -127,6 +130,7 @@ impl<'a> PointSolver<'a> {
             valid: false,
             work: vec![0.0; l.n_work],
             out: vec![0.0; ny],
+            evaluated: false,
             jv: vec![0.0; ny],
             jo: vec![0.0; ny],
             dz: vec![0.0; nz],
@@ -160,6 +164,7 @@ impl<'a> PointSolver<'a> {
             self.d[i] = value;
             self.d_ref[i] = value;
             self.valid = false;
+            self.evaluated = false;
         }
     }
 
@@ -181,6 +186,7 @@ impl<'a> PointSolver<'a> {
     pub fn restore(&mut self, m: PointMark) {
         (self.y, self.d, self.d_ref, self.hinv) = (m.y, m.d, m.d_ref, m.hinv);
         (self.zmag, self.valid) = (m.zmag, m.valid);
+        self.evaluated = false;
     }
 
     /// Holds state `i` of `y` at `value` from now on (and in the start it
@@ -190,11 +196,13 @@ impl<'a> PointSolver<'a> {
             self.y[i] = value;
             self.y_ref[i] = value;
             self.valid = false;
+            self.evaluated = false;
         }
     }
 
     /// The parameters (a lap solver sets the curvature and grade here).
     pub fn params_mut(&mut self) -> &mut [f64] {
+        self.evaluated = false;
         &mut self.p
     }
 
@@ -207,6 +215,12 @@ impl<'a> PointSolver<'a> {
     /// Leaves the solution in place (for [`Self::vars`] and
     /// [`Self::sites`]) and starts the next solve from it.
     pub fn solve(&mut self, prescribed: &[(f64, f64)]) -> Result<(), String> {
+        let r = self.solve_from(prescribed);
+        self.evaluated = r.is_ok();
+        r
+    }
+
+    fn solve_from(&mut self, prescribed: &[(f64, f64)]) -> Result<(), String> {
         self.stats.solves += 1;
         for (j, &(i, order)) in self.inputs.iter().enumerate() {
             let (v, s) = prescribed.get(i).copied().unwrap_or((0.0, 0.0));
@@ -251,7 +265,9 @@ impl<'a> PointSolver<'a> {
 
     /// Each limit site's `[value, lo, hi]` at the last solved point.
     pub fn sites(&mut self) -> Vec<[f64; 3]> {
-        self.residual();
+        if !self.evaluated {
+            self.residual();
+        }
         let inp = EvalInput { t: 0.0, y: &self.y, p: &self.p, d: &self.d, u: &self.u };
         self.m.vars(&inp, &mut self.work, &mut self.vars);
         let pt = limits::Point {

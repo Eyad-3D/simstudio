@@ -5,7 +5,7 @@
 
 use lsim_fast::{
     BoundBlock, FastError, FastOptions, FastProblem, FastSolver, FixedMethod, LimitSite,
-    RosenbrockW, Term, Trace, WhenInfo, run,
+    PointSolver, RosenbrockW, Term, Trace, WhenInfo, run,
 };
 use lsim_ir::prepared::Direction;
 use lsim_ir::runtime::{DiscreteBlock, EvalInput, Layout, ModelFunctions};
@@ -492,6 +492,22 @@ fn a_latch_fires_at_every_level_in_its_order() {
             }
         }
     }
+}
+
+/// The limit sites read the residual a point's solve ended on; where the
+/// solver was moved since (put back, or a solve that failed) they evaluate it.
+#[test]
+fn the_sites_of_a_solved_point_do_not_evaluate_it_again() {
+    let m = cubic_dae();
+    let mut s = PointSolver::new(&m, &[], vec![1.0, 1.0], vec![], &[], &[], &[], &[], 1e-10);
+    let mark = s.save();
+    s.solve(&[]).unwrap();
+    let n = s.stats.residuals;
+    s.sites();
+    assert_eq!(s.stats.residuals, n);
+    s.restore(mark);
+    s.sites();
+    assert_eq!(s.stats.residuals, n + 1);
 }
 
 #[test]

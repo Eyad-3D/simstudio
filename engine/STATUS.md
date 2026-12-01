@@ -1937,6 +1937,10 @@ could matter instead (3 845 points for 888). No figure moves:
 the FS laps' 104 figures and four charges, 35 test laps and 126 placed laps as
 text. 1.7 % slower than before the latches.
 
+A point's limit sites evaluated the residual again that its solve had just ended
+on: not any more (`PointSolver::sites`), 1.3 million of 8.5 million evaluations.
+The same figures to the last digit; 2.3 % faster than before the latches.
+
 ## The lap profile on the engine: lap port, stage 2 (21 November 2026)
 
 A lap's speed profile is computed from the engine's own model of the car
