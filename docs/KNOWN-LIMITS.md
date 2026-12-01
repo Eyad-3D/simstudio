@@ -435,10 +435,7 @@ solver: 0.4 s and 3.9 s). It is not a driving simulation:
   5.33 (+7.3 %), recuperating 10 % of the energy it draws (18 % before). The
   car brakes earlier and peaks lower (31.9 m/s against 32.6 m/s on the
   autocross), gaining and shedding 8 % less kinetic energy per lap, and its
-  tyres' slip losses count. With the older solver's setup (a Recuperation
-  Weight of 100 %), the older solver's own speed profile driven through the
-  new engine's energy pass takes 2.8 % more than the older solver says,
-  mostly the slip losses. Lap times: the autocross's flying lap 58.4 s
+  tyres' slip losses count. Lap times: the autocross's flying lap 58.4 s
   (57.7 s before), the endurance's best lap 62.6 s (62.1 s).
 - Driving a lap's speed as a drive cycle gives other energy figures: the
   drive cycles' Driver has no brake balance or ABS and can lock the driven

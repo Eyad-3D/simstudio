@@ -19,10 +19,11 @@ car.
    worked out back from them) in 0.01 s steps. Its energy books close to
    about 1e-7 of the energy through the parts, so the *Lap energy balance
    error* reads about 0.00001 %. The laps are joined into one run. The
-   books have a line of their own, *Wheel slip settling (rotating parts)*:
-   the energy the spinning parts gain or give back as the tyres' slip
-   changes, which the lap, holding each slip settled, pays no torque for
-   (on an FS-sized car's autocross lap −2.2 % of the battery's energy).
+   Energy tab of a lap case has one line more, *Wheel slip settling
+   (rotating parts)*: the energy the wheels, gears and motor rotor take up
+   or give back as the tyres' slip changes. A lap does not take it from the
+   battery (on an FS-sized car's autocross lap it is 2.2 % of the battery's
+   energy).
 
 The car is the one the engine models, so some things differ from an ideal
 lap solver:

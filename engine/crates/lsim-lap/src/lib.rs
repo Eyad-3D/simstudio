@@ -290,6 +290,9 @@ struct Car<'a> {
     sites: Vec<Site>,
     windows: Vec<Window>,
     apex: HashMap<(u64, u64), f64>,
+    /// the cornering speeds that are the motors' top speed on their
+    /// curvature, not the tyres' grip
+    apex_top: HashMap<(u64, u64), bool>,
     v_cap: f64,
     /// the last answers of the searches: where the next one starts
     /// (acceleration, deceleration, coasting), m/s²
@@ -386,6 +389,7 @@ impl<'a> Car<'a> {
             sites,
             windows,
             apex: HashMap::new(),
+            apex_top: HashMap::new(),
             v_cap: V_MAX,
             guess: [0.0; 3],
         };
@@ -476,8 +480,8 @@ impl<'a> Car<'a> {
                 })
         };
         let cap = self.v_cap;
-        let v = if holds(self, cap) {
-            f64::INFINITY
+        let (v, top) = if holds(self, cap) {
+            (f64::INFINITY, false)
         } else {
             let (mut lo, mut hi) = (0.0, cap);
             while hi - lo > V_TOL {
@@ -488,10 +492,22 @@ impl<'a> Car<'a> {
                     hi = mid;
                 }
             }
-            lo
+            // the motors' top speed on this curvature, not the tyres' grip:
+            // just above it the model has no answer (in a corner the inner
+            // driven wheel slips more and turns the motors faster than on
+            // the level), within the motors' last 2 % of the level's cap
+            (lo, lo > cap * (1.0 - TOP_FADE) && self.at(hi, 0.0, kappa, sin_t).is_none())
         };
         self.apex.insert(key, v);
+        self.apex_top.insert(key, top);
         v
+    }
+
+    /// Whether the cornering speed on curvature `kappa` and slope `sin_t`
+    /// ([`Self::apex`], found before) is the motors' top speed there.
+    fn apex_is_top(&self, kappa: f64, sin_t: f64) -> bool {
+        let key = (kappa.to_bits(), sin_t.to_bits());
+        self.apex_top.get(&key).copied().unwrap_or(false)
     }
 
     /// The root of a margin `f` in `x` (≥ 0 inside, falling as `x` grows):
@@ -1016,9 +1032,13 @@ fn forward(
         }
         // at the top speed: held there, or held by the motors at full load
         // in their last 2 %, where their torque fades out (the car settles
-        // where it meets the road load, short of the cap)
-        let near = vf[i + 1] >= car.v_cap * (1.0 - TOP_FADE) && car.v_cap <= apex[i + 1];
-        if near && (vf[i + 1] >= car.v_cap * (1.0 - AT_APEX) || why[i].0 == Code::Motor) {
+        // where it meets the road load, short of the cap); in a corner whose
+        // cornering speed is the motors' top speed on its curvature, against
+        // that speed
+        let top = car.apex_is_top(tr.kappa[i + 1], tr.sin_t[i + 1]);
+        let cap = if top { apex[i + 1] } else { car.v_cap };
+        let near = vf[i + 1] >= cap * (1.0 - TOP_FADE) && (top || car.v_cap <= apex[i + 1]);
+        if near && (vf[i + 1] >= cap * (1.0 - AT_APEX) || why[i].0 == Code::Motor) {
             why[i] = (Code::TopSpeed, Cause::None);
         }
     }
@@ -1135,7 +1155,8 @@ fn braking(
         } else if why[i].0 == Code::Coast {
             why[i]
         } else if v[i + 1] >= apex[i + 1] * (1.0 - AT_APEX) {
-            (Code::Corner, Cause::None)
+            let top = car.apex_is_top(tr.kappa[i + 1], tr.sin_t[i + 1]);
+            (if top { Code::TopSpeed } else { Code::Corner }, Cause::None)
         } else {
             why[i]
         };
@@ -1396,6 +1417,44 @@ mod tests {
         assert!((settling - unpaid).abs() < 1e-6 * settling.abs(), "{runs:?}");
         let (settling, unpaid, throughput, _) = runs[1];
         assert!(settling.abs() < 1e-9 * throughput && unpaid.abs() < 1e-6 * throughput, "{runs:?}");
+    }
+
+    /// A car that reaches its top speed inside a wide corner it has the
+    /// grip for (600 m straight, then 500 m at a radius of 150, 175 or 200 m,
+    /// then a straight): the inner driven wheel slips more there and turns
+    /// the motor faster, so the corner's top speed is a little under the
+    /// level's (34.662 to 34.665 m/s against 34.668); the profile solves, the
+    /// energy pass drives it with the motor under its top speed (0.993 of
+    /// it) and nothing past its limits there, and the corner is named top
+    /// speed, not cornering grip (the car holds about 34.42 m/s, as on the
+    /// level, where its fading torque meets the road load).
+    #[test]
+    fn a_wide_corner_at_the_top_speed_is_named_top_speed() {
+        let (model, parts) = fs_car();
+        let p = &model.info.params;
+        let w_max = 6500.0 * std::f64::consts::PI / 30.0;
+        let (q, _) = model.books_quantities();
+        for radius in [150.0, 175.0, 200.0] {
+            let tr = track(600, radius, 500);
+            let prof = solve(&model, p, &parts, &tr, &LapOptions::default(), None).unwrap();
+            let corner = 650..1050;
+            assert!(prof.code[corner.clone()].iter().all(|c| *c == Code::TopSpeed), "{radius}");
+            let v = prof.v[corner].iter().cloned().fold(0.0, f64::max);
+            assert!(v < prof.v_cap && v > (1.0 - TOP_FADE) * prof.v_cap, "{v} at {radius}");
+            let r = drive(&model, p, &tr, &prof, None, &q).unwrap();
+            let w = r.channel("el_motor.w").unwrap().iter().cloned().fold(0.0, f64::max);
+            assert!(w <= w_max, "{w} at {radius}");
+            // no part past its limits from the corner on (the launch's are the
+            // 80 kW cap's per stretch and the rear tyres' grip, KNOWN-LIMITS);
+            // the Driver's pedal is not checked: held at the top speed, the
+            // energy pass asks a few per cent beyond full throttle, on the
+            // level too and before the wheel turned with its slip (up to 5 %
+            // on a 2 km straight), an open defect of its own
+            let t_corner = prof.t[600];
+            let late: Vec<_> =
+                r.flags.iter().filter(|f| f.t_end > t_corner && f.part != "el_driver").collect();
+            assert!(late.is_empty(), "{late:?}");
+        }
     }
 
     fn window() -> Window {
