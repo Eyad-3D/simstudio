@@ -154,7 +154,8 @@ the run (at least 2 s, the allowance of the speed trace), the run ends as
 *warning* with a message naming the part, how far past and for how long,
 and its per-distance figures are marked *not valid*. What remains:
 
-- Above its maximum speed a motor gives no regeneration either. A car with
+- More than 0.3 % above its maximum speed a motor gives no regeneration
+  either. A car with
   no friction brakes running downhill past it speeds up further than before.
 - Battery SOC, motor voltage, drag-torque and Lookup tables hold their edge
   value by default. Set an axis to *Error* to be stopped there instead.
@@ -1061,11 +1062,14 @@ minimum or an average, for example from the CSV export, or put the
   above its maximum speed by something else (a downhill grade, an engine
   or another motor on its shaft) is not a case of the table stopping the
   run: the engine reads the motor's full-load and loss maps at its speed
-  held to the maximum (above it the inverter is off and they are not
-  used), as the older engine did. An E-Motor's inverter, off above its
-  maximum speed, runs again 0.1 % below it (where its taper gives it 5 %
-  of its full-load torque), so a motor driven over its maximum and slowing
-  back settles inside its band: the example BEV's and aero car's WLTC on
+  held to the maximum, as the older engine did. A running E-Motor driven
+  past its maximum speed fades its torque to its drag over 0.3 % above it,
+  where its inverter goes off, and runs again 0.1 % below the maximum, so
+  a motor driven over its maximum settles on its fade or inside its band,
+  without switching on and off (a second motor on the front wheels of the
+  FS example, held at 86 km/h, switched about 38 times a second before,
+  and its laps stopped or ran on with the motor wrongly on): the example
+  BEV's and aero car's WLTC on
   a 6 % downhill grade with the Final Drive ratio x3, and the hybrid's
   Mixed and highway cycles there, run to their end. An Engine has no such
   margin and can still stop at its limit (`NEW-FAILED`,

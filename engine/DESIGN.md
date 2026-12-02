@@ -4112,6 +4112,14 @@ save most of those 10 ms in every run, sequential or not (a change to
   crossing counts as passed where a state reads it so within the noise it read
   at the crossing, and a state farther on the other side is a return (a latch
   that turns several times a step keeps its events: `lsim-fast/tests/stepper.rs`).
+  Not a latch's clause whose action another clause undid in the event
+  iteration: its condition no longer holds because of that, and it watches its
+  crossing again, so two clauses that undo each other stop the run with events
+  that keep firing. (Taken as passed it could never fire again: an E-Motor's
+  latch set off past its maximum, its own drag taking it back under its lower
+  threshold, the clause read exactly 0 and the motor ran on past its maximum,
+  without its drag, for the rest of the lap, valid.) A mode's clause set back
+  there is its relation read a hair short; the mode follows its relation.
   A run's first point has nothing before it and fires no `when`, unless the
   run goes on from another (a lap from the last): that run's end state carries
   its conditions (`FastResult::end_roots`, `Start::roots`,
@@ -4281,11 +4289,37 @@ found it (`LapOptions::charge`, at the track's points and between them
 linearly), one of the same `RESOLVES`. A lap that asks neither is not solved
 again, so its profile keeps the lap's start charge.
 
-An E-Motor past its maximum speed is off until it is 0.1 % under it: a latch
-with memory (`over`), set by events. The lap's point solver runs no events, so
-lsim-lap settles it at each point (`Car::settle`) with the motor's own two
-thresholds; the lap model's motor keeps its latch, its text as it was. Past the
-upper one the motor is off. Recuperating, one instant can have two answers, the motor
+An E-Motor driven past its maximum speed fades from its powered torque to its
+drag over 0.3 % above it (`SPEED_FADE`; the share of its powered torque falls
+smoothly from 1 to 0, what it draws with it, what it feeds back not), is off
+from the fade's top until it is 0.1 % under its maximum: a latch with memory
+(`over`), set by events. Off at the maximum itself, the drag came in at once and
+the wheels' slip under it took the motor back under the lower threshold (the FS
+example's motor on the front wheels: 1.64e-3 of its maximum): over a band of
+car speeds neither state held, and the switch chattered in a forward run (38
+times a second, held at 86 km/h) and stopped a lap. Faded, a driving or coasting
+motor gives exactly its drag at the top, where the latch goes off, so the event
+moves nothing; its torque never rises with its speed, so it has one answer at
+every car speed, and one state holds at every car speed (at the top on and off
+give the same motor speed, and off holds from there up), whatever the drag and
+the tyres. Recuperating harder than its drag nothing fades: there the two
+answers below stay, and the latch's memory decides. The fade's width is the one
+of those tried (1e-3, 3e-3, 5e-3, 1e-2) that keeps every lap test as it was: at
+1e-3 the level's top speed of a car whose two motors reach their maximum
+together depended on where the search came from (1.4e-3 m/s, at a pedal of 33
+or 79: the edge where the model stops solving), from 5e-3 the join test found
+no hold the join decides. The solvers do not tell them apart (the lap's point
+work within 0.3 %, a forward hold's time the same). The drag torque, the powered
+electrical power and the fade's share are variables of their own (`t_off`,
+`p_pow`, `faded`): the block's code evaluates every branch of an `if` and
+shares no table lookup, and written inline the fade cost 12 % of the FS laps'
+time; below the maximum `faded` is 0 and the torque and power are the powered
+ones to the bit. `t_off` and `p_pow` read their tables only where they are used
+(the drag off or past the maximum, the powered power on): a table on Error
+stops no run where the motor does not use it. The lap's point solver runs no events, so
+lsim-lap settles the latch at each point (`Car::settle`) with the motor's own
+two thresholds; the lap model's motor keeps its latch. Past the upper one the
+motor is off. Recuperating, one instant can have two answers, the motor
 running (its wheels' slip takes it back under its maximum) and off (its drag,
 and its rotor's inertia pushing the wheel on), so no function of the instant
 can tell which: what came before decides. So a motor that was not over and is

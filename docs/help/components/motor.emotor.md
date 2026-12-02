@@ -23,15 +23,26 @@ shaft and J the *Rotor Inertia* (kg·m²) × *Torque Scale*.
 
 The inverter runs when the command is not 0 (near standstill, below about
 1 1/min, more than 10⁻⁹ either way: less is rounding), U is above 1 V and
-|ω| is at most ω_max. Driven above ω_max, it is off until |ω| is 0.1 %
-below ω_max again, where the taper gives it 5 % of T_fl (on again at ω_max
-itself, the drag it takes away would lift a light driveline straight back
-over). It then draws
+|ω| is at most 0.3 % above ω_max.
+
+Driven past ω_max by something else (a downhill grade, another motor on
+the car), a running motor's torque fades from what its command gives to
+its *Drag Torque (unpowered)* over those 0.3 %, smoothly: a share s of the
+torque, from 1 at ω_max to 0 at the top. At the top the inverter goes off,
+and the torque is already the drag, so nothing jumps. It runs again once
+|ω| is 0.1 % below ω_max, where the taper gives it 5 % of T_fl. In between
+what came before decides: recuperating, the wheels' braking slip can hold
+a running motor under ω_max at the same car speed at which, off, it rolls
+just over it. Braking harder than its drag, nothing fades.
+
+Running, it draws
 
 P_el = T·ω + P_loss(|ω|, |T|)
 
-where P_loss is the *Power Loss (Motor + Inverter)* map. P_el is negative
-while the motor recuperates: power goes back to the bus. The current is
+where P_loss is the *Power Loss (Motor + Inverter)* map, with T the
+torque its command gives (before the fade). P_el is negative while the
+motor recuperates: power goes back to the bus. Past ω_max, what it draws
+fades with the same share s (what it feeds back does not). The current is
 I = P_el ÷ U.
 
 A motor standing with no command has its inverter off and draws nothing,

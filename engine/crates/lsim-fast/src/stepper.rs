@@ -1526,6 +1526,10 @@ pub fn run(prob: &FastProblem<'_>, blocks: &mut [BoundBlock]) -> Result<FastResu
     // where each `when` clause crosses in the step, its share of it
     let mut located = vec![2.0; l.n_whens];
     let mut fired = vec![0.0; l.n_whens];
+    // the discrete values before a located event's actions, and one
+    // clause's actions alone (to see whether the event iteration undid them)
+    let (mut d_pre, mut d_one, mut only) =
+        (vec![0.0; l.n_d], vec![0.0; l.n_d], vec![0.0; l.n_whens]);
     // crossings exactly 0 at a step's start that leave it: the side
     let mut side: Vec<(usize, f64)> = vec![];
     let mut buf = EventBuffers {
@@ -1555,6 +1559,15 @@ pub fn run(prob: &FastProblem<'_>, blocks: &mut [BoundBlock]) -> Result<FastResu
         })
         .collect();
     let check_modes = nr > 0 && !prob.modes.is_empty();
+    // the clauses that set or clear a mode
+    let mut of_mode = vec![false; l.n_whens];
+    for &(a, b) in &mode_whens {
+        for k in [a, b] {
+            if let Some(m) = of_mode.get_mut(k) {
+                *m = true;
+            }
+        }
+    }
 
     // the first point: consistent at the start, the blocks' initial outputs
     let b1 = bounds.get(1).map(|x| x.0).unwrap_or(t_end);
@@ -1803,6 +1816,7 @@ pub fn run(prob: &FastProblem<'_>, blocks: &mut [BoundBlock]) -> Result<FastResu
                 }
             }
             buf.d_new.copy_from_slice(&st.d);
+            d_pre.copy_from_slice(&st.d);
             {
                 let inp = EvalInput { t: te, y: &st.y, p: st.p, d: &st.d, u: &st.u };
                 st.m.when(&inp, &fired, &mut st.work, &mut buf.d_new);
@@ -1823,9 +1837,31 @@ pub fn run(prob: &FastProblem<'_>, blocks: &mut [BoundBlock]) -> Result<FastResu
             // quite passed (they differ by the step's error) is taken as
             // passed, else it is found again at te, and again (a mode that
             // reads otherwise is set at the step's end); so is one that fired
-            // before in the step and reads so within its noise
+            // before in the step and reads so within its noise. Not a latch's
+            // clause whose actions another clause undid in the event
+            // iteration: its condition no longer holds because of that, not by
+            // the step's error, and it watches its crossing again (taken as
+            // passed it could never fire again: an E-Motor's latch whose own
+            // drag took it back under its lower threshold ran on, on, past its
+            // maximum for the rest of a lap). A mode's clause undone there is
+            // its relation read a hair short; the mode follows its relation.
             for (k, wi) in prob.whens.iter().enumerate() {
                 let c = wi.crossing;
+                if fired[k] != 0.0 && fires(wi, r_start[c], mark[k].side) && !of_mode[k] {
+                    only.fill(0.0);
+                    only[k] = 1.0;
+                    d_one.copy_from_slice(&d_pre);
+                    {
+                        let inp = EvalInput { t: te, y: &st.y, p: st.p, d: &d_pre, u: &st.u };
+                        st.m.when(&inp, &only, &mut st.work, &mut d_one);
+                    }
+                    let undone =
+                        (0..d_one.len()).any(|i| d_one[i] != d_pre[i] && st.d[i] != d_one[i]);
+                    if undone {
+                        mark[k] = Passed::default();
+                        continue;
+                    }
+                }
                 if fired[k] != 0.0 && fires(wi, r_start[c], mark[k].side) {
                     r_start[c] = mark[k].side;
                 }

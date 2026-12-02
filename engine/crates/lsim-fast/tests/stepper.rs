@@ -494,6 +494,76 @@ fn a_latch_fires_at_every_level_in_its_order() {
     }
 }
 
+/// Two clauses that undo each other at one instant: the first sets a latch
+/// at x = 1, which takes its own reading `jump` back, under the second's
+/// level (`band` under the first's), and the second clears it. No state
+/// holds there, so the run must stop with events that keep firing, however
+/// the first's reading lands when the latch is cleared again (exactly 0, or
+/// just either side of it). Taken as passed, the first clause could never
+/// fire again and the run ended with the latch clear past its level.
+#[test]
+fn clauses_that_undo_each_other_stop_the_run() {
+    for (jump, band) in [(2e-3, 1e-3), (1.0, 0.5)] {
+        for off in [0.0, 1e-13, -1e-13, 1e-9, -1e-9] {
+            for h in [0.01, 0.1, 0.37] {
+                let mut m = Doubled::new(
+                    1,
+                    0,
+                    2,
+                    2,
+                    Box::new(|_, out| out[0] = 1.0),
+                    Box::new(|i, out| {
+                        out[0] = i.y[0];
+                        out[1] = i.d[0];
+                    }),
+                );
+                m.layout.n_d = 2;
+                m.layout.n_roots = 2;
+                m.layout.n_whens = 2;
+                m.d0 = vec![0.0, 0.0];
+                m.roots = Box::new(move |i, out| {
+                    // (once cleared, near its level the first reads `off`:
+                    // where a solve puts it back, by its tolerance)
+                    let g = i.y[0] - 1.0;
+                    let first = if i.d[1] != 0.0 && g.abs() < 1e-6 { off } else { g };
+                    out[0] = first - jump * i.d[0];
+                    out[1] = g - jump * i.d[0] + band;
+                });
+                m.when = Some(Box::new(|_, fired, d| {
+                    if fired[0] != 0.0 {
+                        d[0] = 1.0;
+                    }
+                    if fired[1] != 0.0 {
+                        d[0] = 0.0;
+                        d[1] = 1.0;
+                    }
+                }));
+                let traces = [Trace::new(vec![0.0, 2.0], vec![0.0, 0.0]).unwrap()];
+                let o = FastOptions { step: h, ..Default::default() };
+                let w = |crossing, direction| WhenInfo {
+                    crossing,
+                    direction,
+                    strict: true,
+                    label: format!("clause {crossing}"),
+                };
+                let whens = [w(0, Direction::Rising), w(1, Direction::Falling)];
+                let mut p = FastProblem::new(&m, &[], &traces, &o);
+                p.whens = &whens;
+                match run(&p, &mut []) {
+                    Err(FastError::NoConvergence { what, t }) => {
+                        assert!(what.contains("events keep firing"), "{what}");
+                        assert!((t - 1.0).abs() < 1e-5, "at {t}");
+                    }
+                    other => panic!(
+                        "jump {jump} offset {off} step {h}: {:?}",
+                        other.map(|r| (r.events.len(), last(&r, 1)))
+                    ),
+                }
+            }
+        }
+    }
+}
+
 /// The limit sites read the residual a point's solve ended on; where the
 /// solver was moved since (put back, or a solve that failed) they evaluate it.
 #[test]

@@ -37,7 +37,7 @@
 //! current or voltage limits, its minimum SOC: [`battery_cause`]).
 
 use lsim_engine::Model;
-use lsim_engine::lsim_lib::blocks::motor::SPEED_BACK_ON;
+use lsim_engine::lsim_lib::blocks::motor::{SPEED_BACK_ON, SPEED_FADE};
 use lsim_fast::{PointMark, PointSolver};
 use std::collections::HashMap;
 
@@ -515,9 +515,9 @@ impl<'a> Car<'a> {
 
     /// Settles the motors' latches at a solved point, which the point
     /// solver (it runs no events) leaves off: each `over` as the E-Motor's
-    /// two thresholds set it. A motor that runs past the upper one (1e-9
-    /// above its maximum speed) is off, and one that is off below the lower
-    /// one (SPEED_BACK_ON under it) runs. Recuperating, both can hold at one
+    /// two thresholds set it. A motor that runs past the upper one (the top
+    /// of its fade, SPEED_FADE above its maximum speed) is off, and one that
+    /// is off below the lower one (SPEED_BACK_ON under it) runs. Recuperating, both can hold at one
     /// speed (running, the wheel's slip takes the motor back under its
     /// maximum; off, the rotor's inertia pushes the wheel on): what came
     /// before decides (`Self::over`, set by the passes), also where the off
@@ -568,7 +568,7 @@ impl<'a> Car<'a> {
     /// parameter `wm`.
     fn thresholds(&self, wm: usize) -> (f64, f64) {
         let w_max = self.s.params()[wm];
-        (w_max * (1.0 + 1e-9), w_max * (1.0 - SPEED_BACK_ON))
+        (w_max * (1.0 + SPEED_FADE), w_max * (1.0 - SPEED_BACK_ON))
     }
 
     /// Each motor's latch after the car has come to speed `v` with
@@ -2149,12 +2149,6 @@ mod tests {
                 e["label"] = format!("{} F", e["label"].as_str().unwrap()).into();
                 if id == "el-fd-f" {
                     e["parameterOverrides"]["ratio"] = front.into();
-                }
-                if id == "el-motor-f" {
-                    // (the FS motor's own 1.86 N·m slows its wheels, by their
-                    // slip, 0.13 % when it goes off: more than the latch's 0.1 %)
-                    e["parameterOverrides"]["drag_torque"] =
-                        serde_json::json!({"0": 0, "6500": 0.5});
                 }
                 s["elements"].as_array_mut().unwrap().push(e);
             }
