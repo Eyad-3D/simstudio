@@ -2007,7 +2007,15 @@ turn fails a test of lsim-fast or lsim-lap. Five placed laps of test_lapsim are
 (292 to 473 N over 38 ms); of the other 30, 18 differ by at most 1e-5 of a flag's
 size and 12 not at all. The FS rows move in late digits (CHANGES.md).
 A lap held by its battery's maximum power takes 1.5 times as long (2.5 to 3.9 s
-for a test's laps; walking to every probe took 8.3), other laps as long as before.
+for a test's laps; walking to every probe took 8.3). The FS laps take about
+6.6 % longer than at 54d1dd8d (the endurance 10.50 s against 9.85, the energy
+target 20.16 against 19.14, one process each, quiet machine). About 0.45 s of the
+endurance's added time is walks that fail: 4 360 of the 4 731 walks tried end at
+1/64 without an answer. Item for the lap speed work: these walks and the failing
+probes have one cause, the search's upward bracket asks for accelerations no
+answer exists for (the 37 and 60 m/s² probes, doubling up to A_MAX). A cheaper
+walk that tries the smallest step first was tried and dropped: 178 of the 371
+walks that answer gave up, the FS results moved and the endurance took longer.
 
 Not shown: cars other than these (a point that needs steps under 1/64 of the way
 counts as unanswered, and so does a far probe of a search whose nearest probes
