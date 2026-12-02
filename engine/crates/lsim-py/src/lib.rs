@@ -1489,7 +1489,7 @@ impl LapDrive {
             d.set_item("profile", profile_dict(py, prof.clone(), 0.0)?)?;
         }
         if keep {
-            st.car = Some(lsim_lap::State { y: r.end_y.clone(), d: r.end_d.clone() });
+            st.car = Some(lsim_lap::State::end_of(&r));
             st.run = Some(lsim_lap::join(st.run.take(), r));
         }
         Ok(d)

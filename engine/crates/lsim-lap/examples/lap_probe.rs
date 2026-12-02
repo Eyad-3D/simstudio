@@ -202,6 +202,6 @@ fn main() {
             println!("    flags {k:<20} {n:>4} stretches, {s:7.3} s, worst {w:.4}");
         }
         v0 = prof.v[prof.v.len() - 1];
-        state = Some(State { y: r.end_y, d: r.end_d });
+        state = Some(State::end_of(&r));
     }
 }

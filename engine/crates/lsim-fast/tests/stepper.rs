@@ -508,7 +508,8 @@ fn the_sites_of_a_solved_point_do_not_evaluate_it_again() {
         unit: "1".into(),
     };
     let limits = [site(0), site(1)];
-    let mut s = PointSolver::new(&m, &[], vec![1.0, 1.0], vec![], &[], &[], &limits, &[], 1e-10);
+    let mut s =
+        PointSolver::new(&m, &[], &[], vec![1.0, 1.0], vec![], &[], &[], &limits, &[], 1e-10);
     let mark = s.save();
     s.solve(&[]).unwrap();
     let n = s.stats.residuals;
@@ -522,6 +523,136 @@ fn the_sites_of_a_solved_point_do_not_evaluate_it_again() {
     s.restore(mark);
     s.sites();
     assert_eq!(s.stats.residuals, n + 1);
+}
+
+/// A run that goes on from another's end is given its conditions: a clause
+/// on the input's slope (u' >= 1) that becomes true between the two fires at
+/// the second run's first point, once, at its start; one true at the first
+/// run's end already does not fire again; and with no conditions given none
+/// fires there (as at a run of its own).
+#[test]
+fn a_run_goes_on_from_anothers_conditions() {
+    let model = || {
+        let mut m = Doubled::new(
+            1,
+            0,
+            2,
+            2,
+            Box::new(|i, out| out[0] = 1.0 + i.d[0]),
+            Box::new(|i, out| {
+                out[0] = i.y[0];
+                out[1] = i.d[0];
+            }),
+        );
+        m.layout.n_d = 1;
+        m.layout.n_roots = 1;
+        m.layout.n_whens = 1;
+        m.d0 = vec![0.0];
+        m.roots = Box::new(|i, out| out[0] = i.u[1] - 1.0);
+        m.when = Some(Box::new(|_, fired, d| {
+            if fired[0] != 0.0 {
+                d[0] = 1.0;
+            }
+        }));
+        m
+    };
+    let whens = [WhenInfo {
+        crossing: 0,
+        direction: Direction::Rising,
+        strict: false,
+        label: "the slope".into(),
+    }];
+    let o = FastOptions::default();
+    let go = |m: &Doubled, slope: f64, roots: Option<&[f64]>| {
+        let traces = [Trace::new(vec![0.0, 2.0], vec![0.0, 2.0 * slope]).unwrap()];
+        let mut p = FastProblem::new(m, &[], &traces, &o);
+        p.whens = &whens;
+        p.start_roots = roots;
+        run(&p, &mut []).unwrap()
+    };
+    let first = go(&model(), 0.0, None);
+    assert!(first.events.is_empty() && first.end_roots == [-1.0], "{:?}", first.end_roots);
+    let next = |slope: f64, roots: Option<&[f64]>| {
+        let mut m = model();
+        m.y0 = first.end_y.clone();
+        m.d0 = first.end_d.clone();
+        go(&m, slope, roots)
+    };
+    // crossed between the two: fires at the start, and from there x' = 2
+    let r = next(2.0, Some(&first.end_roots));
+    assert_eq!(r.events.len(), 1, "{:?}", r.events);
+    assert_eq!(r.events[0].t, 0.0);
+    assert_eq!(r.end_d, [1.0]);
+    assert!((last(&r, 0) - (2.0 + 4.0)).abs() < 1e-12, "{}", last(&r, 0));
+    // not crossed: no event; no conditions: none at the start
+    assert!(next(0.5, Some(&first.end_roots)).events.is_empty());
+    assert!(next(2.0, None).events.is_empty());
+    // true at the end already: no event
+    let over = go(&model(), 2.0, None);
+    assert!(over.events.is_empty() && over.end_roots[0] > 0.0);
+    let mut m = model();
+    m.y0 = over.end_y.clone();
+    m.d0 = over.end_d.clone();
+    assert!(go(&m, 3.0, Some(&over.end_roots)).events.is_empty());
+}
+
+fn point(m: &Doubled, y0: f64) -> PointSolver<'_> {
+    PointSolver::new(m, &[], &[(0.0, 0.0)], vec![y0], vec![], &[], &[], &[], &[], 1e-10)
+}
+
+/// A battery of 100 V behind 0.5 ohm gives 1 kW at 10.56 A and at 189.4 A.
+/// Started from the second, the point solver comes out on it; kept under the
+/// maximum-power point (100 A, 5 kW) it finds the first, and a power past
+/// the maximum has no answer.
+#[test]
+fn a_point_keeps_under_its_ceiling() {
+    let m = Doubled::new(
+        0,
+        1,
+        2,
+        2,
+        Box::new(|i, out| out[0] = (100.0 - 0.5 * i.y[0]) * i.y[0] - i.u[0]),
+        Box::new(|i, out| (out[0], out[1]) = (i.y[0], 100.0)),
+    );
+    let root = 100.0 - f64::sqrt(8000.0);
+    let far = point(&m, 180.0).save();
+    let mut s = point(&m, 0.0);
+    s.restore(far);
+    s.solve(&[(1000.0, 0.0)]).unwrap();
+    assert!((s.last_vars()[0] - (200.0 - root)).abs() < 1e-6, "{}", s.last_vars()[0]);
+    let far = s.save();
+    s.keep_under(0, 1);
+    s.solve(&[(1000.0, 0.0)]).unwrap();
+    assert!((s.last_vars()[0] - root).abs() < 1e-6, "{}", s.last_vars()[0]);
+    s.restore(far);
+    assert!(s.solve(&[(5001.0, 0.0)]).is_err());
+}
+
+/// Newton's method on e / sqrt(1 + e²) = 0, e = z - u, runs away from e past
+/// 1: u = 20 is not reached from 0 (the last answer and the start), and is walked to;
+/// with the walk off it has no answer, and the next solve starts where the
+/// last one stood.
+#[test]
+fn a_point_too_far_for_newton_is_walked_to() {
+    let m = Doubled::new(
+        0,
+        1,
+        2,
+        1,
+        Box::new(|i, out| {
+            let e = i.y[0] - i.u[0];
+            out[0] = e / f64::sqrt(1.0 + e * e);
+        }),
+        Box::new(|i, out| out[0] = i.y[0]),
+    );
+    let mut s = point(&m, 0.0);
+    s.walks = false;
+    assert!(s.solve(&[(20.0, 0.0)]).is_err());
+    assert_eq!(s.y(), [0.0]);
+    s.walks = true;
+    s.solve(&[(20.0, 0.0)]).unwrap();
+    assert!((s.last_vars()[0] - 20.0).abs() < 1e-6, "{}", s.last_vars()[0]);
+    assert_eq!(s.stats.walked, 1);
 }
 
 #[test]

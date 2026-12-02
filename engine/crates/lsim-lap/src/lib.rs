@@ -318,6 +318,8 @@ struct Car<'a> {
     /// whether an answer was decided by it
     over: Vec<bool>,
     asked: bool,
+    /// whether the last point asked had no answer
+    unanswered: bool,
     /// each site's value and bounds at the last solved point
     x: Vec<[f64; 3]>,
     apex: HashMap<(u64, u64), f64>,
@@ -409,22 +411,18 @@ impl<'a> Car<'a> {
             })
             .collect();
         let mut over = vec![false; latches.len()];
-        let mut s = match state {
-            Some(st) => {
-                let mut d0 = st.d.clone();
-                for (k, &(d, ..)) in latches.iter().enumerate() {
-                    if let Some(x) = d0.get_mut(d) {
-                        over[k] = *x > 0.5;
-                        *x = 0.0;
-                    }
-                }
-                model.point_solver_at(params, st.y.clone(), d0)
-            }
-            None => model
-                .point_solver(params, &prescribed(v0, 0.0, 0.0, 0.0))
-                .map_err(|e| LapError::Model(format!("the lap model could not be started: {e}")))?,
-        };
-        // (a model that starts with a motor over: the history's, as above)
+        // a lap that goes on from another keeps its states and discrete
+        // values, not its iteration variables: the points do not depend on
+        // where that run's equations were solved last
+        let v0 = if state.is_some() { 0.0 } else { v0 };
+        let mut s = model
+            .point_solver(params, &prescribed(v0, 0.0, 0.0, 0.0))
+            .map_err(|e| LapError::Model(format!("the lap model could not be started: {e}")))?;
+        if let Some(st) = state {
+            st.y.iter().enumerate().for_each(|(i, x)| s.hold_state(i, *x));
+            st.d.iter().enumerate().for_each(|(i, x)| s.set_discrete(i, *x));
+        }
+        // (a motor that is over is the history's)
         for (k, &(d, ..)) in latches.iter().enumerate() {
             if s.d()[d] > 0.5 {
                 over[k] = true;
@@ -443,6 +441,11 @@ impl<'a> Car<'a> {
                 }
             }
         }
+        // a battery gives a power at two currents: the one under its
+        // maximum-power point is the answer, the one past it none
+        for (b, w) in parts.batteries.iter().zip(&windows) {
+            s.keep_under(var(format!("{b}.i"))?, w.i_mpp);
+        }
         let mut car = Car {
             s,
             pedal,
@@ -454,6 +457,7 @@ impl<'a> Car<'a> {
             latches,
             over,
             asked: false,
+            unanswered: false,
             x: vec![[0.0; 3]; model.limits.len()],
             apex: HashMap::new(),
             apex_top: HashMap::new(),
@@ -496,9 +500,11 @@ impl<'a> Car<'a> {
         wanted: impl Fn(Site) -> bool,
     ) -> Option<()> {
         let at = prescribed(v.max(V_MIN), a, kappa, sin_t);
+        self.unanswered = true;
         self.s.solve(&at).ok()?;
         self.s.vars();
         let (_, mark) = self.settle(&at)?;
+        self.unanswered = false;
         let (sites, x) = (&self.sites, &mut self.x);
         self.s.sites_into(x, &mut |k| wanted(sites[k]));
         if let Some(mark) = mark {
@@ -729,6 +735,13 @@ impl<'a> Car<'a> {
     /// ±A_MAX, then regula falsi with Illinois' step, bisecting where the
     /// model has no answer; returns the last `x` inside and its site, or
     /// None where no `x` down to -A_MAX is inside.
+    ///
+    /// A probe the solver does not reach from the last answer is no edge
+    /// yet: the bracket's outside end is walked to ([`PointSolver::walks`]),
+    /// and so is the edge it closes to, the bracket closed again walking
+    /// where that has an answer. The far probes on the way down to an inside
+    /// point are not walked to (60 m/s² has no answer, and is asked often),
+    /// nor is every probe past a battery's maximum power.
     #[allow(clippy::type_complexity)] // (a margin of the car at one value)
     fn root(
         &mut self,
@@ -736,11 +749,35 @@ impl<'a> Car<'a> {
         guess: f64,
     ) -> Option<(f64, Option<usize>)> {
         let g = guess.clamp(-A_MAX, A_MAX);
+        self.s.walks = false;
         let (fg, sg) = f(self, g);
-        let (mut lo, mut flo, mut site, mut hi, mut fhi);
+        let start_unanswered = self.unanswered;
+        let mut r = self.bracketed(f, g, fg, sg);
+        if r.is_none() && start_unanswered {
+            self.s.walks = true;
+            let (fg, sg) = f(self, g);
+            if fg >= 0.0 {
+                r = self.bracketed(f, g, fg, sg);
+            }
+        }
+        self.s.walks = true;
+        r
+    }
+
+    /// [`Self::root`] from its first probe, `fg` at `g`.
+    #[allow(clippy::type_complexity)]
+    fn bracketed(
+        &mut self,
+        f: &mut dyn FnMut(&mut Self, f64) -> (f64, Option<usize>),
+        g: f64,
+        fg: f64,
+        sg: Option<usize>,
+    ) -> Option<(f64, Option<usize>)> {
+        let (mut lo, mut flo, mut site, mut hi, mut fhi): (f64, f64, _, f64, f64);
         let mut step = A_STEP;
         if fg >= 0.0 {
             (lo, flo, site) = (g, fg, sg);
+            self.s.walks = true;
             loop {
                 let x = (lo + step).min(A_MAX);
                 let (fx, sx) = f(self, x);
@@ -756,20 +793,52 @@ impl<'a> Car<'a> {
             }
         } else {
             (hi, fhi) = (g, fg);
+            let mut unanswered = self.unanswered;
             loop {
                 let x = (hi - step).max(-A_MAX);
                 let (fx, sx) = f(self, x);
                 if fx >= 0.0 {
                     (lo, flo, site) = (x, fx, sx);
+                    self.s.walks = true;
+                    if unanswered {
+                        let (fh, sh) = f(self, hi);
+                        if fh >= 0.0 {
+                            return self.bracketed(f, hi, fh, sh);
+                        }
+                        fhi = fh;
+                    }
                     break;
                 }
-                (hi, fhi) = (x, fx);
+                (hi, fhi, unanswered) = (x, fx, self.unanswered);
                 if x <= -A_MAX {
                     return None;
                 }
                 step *= 2.0;
             }
         }
+        self.s.walks = false;
+        let bracket = (lo, flo, site, hi, fhi);
+        let (x, edge) = self.closed(f, bracket);
+        self.s.walks = true;
+        if let Some(e) = edge {
+            f(self, e);
+            if !self.unanswered {
+                return Some(self.closed(f, bracket).0);
+            }
+        }
+        Some(x)
+    }
+
+    /// The last `x` inside a bracket (inside, its margin and site; outside,
+    /// its margin) closed to its edge, its site; and the outside end where
+    /// that is a probe in it without an answer.
+    #[allow(clippy::type_complexity)]
+    fn closed(
+        &mut self,
+        f: &mut dyn FnMut(&mut Self, f64) -> (f64, Option<usize>),
+        (mut lo, mut flo, mut site, mut hi, mut fhi): (f64, f64, Option<usize>, f64, f64),
+    ) -> ((f64, Option<usize>), Option<f64>) {
+        let mut edge = None;
         let mut side = 0i8;
         for _ in 0..MAX_ROOT {
             if (hi - lo).abs() <= A_TOL {
@@ -790,13 +859,14 @@ impl<'a> Car<'a> {
                 side = 1;
             } else {
                 (hi, fhi) = (x, fx);
+                edge = self.unanswered.then_some(x);
                 if side == -1 {
                     flo *= 0.5;
                 }
                 side = -1;
             }
         }
-        Some((lo, site))
+        ((lo, site), edge)
     }
 
     /// The most acceleration at speed `v` and what limits it.
@@ -872,6 +942,17 @@ pub struct State {
     pub y: Vec<f64>,
     /// the discrete values
     pub d: Vec<f64>,
+    /// the conditions there (`FastResult::end_roots`; empty: not known): a
+    /// `when` whose condition became true between that end and the next
+    /// lap's first point fires at the join
+    pub roots: Vec<f64>,
+}
+
+impl State {
+    /// Where an energy pass ended.
+    pub fn end_of(r: &lsim_fast::FastResult) -> State {
+        State { y: r.end_y.clone(), d: r.end_d.clone(), roots: r.end_roots.clone() }
+    }
 }
 
 /// One lap's speed profile on `track` (today's LapRun.solve: the cornering
@@ -962,7 +1043,7 @@ pub fn drive(
         output_trace: 1,
         ..Default::default()
     };
-    let start = state.map(|s| (s.y.as_slice(), s.d.as_slice()));
+    let start = state.map(|s| lsim_fast::Start { y: &s.y, d: &s.d, roots: &s.roots });
     model.fast_from(params, start, &traces, &o, None, &mut [], integrate).map_err(|e| match &e {
         lsim_engine::RunError::Fast(
             lsim_fast::FastError::NoConvergence { t, .. }
@@ -1064,7 +1145,7 @@ fn resolve_from(
     }
     let head = cut(track, prof, i0);
     let r0 = drive(model, params, &head.0, &head.1, state, integrate)?;
-    let at = State { y: r0.end_y, d: r0.end_d };
+    let at = State::end_of(&r0);
     let rest = Track {
         kappa: track.kappa[i0..].to_vec(),
         sin_t: track.sin_t[i0..].to_vec(),
@@ -1224,6 +1305,7 @@ pub fn join(
     run.q_end = lap.q_end;
     run.end_y = lap.end_y;
     run.end_d = lap.end_d;
+    run.end_roots = lap.end_roots;
     run
 }
 
@@ -1742,7 +1824,7 @@ mod tests {
             let e = r.channel("el_battery.e_delivered").unwrap();
             ends.push((*e.first().unwrap(), *e.last().unwrap(), r.times.len()));
             v0 = *prof.v.last().unwrap();
-            state = Some(State { y: r.end_y.clone(), d: r.end_d.clone() });
+            state = Some(State::end_of(&r));
             run = Some(join(run, r));
         }
         let run = run.unwrap();
@@ -2040,6 +2122,236 @@ mod tests {
         };
         assert!(torque(false) < -20.0, "{}", torque(false));
         assert!((-3.0..0.0).contains(&torque(true)), "{}", torque(true));
+    }
+
+    /// The FS example's car with a second E-Motor on the front wheels through
+    /// a 6.5 final drive, past its 6 500 1/min at 24 m/s.
+    fn awd_car() -> (Model, Parts) {
+        awd_car_with(6.5, 4.4)
+    }
+
+    /// [`awd_car`] with its final drives' ratios.
+    fn awd_car_with(front: f64, rear: f64) -> (Model, Parts) {
+        fs_car_with(&mut |pj| {
+            let s = &mut pj["systems"][0];
+            let find = |s: &serde_json::Value, id: &str| {
+                s["elements"].as_array().unwrap().iter().find(|e| e["id"] == id).unwrap().clone()
+            };
+            for (id, of) in [
+                ("el-motor-f", "el-motor"),
+                ("el-fd-f", "el-final-drive"),
+                ("el-diff-f", "el-diff"),
+                ("el-node-fl", "el-node-rl"),
+                ("el-node-fr", "el-node-rr"),
+            ] {
+                let mut e = find(s, of);
+                e["id"] = id.into();
+                e["label"] = format!("{} F", e["label"].as_str().unwrap()).into();
+                if id == "el-fd-f" {
+                    e["parameterOverrides"]["ratio"] = front.into();
+                }
+                if id == "el-motor-f" {
+                    // (the FS motor's own 1.86 N·m slows its wheels, by their
+                    // slip, 0.13 % when it goes off: more than the latch's 0.1 %)
+                    e["parameterOverrides"]["drag_torque"] =
+                        serde_json::json!({"0": 0, "6500": 0.5});
+                }
+                s["elements"].as_array_mut().unwrap().push(e);
+            }
+            for e in s["elements"].as_array_mut().unwrap() {
+                if e["id"] == "el-final-drive" {
+                    e["parameterOverrides"]["ratio"] = rear.into();
+                }
+            }
+            let c = s["connections"].as_array_mut().unwrap();
+            c.retain(|c| !["c-11", "c-12"].contains(&c["id"].as_str().unwrap()));
+            for (i, (a, pa, b, pb)) in [
+                ("el-hvbus", "t4", "el-motor-f", "pos"),
+                ("el-motor-f", "shaft", "el-fd-f", "flange_in"),
+                ("el-fd-f", "flange_out", "el-diff-f", "flange_in"),
+                ("el-diff-f", "flange_out_a", "el-node-fl", "f1"),
+                ("el-diff-f", "flange_out_b", "el-node-fr", "f1"),
+                ("el-node-fl", "f2", "el-brake-fl", "flange"),
+                ("el-node-fl", "f3", "el-wheel-fl", "shaft"),
+                ("el-node-fr", "f2", "el-brake-fr", "flange"),
+                ("el-node-fr", "f3", "el-wheel-fr", "shaft"),
+            ]
+            .iter()
+            .enumerate()
+            {
+                c.push(serde_json::json!({
+                    "id": format!("c-awd-{i}"), "sourceElementId": a, "sourcePortId": pa,
+                    "targetElementId": b, "targetPortId": pb
+                }));
+            }
+            pj["dataBusConnections"].as_array_mut().unwrap().push(serde_json::json!({
+                "id": "db-awd", "element1Id": "el-driver", "port1Id": "sig_traction_cmd",
+                "element2Id": "el-motor-f", "port2Id": "sig_demand_in"
+            }));
+        })
+    }
+
+    /// A point's answer does not depend on the point solved before it, and
+    /// the battery never gives it on the far side of its maximum-power point
+    /// (the same power at less than half its voltage): every point of a grid
+    /// after every other, the FS car's battery as it is and with eight times
+    /// its resistance.
+    #[test]
+    fn a_point_does_not_depend_on_where_it_came_from() {
+        let (model, parts) = fs_car();
+        let b = &parts.batteries[0];
+        let var = |n: &str| {
+            let n = format!("{b}.{n}");
+            model.info.var_names.iter().position(|x| *x == n).unwrap()
+        };
+        let (i, i_mpp) = (var("i"), var("i_mpp"));
+        let r0 = model.prepared.flat.find_param(&format!("{b}.r0")).unwrap().0 as usize;
+        let grid: Vec<(f64, f64)> = [1.0, 10.0, 18.0, 24.0, 28.6, 33.0]
+            .iter()
+            .flat_map(|v| [-20.0, -8.0, -2.0, 0.0, 2.0, 5.0, 9.0, 15.0, 30.0].map(|a| (*v, a)))
+            .collect();
+        for scale in [1.0, 8.0] {
+            let mut p = model.info.params.clone();
+            p[r0] *= scale;
+            let mut car = Car::new(&model, &p, &parts, 0.0, None, 0.0).unwrap();
+            let fresh = car.s.save();
+            let mut first: Vec<Option<f64>> = vec![];
+            for (k, from) in std::iter::once(None).chain(grid.iter().map(Some)).enumerate() {
+                car.s.restore(fresh.clone());
+                if let Some(&(v, a)) = from {
+                    car.at(v, a, 0.0, 0.0);
+                }
+                let before = car.s.save();
+                for (j, &(v, a)) in grid.iter().enumerate() {
+                    car.s.restore(before.clone());
+                    let got = car.at(v, a, 0.0, 0.0).map(|_| {
+                        let vars = car.s.last_vars();
+                        assert!(vars[i] <= vars[i_mpp] * (1.0 + 1e-9), "{from:?} -> {v} {a}");
+                        vars[i]
+                    });
+                    if k == 0 {
+                        first.push(got);
+                    }
+                    let same = match (got, first[j]) {
+                        (Some(x), Some(y)) => (x - y).abs() < 1e-5 * y.abs().max(1.0),
+                        (x, y) => x == y,
+                    };
+                    assert!(same, "r0 x {scale}: {from:?} -> {v} {a}: {got:?}, {:?}", first[j]);
+                }
+            }
+        }
+    }
+
+    /// The most acceleration at a speed is the same whatever speed the car
+    /// was asked at before, and the level's top speed whatever a run before
+    /// left in the solver. (Near these cars' motors' top speeds a search took
+    /// a point the solver did not reach from its last answer for the edge:
+    /// 7.237 m/s² for 7.878 at 23.13 m/s on the first, 4.1735 for 4.1997 at
+    /// 30.16 m/s on the second, 4.2611 for 4.3188 at 28.23 m/s on the third,
+    /// whose point has to be walked to.)
+    #[test]
+    fn the_searches_do_not_depend_on_where_they_come_from() {
+        for (front, rear) in [(6.5, 4.4), (5.0, 5.0), (5.4, 5.3)] {
+            let (model, parts) = awd_car_with(front, rear);
+            let p = &model.info.params;
+            let new = || Car::new(&model, p, &parts, 0.0, None, 0.0).unwrap();
+            let mut car = new();
+            let (cap, start) = (car.v_cap, car.s.save());
+            // (near the top speed as closely as the searches find it)
+            let speeds: Vec<f64> = (0..=30)
+                .map(|k| 10.0 + (0.999 * cap - 10.0) * k as f64 / 30.0)
+                .chain((0..=24).map(|k| cap * (0.96 + 0.0395 * k as f64 / 24.0)))
+                .collect();
+            let mut after = |from: Option<f64>, v: f64| {
+                car.s.restore(start.clone());
+                car.guess = [0.0; 3];
+                if let Some(v0) = from {
+                    car.accel(0.0, 0.0, v0);
+                }
+                car.accel(0.0, 0.0, v).0
+            };
+            let fresh: Vec<f64> = speeds.iter().map(|v| after(None, *v)).collect();
+            for share in [1.0 / cap, 0.3, 0.6, 0.7, 0.8, 0.9, 0.93, 0.97, 0.99] {
+                for (v, a) in speeds.iter().zip(&fresh) {
+                    let got = after(Some(share * cap), *v);
+                    assert!((got - a).abs() < 1e-5, "{} -> {v}: {got}, fresh {a}", share * cap);
+                }
+            }
+            let mut y = new().s.y().to_vec();
+            let d = new().s.d().to_vec();
+            for (name, x) in model.info.y_names.iter().zip(&mut y) {
+                if name == "el_driver.cmd" || name.starts_with("el_motor") {
+                    *x = 4e5;
+                }
+            }
+            let car = Car::new(&model, p, &parts, 0.0, Some(&State { y, d, roots: vec![] }), 0.0)
+                .unwrap();
+            assert!((car.v_cap - cap).abs() < 1e-5, "{} against {cap}", car.v_cap);
+        }
+    }
+
+    /// A lap that goes on from the last is driven as the two in one run: an
+    /// all-wheel-drive car brakes at 6.2 m/s² (its front motor over its top
+    /// speed, the rotor's inertia pushing its wheels on), and is then held at
+    /// a speed near it. The acceleration jumps where the lap joins; the
+    /// motor's latch must turn on or off there as it does in one run. (With
+    /// the conditions not carried over it did not: at 24.00 m/s the motor ran
+    /// on at 1.005 of its top speed.)
+    #[test]
+    fn laps_joined_where_a_latch_turns_run_as_one() {
+        let (model, _) = awd_car();
+        let p = &model.info.params;
+        let (q, _) = model.books_quantities();
+        let mk = |v: &[f64]| {
+            let mut t = vec![0.0];
+            for k in 1..v.len() {
+                t.push(t[k - 1] + 2.0 / (v[k] + v[k - 1]));
+            }
+            let n = v.len() - 1;
+            let tr =
+                Track { kappa: vec![0.0; n + 1], sin_t: vec![0.0; n + 1], ds: 1.0, closed: false };
+            let v = v.to_vec();
+            (
+                tr,
+                Profile {
+                    v,
+                    t,
+                    code: vec![Code::Motor; n],
+                    cause: vec![Cause::None; n],
+                    ..Default::default()
+                },
+            )
+        };
+        let up: Vec<f64> = (0..=300).map(|k| (100.0 + 525.0 * k as f64 / 300.0).sqrt()).collect();
+        let (tu, pu) = mk(&up);
+        let s0 = State::end_of(&drive(&model, p, &tu, &pu, None, &q).unwrap());
+        let latch =
+            |r: &lsim_fast::FastResult| *r.channel("el_motor_f.over").unwrap().last().unwrap();
+        let mut decided = 0;
+        for k in 0..60 {
+            let hold = 23.0 + 0.025 * k as f64;
+            // held at 25 m/s (the motor over), braked to `hold`, held
+            let mut v = vec![25.0; 21];
+            while v.last().unwrap() * v.last().unwrap() - 2.0 * 6.2 > hold * hold {
+                let x: f64 = *v.last().unwrap();
+                v.push((x * x - 2.0 * 6.2).sqrt());
+            }
+            v.push(hold);
+            let cut = v.len() - 1;
+            v.extend(vec![hold; 15]);
+            let (tw, pw) = mk(&v);
+            let whole = drive(&model, p, &tw, &pw, Some(&s0), &q).unwrap();
+            let (t1, p1) = mk(&v[..=cut]);
+            let first = drive(&model, p, &t1, &p1, Some(&s0), &q).unwrap();
+            let (t2, p2) = mk(&v[cut..]);
+            let second = drive(&model, p, &t2, &p2, Some(&State::end_of(&first)), &q).unwrap();
+            assert_eq!(latch(&second), latch(&whole), "held at {hold}");
+            // (without the conditions the join can leave it as it was)
+            let bare = State { roots: vec![], ..State::end_of(&first) };
+            let bare = drive(&model, p, &t2, &p2, Some(&bare), &q).unwrap();
+            decided += usize::from(latch(&bare) != latch(&whole));
+        }
+        assert!(decided > 0, "no case the join decides");
     }
 
     fn window() -> Window {

@@ -1572,6 +1572,12 @@ pub fn run(prob: &FastProblem<'_>, blocks: &mut [BoundBlock]) -> Result<FastResu
             st.settle_modes(t_start)?;
         }
     }
+    // a run that goes on from another: the conditions across the join, from
+    // that run's at its end (an input may jump there)
+    if let Some(before) = prob.start_roots.filter(|r| r.len() == nr && nr > 0) {
+        r_start.copy_from_slice(before);
+        event_mode(&mut st, prob.whens, t_start, &mut r_start, &mut buf, &mut events, &[])?;
+    }
     st.refresh_jacobian(t_start)?;
     st.capture(t_start, &mut a);
     out.restart(&mut st, t_start);
@@ -1861,6 +1867,7 @@ pub fn run(prob: &FastProblem<'_>, blocks: &mut [BoundBlock]) -> Result<FastResu
         events,
         end_y: st.y.clone(),
         end_d: st.d.clone(),
+        end_roots: r_start,
         report: st.rep,
         wall_seconds: started.elapsed().as_secs_f64(),
         q_start: q.first.unwrap_or_else(|| vec![0.0; nq]),
