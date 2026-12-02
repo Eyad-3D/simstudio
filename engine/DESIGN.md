@@ -4112,6 +4112,14 @@ save most of those 10 ms in every run, sequential or not (a change to
   crossing counts as passed where a state reads it so within the noise it read
   at the crossing, and a state farther on the other side is a return (a latch
   that turns several times a step keeps its events: `lsim-fast/tests/stepper.rs`).
+  Not a latch's clause whose action another clause undid in the event
+  iteration: its condition no longer holds because of that, and it watches its
+  crossing again, so two clauses that undo each other stop the run with events
+  that keep firing. (Taken as passed it could never fire again: an E-Motor's
+  latch set off past its maximum, its own drag taking it back under its lower
+  threshold, the clause read exactly 0 and the motor ran on past its maximum,
+  without its drag, for the rest of the lap, valid.) A mode's clause set back
+  there is its relation read a hair short; the mode follows its relation.
   A run's first point has nothing before it and fires no `when`, unless the
   run goes on from another (a lap from the last): that run's end state carries
   its conditions (`FastResult::end_roots`, `Start::roots`,

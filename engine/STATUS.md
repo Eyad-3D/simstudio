@@ -1894,12 +1894,8 @@ at 0.974 of its top speed, or is off at 1.026), so the latch's memory is needed.
 - **A motor whose drag takes it across its own latch can stop a lap** ("events
   keep firing"). The FS example with a second motor on the front wheels through
   a 6.5 final drive, its own drag (1.86 N·m at 6 500 1/min), 600 m straight
-  from rest: main's code of 1 December (5cc45790) stops, e3011f57 ran with a
-  Driver flag, 9b7c4bb5 and later run to the end; a run-up made by hand (no
-  lap profile) stops on this code too, with 0.5 N·m it does not. Reading, not
-  run: off, the drag slows the wheels by their slip by more than the latch's
-  0.1 %, so it neither stays on nor off. Why the lap passes since 9b7c4bb5 is
-  not shown.
+  from rest. Shown and passing by luck until 2 December: see "Two clauses that
+  undo each other stop the run" below; it now stops, every time.
 - **Not run:** three or more motors (whether they settle in each other's way), a
   hybrid (an engine driving a motor past its top speed), a motor past its top
   speed in a corner, laps after the first of several, a lap started over.
@@ -2021,6 +2017,37 @@ Not shown: cars other than these (a point that needs steps under 1/64 of the way
 counts as unanswered, and so does a far probe of a search whose nearest probes
 answer), and a pack of batteries in parallel, where one can be past its maximum
 with the other under it.
+
+## Two clauses that undo each other stop the run (2 December 2026)
+
+The all-wheel-drive lap above (1.86 N·m) ran since 6f693fea, and not for a
+reason. Its front motor's latch went off past its maximum at t = 2.883 s; off,
+its drag took the wheels back by their slip 1.64e-3 of the maximum, under the
+lower threshold (0.1 %), and the lower clause set it on again at the same
+instant. On, the upper clause's crossing read exactly 0.000 (the run-up made by
+hand: +4.9e-12): `>` does not hold at 0, so the event iteration ended with the
+motor on, and the stepper took the clause that had fired as passed (its rule for
+a crossing the step's error leaves a hair short), so it never fired again. The
+motor ran 17 s at up to 1.44 times its maximum with no drag, and the lap read
+valid. Which side of 0 one solve lands on decided it: on this tree, drags of
+1.5, 1.8, 1.86 and 3.0 N·m ran so, 1.0 to 1.3, 1.7, 1.84, 1.85, 1.87 to 2.5
+stopped, at every length from 590 to 610 m.
+
+Fixed in lsim-fast: a latch's clause whose action another clause undid in the
+event iteration is not taken as passed; it watches its crossing again, and two
+clauses that undo each other stop the run with events that keep firing
+(`clauses_that_undo_each_other_stop_the_run`, the reading at exactly 0 and
+±1e-13, ±1e-9: it ended silently before). A mode's clause is left as it was:
+the battery's "held at its Output Power Limit" is set back by its own relation
+112 times in the FS autocross, read 1e-11 to 2e-6 short (the solve's
+tolerance), and the mode follows its relation. Taken as undone they moved the
+FS laps in late digits; left, the FS cases, the energy target and the
+all-wheel-drive laps are the same to the last digit (0 of 5 360 903 values).
+Every drag from 1.0 to 3.0 N·m now stops; 0.5 runs as before. The cure of the
+band itself is the next entry.
+
+The placed laps' "2 of 126 not valid" (above, "A located crossing fires") had
+another cause: a crossing located and never fired. It was fixed there.
 
 ## The lap profile on the engine: lap port, stage 2 (21 November 2026)
 
