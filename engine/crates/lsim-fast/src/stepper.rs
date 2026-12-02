@@ -936,6 +936,36 @@ fn fires(w: &WhenInfo, r0: f64, r1: f64) -> bool {
     }
 }
 
+/// Where `when` clause `w`'s crossing is just after it fired, from `r0`
+/// before: on the side of its condition, next to zero.
+fn passed(w: &WhenInfo, r0: f64) -> f64 {
+    match w.direction {
+        Direction::Rising => f64::MIN_POSITIVE,
+        Direction::Falling => -f64::MIN_POSITIVE,
+        Direction::Both => -f64::MIN_POSITIVE.copysign(r0),
+    }
+}
+
+/// A clause that fired in the step: its crossing's side after it, and how far
+/// from zero it read there, where it is zero but for the solve's tolerance and
+/// the step's error.
+#[derive(Clone, Copy, Default)]
+struct Passed {
+    side: f64,
+    noise: f64,
+}
+
+/// Where a clause that fired in the step reads as not passed at a state, but
+/// no farther than its noise there, its crossing is put back to its side.
+fn keep_passed(whens: &[WhenInfo], mark: &[Passed], r: &mut [f64]) {
+    for (w, m) in whens.iter().zip(mark) {
+        let g = r[w.crossing];
+        if m.side != 0.0 && g * m.side <= 0.0 && g.abs() <= m.noise {
+            r[w.crossing] = m.side;
+        }
+    }
+}
+
 /// A mode its crossing no longer agrees with (as the forward run loop
 /// tests it: at zero either value agrees).
 fn stale(g: f64, d: f64) -> bool {
@@ -1490,6 +1520,11 @@ pub fn run(prob: &FastProblem<'_>, blocks: &mut [BoundBlock]) -> Result<FastResu
     let mut r_start = vec![0.0; nr];
     let mut r_end = vec![0.0; nr];
     let mut r_tmp = vec![0.0; nr];
+    let mut r_before = vec![0.0; nr];
+    // the clauses that fired in the step: their crossings' side after it
+    let mut mark = vec![Passed::default(); l.n_whens];
+    // where each `when` clause crosses in the step, its share of it
+    let mut located = vec![2.0; l.n_whens];
     let mut fired = vec![0.0; l.n_whens];
     // crossings exactly 0 at a step's start that leave it: the side
     let mut side: Vec<(usize, f64)> = vec![];
@@ -1593,6 +1628,7 @@ pub fn run(prob: &FastProblem<'_>, blocks: &mut [BoundBlock]) -> Result<FastResu
 
         // the step, split at events
         let mut n_events = 0;
+        mark.fill(Passed::default());
         // the values just before an event at the step's end (recorded there)
         let mut left: Option<Vec<f64>> = None;
         loop {
@@ -1671,26 +1707,37 @@ pub fn run(prob: &FastProblem<'_>, blocks: &mut [BoundBlock]) -> Result<FastResu
                 continue;
             }
             if nr > 0 && !prob.whens.is_empty() {
-                let mut best: Option<f64> = None;
-                for wi in prob.whens {
+                // (each clause's first point past its crossing; none: 2)
+                let mut best = 2.0f64;
+                for (k, wi) in prob.whens.iter().enumerate() {
                     let (r0, r1) = (r_start[wi.crossing], r_end[wi.crossing]);
+                    located[k] = 2.0;
                     if fires(wi, r0, r1) {
-                        let th = st.locate(&a, &b, wi, r0, r1, &mut r_tmp)?;
-                        best = Some(best.map_or(th, |x: f64| x.min(th)));
+                        located[k] = st.locate(&a, &b, wi, r0, r1, &mut r_tmp)?;
+                        best = best.min(located[k]);
                     }
                 }
-                if let Some(th) = best {
-                    let te = st.hermite_point(&a, &b, th)?;
+                if best <= 1.0 {
+                    let te = st.hermite_point(&a, &b, best)?;
                     st.roots_into(te, &mut r_tmp);
-                    let mut any = false;
+                    // the clauses that fire there, and those located there
+                    // whether or not the point, solved again, shows them: two
+                    // solves of one point agree to the Newton tolerance only,
+                    // and at its crossing a value is as near zero as that (a
+                    // step taken whole here would start the next one with the
+                    // condition true, and the clause would never fire)
                     for (k, wi) in prob.whens.iter().enumerate() {
-                        let f = fires(wi, r_start[wi.crossing], r_tmp[wi.crossing]);
+                        let c = wi.crossing;
+                        let f = located[k] == best || fires(wi, r_start[c], r_tmp[c]);
                         fired[k] = if f { 1.0 } else { 0.0 };
-                        any |= f;
                     }
-                    if any {
-                        te_found = Some(te);
+                    for (k, wi) in prob.whens.iter().enumerate() {
+                        if fired[k] != 0.0 {
+                            let (r0, r1) = (r_start[wi.crossing], r_tmp[wi.crossing]);
+                            mark[k] = Passed { side: passed(wi, r0), noise: 4.0 * r1.abs() };
+                        }
                     }
+                    te_found = Some(te);
                 }
             }
             let Some(te) = te_found else {
@@ -1708,6 +1755,8 @@ pub fn run(prob: &FastProblem<'_>, blocks: &mut [BoundBlock]) -> Result<FastResu
                 std::mem::swap(&mut a, &mut b);
                 if nr > 0 {
                     r_start.copy_from_slice(&r_end);
+                    // (an event just short of the end is not found again)
+                    keep_passed(prob.whens, &mark, &mut r_start);
                 }
                 std::mem::swap(&mut out.v_start, &mut out.v_end);
                 break;
@@ -1727,8 +1776,26 @@ pub fn run(prob: &FastProblem<'_>, blocks: &mut [BoundBlock]) -> Result<FastResu
             st.y[..nx].copy_from_slice(&e.x);
             st.y[nx..].copy_from_slice(&e.z);
             st.u.copy_from_slice(&e.u);
-            // the conditions as they stand at the event, before its actions
+            // the conditions as they stand at the event, before its actions;
+            // a clause not fired that they show passed (the state stepped to
+            // te and the interpolant there differ by the step's error) stays
+            // before its crossing, for the event iteration to fire
+            r_before.copy_from_slice(&r_start);
             st.roots_into(te, &mut r_start);
+            for (k, wi) in prob.whens.iter().enumerate() {
+                if fired[k] != 0.0 {
+                    mark[k].noise = mark[k].noise.max(4.0 * r_start[wi.crossing].abs());
+                }
+            }
+            keep_passed(prob.whens, &mark, &mut r_start);
+            for (k, wi) in prob.whens.iter().enumerate() {
+                let c = wi.crossing;
+                let shared =
+                    || prob.whens.iter().zip(&fired).any(|(w, f)| w.crossing == c && *f != 0.0);
+                if fired[k] == 0.0 && fires(wi, r_before[c], r_start[c]) && !shared() {
+                    r_start[c] = r_before[c];
+                }
+            }
             buf.d_new.copy_from_slice(&st.d);
             {
                 let inp = EvalInput { t: te, y: &st.y, p: st.p, d: &st.d, u: &st.u };
@@ -1746,16 +1813,18 @@ pub fn run(prob: &FastProblem<'_>, blocks: &mut [BoundBlock]) -> Result<FastResu
             // the event iteration from there (the modes settled, a `when`
             // the actions make true fired)
             event_mode(&mut st, prob.whens, te, &mut r_start, &mut buf, &mut events, &[])?;
-            // a crossing the step's interpolant had passed at te that the
-            // state stepped to te has not quite (they differ by the step's
-            // error) is taken as passed, else it is found again at te, and
-            // again (a mode that reads otherwise is set at the step's end)
+            // a crossing that fired and that the state stepped to te has not
+            // quite passed (they differ by the step's error) is taken as
+            // passed, else it is found again at te, and again (a mode that
+            // reads otherwise is set at the step's end); so is one that fired
+            // before in the step and reads so within its noise
             for (k, wi) in prob.whens.iter().enumerate() {
                 let c = wi.crossing;
-                if fired[k] != 0.0 && r_tmp[c] != 0.0 && fires(wi, r_start[c], r_tmp[c]) {
-                    r_start[c] = r_tmp[c];
+                if fired[k] != 0.0 && fires(wi, r_start[c], mark[k].side) {
+                    r_start[c] = mark[k].side;
                 }
             }
+            keep_passed(prob.whens, &mark, &mut r_start);
             st.capture(te, &mut a);
             out.restart(&mut st, te);
             if at_end {

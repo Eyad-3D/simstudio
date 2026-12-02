@@ -4101,7 +4101,17 @@ save most of those 10 ms in every run, sequential or not (a change to
   do not determine el_driver.cmd there`) and a solve that does not
   converge the slowest one; an event located at a step's end ends the
   step there (a crossing that reaches exactly 0 at a cycle's stop was
-  lost, and a step of no length after it stopped the run).
+  lost, and a step of no length after it stopped the run). A crossing the
+  step locates fires, whatever the point reads solved again: two solves of
+  one point agree to the Newton tolerance (1e-10), and at its crossing a value
+  is as near zero as that. (Taken from the second solve, a crossing that read
+  2.6e-12 on the other side was dropped, the step taken whole and the next one
+  started with its condition true: 7.4 % of 189 679 crossings over the backend
+  suite's 577 fast-mode runs, all in laps, none in the quick runs' 40; a mode's
+  is set one step later all the same, a latch's never was.) After it fires the
+  crossing counts as passed where a state reads it so within the noise it read
+  at the crossing, and a state farther on the other side is a return (a latch
+  that turns several times a step keeps its events: `lsim-fast/tests/stepper.rs`).
   `engine/judge/fast.py` is the outside judge of these runs (its README:
   the full dynamic run of each case, the battery-electric cars on every
   bundled cycle, and FASTSim on EPA's reference cars).
@@ -4136,8 +4146,9 @@ charge does not move within a point), the stepper's Newton on the
 iteration variables (Broyden updates, fresh derivatives where it converges
 slowly, a mode change keeping them) from the last point's answer, once more
 from the consistent start where that fails, the modes set from their
-relations; a point that does not solve is an error, never a value. Every
-limit site's value and bounds are read there. `lsim-lap` asks of them:
+relations; a point that does not solve is an error, never a value. The
+limit sites' values and bounds are read there, each search's own
+(`PointSolver::sites_into`). `lsim-lap` asks of them:
 
 * the cornering speed: the highest v at a = 0 with every wheel inside its
   grip;
@@ -4239,7 +4250,30 @@ held at its top speed, in the motors' fading last 2 %): the whole lap's
 profile is solved again with each battery's charge along the lap as the pass
 found it (`LapOptions::charge`, at the track's points and between them
 linearly), one of the same `RESOLVES`. A lap that asks neither is not solved
-again, so its profile keeps the lap's start charge. The reports are a full run's code
+again, so its profile keeps the lap's start charge.
+
+An E-Motor past its maximum speed is off until it is 0.1 % under it: a latch
+with memory (`over`), set by events. The lap's point solver runs no events, so
+lsim-lap settles it at each point (`Car::settle`) with the motor's own two
+thresholds; the lap model's motor keeps its latch, its text as it was. Past the
+upper one the motor is off. Recuperating, one instant can have two answers, the motor
+running (its wheels' slip takes it back under its maximum) and off (its drag,
+and its rotor's inertia pushing the wheel on), so no function of the instant
+can tell which: what came before decides. So a motor that was not over and is
+not past its maximum runs whatever its off answer is, and that is not solved;
+the point only says that the history could matter there (`Car::asked`: near
+enough its maximum, recuperating), and the passes then follow the latch along
+that stretch. Only a motor past its maximum or one that was over is solved off.
+The forward pass follows the latch
+from the lap's start (`Car::latched`), and a braking stretch starts with the
+latch of the point where the car leaves the forward speeds, followed along the
+stretch (it may still pass the maximum there); where that changes an answer the
+backward pass is made again (at most LATCH_PASSES freely, then a motor that was
+off stays off, so the passes end). The settling solves from the point's own
+answer and puts the solver back after, so an answer does not depend on the
+points solved before it. A latch set on the solver is set in the start it falls
+back to as well (`PointSolver::set_discrete`), or a failing solve would put the
+old one back and answer. The reports are a full run's code
 (`new_engine._flows`, `_duty`, `reports.make_reports`, `references.hand_checks`)
 fed from each channel's integrals over the stretches (`stretch_integrals`),
 the per-part books of the energy pass (`Model::fast_energy_books`), each

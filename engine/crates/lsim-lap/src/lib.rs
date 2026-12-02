@@ -37,7 +37,8 @@
 //! current or voltage limits, its minimum SOC: [`battery_cause`]).
 
 use lsim_engine::Model;
-use lsim_fast::PointSolver;
+use lsim_engine::lsim_lib::blocks::motor::SPEED_BACK_ON;
+use lsim_fast::{PointMark, PointSolver};
 use std::collections::HashMap;
 
 /// a speed this close below a point's cornering speed counts as limited by
@@ -49,6 +50,14 @@ const V_MAX: f64 = 150.0;
 /// out (MOD-18): a car the motors hold at full load there is at its top
 /// speed in its gear
 const TOP_FADE: f64 = 0.02;
+/// how far below its maximum speed a running motor is asked whether it
+/// would be off at this point too (recuperating, its wheels' slip is at most
+/// their μ over their slip stiffness)
+const LATCH_TRY: f64 = 0.3;
+/// the times the backward pass is made again freely where the latches a
+/// braking stretch starts with changed an answer; from then on a motor that
+/// was off there stays off
+const LATCH_PASSES: usize = 2;
 /// how close to its speed at the level's top speed a motor counts as at it
 const AT_TOP: f64 = 1e-3;
 /// the share of its grip a tyre has left for the motors to be a corner's
@@ -302,6 +311,15 @@ struct Car<'a> {
     /// level (empty: it does not end)
     motors: Vec<usize>,
     w_top: Vec<f64>,
+    /// each E-Motor's latch past its maximum speed (`over`), its speed's
+    /// magnitude and its maximum speed
+    latches: Vec<(usize, usize, usize)>,
+    /// what came before: each motor's latch at the point looked at, and
+    /// whether an answer was decided by it
+    over: Vec<bool>,
+    asked: bool,
+    /// each site's value and bounds at the last solved point
+    x: Vec<[f64; 3]>,
     apex: HashMap<(u64, u64), f64>,
     /// the cornering speeds that are the motors' top speed on their
     /// curvature, not the tyres' grip
@@ -381,12 +399,38 @@ impl<'a> Car<'a> {
                 p_cap: param(format!("{b}.p_cap"))?,
             });
         }
+        let latches: Vec<(usize, usize, usize)> = parts
+            .motors
+            .iter()
+            .filter_map(|m| {
+                let over = format!("{m}.over");
+                let d = model.prepared.discretes.iter().position(|d| flat.var(*d).name == over)?;
+                Some((d, var(format!("{m}.wa")).ok()?, param(format!("{m}.w_max")).ok()?))
+            })
+            .collect();
+        let mut over = vec![false; latches.len()];
         let mut s = match state {
-            Some(st) => model.point_solver_at(params, st.y.clone(), st.d.clone()),
+            Some(st) => {
+                let mut d0 = st.d.clone();
+                for (k, &(d, ..)) in latches.iter().enumerate() {
+                    if let Some(x) = d0.get_mut(d) {
+                        over[k] = *x > 0.5;
+                        *x = 0.0;
+                    }
+                }
+                model.point_solver_at(params, st.y.clone(), d0)
+            }
             None => model
                 .point_solver(params, &prescribed(v0, 0.0, 0.0, 0.0))
                 .map_err(|e| LapError::Model(format!("the lap model could not be started: {e}")))?,
         };
+        // (a model that starts with a motor over: the history's, as above)
+        for (k, &(d, ..)) in latches.iter().enumerate() {
+            if s.d()[d] > 0.5 {
+                over[k] = true;
+                s.set_discrete(d, 0.0);
+            }
+        }
         // a battery that starts the lap full is held just below full
         // (FULL_SHARE), and each one `soc_drop` lower where asked
         for b in &parts.batteries {
@@ -407,6 +451,10 @@ impl<'a> Car<'a> {
             windows,
             motors: parts.motors.iter().filter_map(|m| var(format!("{m}.w")).ok()).collect(),
             w_top: vec![],
+            latches,
+            over,
+            asked: false,
+            x: vec![[0.0; 3]; model.limits.len()],
             apex: HashMap::new(),
             apex_top: HashMap::new(),
             v_cap: V_MAX,
@@ -429,23 +477,131 @@ impl<'a> Car<'a> {
         }
     }
 
-    /// The limits at speed `v` and acceleration `a` on curvature `kappa` and
-    /// slope `sin_t`: each site's `[value, lo, hi]`; None where the model
-    /// has no answer.
-    fn at(&mut self, v: f64, a: f64, kappa: f64, sin_t: f64) -> Option<Vec<[f64; 3]>> {
-        self.s.solve(&prescribed(v.max(V_MIN), a, kappa, sin_t)).ok()?;
-        Some(self.s.sites())
+    /// The car at speed `v` and acceleration `a` on curvature `kappa` and
+    /// slope `sin_t`; None where the model has no answer. Its variables are
+    /// the solver's last ones; no limit is read.
+    fn at(&mut self, v: f64, a: f64, kappa: f64, sin_t: f64) -> Option<()> {
+        self.limits_at(v, a, kappa, sin_t, |_| false)
+    }
+
+    /// [`Self::at`], with the `wanted` limits' `[value, lo, hi]` in `x` (the
+    /// others keep an earlier point's: they are dear, a motor's supply reads
+    /// its loss map, and each search decides by its own).
+    fn limits_at(
+        &mut self,
+        v: f64,
+        a: f64,
+        kappa: f64,
+        sin_t: f64,
+        wanted: impl Fn(Site) -> bool,
+    ) -> Option<()> {
+        let at = prescribed(v.max(V_MIN), a, kappa, sin_t);
+        self.s.solve(&at).ok()?;
+        self.s.vars();
+        let (_, mark) = self.settle(&at)?;
+        let (sites, x) = (&self.sites, &mut self.x);
+        self.s.sites_into(x, &mut |k| wanted(sites[k]));
+        if let Some(mark) = mark {
+            self.s.restore(mark);
+        }
+        Some(())
+    }
+
+    /// Settles the motors' latches at a solved point, which the point
+    /// solver (it runs no events) leaves off: each `over` as the E-Motor's
+    /// two thresholds set it. A motor that runs past the upper one (1e-9
+    /// above its maximum speed) is off, and one that is off below the lower
+    /// one (SPEED_BACK_ON under it) runs. Recuperating, both can hold at one
+    /// speed (running, the wheel's slip takes the motor back under its
+    /// maximum; off, the rotor's inertia pushes the wheel on): what came
+    /// before decides (`Self::over`, set by the passes), also where the off
+    /// answer is above the upper threshold. So a motor that was not over and
+    /// is not past runs, whatever the off answer is: it is not solved, and
+    /// the point says only that what came before could decide it
+    /// (`Self::asked`). Returns whether other answers were solved (the limits
+    /// are then read again), and where the solver stood before, if it moved:
+    /// the next point starts there, so an answer does not depend on the
+    /// points solved before it.
+    fn settle(&mut self, at: &[(f64, f64); 3]) -> Option<(bool, Option<PointMark>)> {
+        let mut first = None;
+        let mut solved_again = false;
+        for k in 0..self.latches.len() {
+            let (d, wa, wm) = self.latches[k];
+            let (upper, lower) = self.thresholds(wm);
+            // (a trial put back leaves its own variables read)
+            let vars = if solved_again { self.s.vars() } else { self.s.last_vars() };
+            let (w, pedal) = (vars[wa], vars[self.pedal]);
+            let past = w > upper;
+            let near = w > self.s.params()[wm] * (1.0 - LATCH_TRY);
+            if !(past || near && self.over[k]) {
+                self.asked |= near && pedal < 0.0;
+                continue;
+            }
+            solved_again = true;
+            let mark = self.s.save();
+            self.s.set_discrete(d, 1.0);
+            let solved = self.s.solve(at).is_ok();
+            let w_off = self.s.vars()[wa];
+            if solved && !past && w_off >= lower {
+                self.asked = true;
+            }
+            let off = past || (self.over[k] && w_off >= lower);
+            if !solved || !off {
+                self.s.restore(if past { first.take().unwrap_or(mark) } else { mark });
+                if past {
+                    return None;
+                }
+                continue;
+            }
+            first.get_or_insert(mark);
+        }
+        Some((solved_again, first))
+    }
+
+    /// The upper and lower threshold of a motor's latch, its maximum speed
+    /// parameter `wm`.
+    fn thresholds(&self, wm: usize) -> (f64, f64) {
+        let w_max = self.s.params()[wm];
+        (w_max * (1.0 + 1e-9), w_max * (1.0 - SPEED_BACK_ON))
+    }
+
+    /// Each motor's latch after the car has come to speed `v` with
+    /// acceleration `a` there, from `over` (the solver is left as it was).
+    /// A motor well under its maximum speed that was not over is not asked.
+    fn latched(&mut self, v: f64, a: f64, kappa: f64, sin_t: f64) -> Vec<bool> {
+        let vars = self.s.last_vars();
+        let near = self.latches.iter().zip(&self.over).any(|(&(_, wa, wm), over)| {
+            *over || vars[wa] > self.s.params()[wm] * (1.0 - LATCH_TRY)
+        });
+        if !near {
+            return self.over.clone();
+        }
+        let mark = self.s.save();
+        let got = self.at(v, a, kappa, sin_t).is_some();
+        let next = (0..self.latches.len())
+            .map(|k| {
+                let (_, wa, wm) = self.latches[k];
+                let (upper, lower) = self.thresholds(wm);
+                let w = self.s.last_vars()[wa];
+                if !got { self.over[k] } else { w > upper || (self.over[k] && w >= lower) }
+            })
+            .collect();
+        self.s.restore(mark);
+        next
     }
 
     /// The smallest driving margin (no wheel pushing past its grip, the
     /// pedal at most full throttle, no motor past its supply) and its
     /// site; -1 where the model has no answer.
     fn drive(&mut self, v: f64, a: f64, kappa: f64, sin_t: f64) -> (f64, Option<usize>) {
-        let Some(x) = self.at(v, a, kappa, sin_t) else { return (-1.0, None) };
+        let drives = |s| matches!(s, Site::Pedal | Site::Supply | Site::Wheel(_));
+        if self.limits_at(v, a, kappa, sin_t, drives).is_none() {
+            return (-1.0, None);
+        }
         let mut worst = (f64::INFINITY, None);
         for (k, site) in self.sites.iter().enumerate() {
-            if matches!(site, Site::Pedal | Site::Supply | Site::Wheel(_)) {
-                let m = margin(x[k], true);
+            if drives(*site) {
+                let m = margin(self.x[k], true);
                 if m < worst.0 {
                     worst = (m, Some(k));
                 }
@@ -458,11 +614,14 @@ impl<'a> Car<'a> {
     /// pedal at least full brake) and its site; -1 where the model has no
     /// answer.
     fn brake(&mut self, v: f64, a: f64, kappa: f64, sin_t: f64) -> (f64, Option<usize>) {
-        let Some(x) = self.at(v, a, kappa, sin_t) else { return (-1.0, None) };
+        let brakes = |s| matches!(s, Site::Pedal | Site::Wheel(_));
+        if self.limits_at(v, a, kappa, sin_t, brakes).is_none() {
+            return (-1.0, None);
+        }
         let mut worst = (f64::INFINITY, None);
         for (k, site) in self.sites.iter().enumerate() {
-            if matches!(site, Site::Pedal | Site::Wheel(_)) {
-                let m = margin(x[k], false);
+            if brakes(*site) {
+                let m = margin(self.x[k], false);
                 if m < worst.0 {
                     worst = (m, Some(k));
                 }
@@ -505,7 +664,11 @@ impl<'a> Car<'a> {
         // needs no force at a = 0, which a band of no width (no grip left,
         // the corner past its lateral grip) would hold
         let holds = |car: &mut Self, v: f64| -> bool {
-            let Some(x) = car.at(v, 0.0, kappa, sin_t) else { return false };
+            let grips = |s| matches!(s, Site::Wheel(_));
+            if car.limits_at(v, 0.0, kappa, sin_t, grips).is_none() {
+                return false;
+            }
+            let x = &car.x;
             let vars = car.s.last_vars();
             car.lefts.iter().all(|&i| vars[i] > 0.0)
                 && car.sites.iter().enumerate().all(|(k, s)| {
@@ -544,8 +707,8 @@ impl<'a> Car<'a> {
     }
 
     /// Whether every wheel has grip left, at the last solved point.
-    fn grip_left(&mut self) -> bool {
-        let x = self.s.sites();
+    fn grip_left(&self) -> bool {
+        let x = &self.x;
         let vars = self.s.last_vars();
         self.lefts.iter().all(|&i| vars[i] > GRIP_LEFT)
             && self.sites.iter().enumerate().all(|(k, s)| {
@@ -742,13 +905,15 @@ pub fn solve(
             car.charge.push((i, c.clone()));
         }
     }
-    let (vf, why, subs) = forward(&mut car, track, &apex, opt.v_start, None);
-    let mut prof = braking(&mut car, track, &apex, &vf, &why, &subs, opt)?;
+    let start = car.over.clone();
+    let (vf, why, subs, latch) = forward(&mut car, track, &apex, opt.v_start, None);
+    let mut prof = braking(&mut car, track, &apex, &vf, &why, &subs, &latch, opt)?;
     if opt.coast > 0.0 {
         let mask = coast_mask(&prof, opt.coast);
         if mask.iter().any(|m| *m) {
-            let (vf, why, subs) = forward(&mut car, track, &apex, opt.v_start, Some(&mask));
-            prof = braking(&mut car, track, &apex, &vf, &why, &subs, opt)?;
+            car.over.clone_from(&start);
+            let (vf, why, subs, latch) = forward(&mut car, track, &apex, opt.v_start, Some(&mask));
+            prof = braking(&mut car, track, &apex, &vf, &why, &subs, &latch, opt)?;
         }
     }
     prof.apex = apex;
@@ -1066,14 +1231,14 @@ pub fn join(
 /// capped at each point's cornering speed and the top speed; on the
 /// stretches `coast` marks, the pedal at 0. Returns the speeds and what
 /// limited each stretch.
-#[allow(clippy::type_complexity)] // (the speeds, what held each stretch, its sub-steps)
+#[allow(clippy::type_complexity)] // (the speeds, what held each stretch, its sub-steps, the latches)
 fn forward(
     car: &mut Car,
     tr: &Track,
     apex: &[f64],
     v_start: f64,
     coast: Option<&[bool]>,
-) -> (Vec<f64>, Vec<(Code, Cause)>, Vec<Vec<f64>>) {
+) -> (Vec<f64>, Vec<(Code, Cause)>, Vec<Vec<f64>>, Vec<Vec<bool>>) {
     let n = tr.kappa.len() - 1;
     let ds = tr.ds;
     // (each step's predictor is taken no faster than the next point allows:
@@ -1082,6 +1247,7 @@ fn forward(
     let mut vf = vec![0.0; n + 1];
     let mut why = vec![(Code::Motor, Cause::None); n];
     let mut subs = vec![vec![]; n];
+    let mut latch = vec![car.over.clone(); n + 1];
     vf[0] = v_start.min(apex[0]).min(car.v_cap);
     for i in 0..n {
         let v = vf[i];
@@ -1130,6 +1296,9 @@ fn forward(
         if vf[i + 1] == next {
             subs[i] = fine;
         }
+        let a = (vf[i + 1] * vf[i + 1] - v * v) / (2.0 * ds);
+        latch[i + 1] = car.latched(vf[i + 1], a, tr.kappa[i + 1], tr.sin_t[i + 1]);
+        car.over.clone_from(&latch[i + 1]);
         // at the top speed: held there, or held by the motors at full load
         // in their last 2 %, where their torque fades out (the car settles
         // where it meets the road load, short of the cap); in a corner whose
@@ -1142,7 +1311,8 @@ fn forward(
             why[i] = (Code::TopSpeed, Cause::None);
         }
     }
-    (vf, why, subs)
+    car.over.clone_from(&latch[0]);
+    (vf, why, subs, latch)
 }
 
 /// A stretch the motors at full load or the battery's window hold, from
@@ -1178,6 +1348,11 @@ fn sub_steps(car: &mut Car, tr: &Track, i: usize, v: f64, a1: f64) -> (f64, Vec<
 /// Full braking back from the lap's end onto the forward speeds `vf`
 /// (today's LapRun._braking): on a closed track, or one with a lap to come,
 /// over the next lap's corners too; into a standstill for a driver change.
+/// `latch` holds the motors' latches along the forward speeds: a stretch of
+/// braking starts with those of the point the car leaves them at, followed
+/// along it. Where that decided an answer otherwise than what the pass used
+/// (the forward pass's own at the point, first), the pass is made again.
+#[allow(clippy::too_many_arguments)]
 fn braking(
     car: &mut Car,
     tr: &Track,
@@ -1185,6 +1360,7 @@ fn braking(
     vf: &[f64],
     why: &[(Code, Cause)],
     subs: &[Vec<f64>],
+    latch: &[Vec<bool>],
     opt: &LapOptions,
 ) -> Result<Profile, LapError> {
     let n = tr.kappa.len() - 1;
@@ -1208,24 +1384,80 @@ fn braking(
     if wrap {
         vb[n] = vb[n].min(apex[0]);
     }
-    let mut held = vec![Cause::None; vb.len()];
-    for j in (1..vb.len()).rev() {
-        let v = vb[j];
-        if v.is_infinite() {
-            continue;
+    let vb0 = vb.clone();
+    // the latches each point is looked at with: the forward pass's, the next
+    // lap's as this one's
+    let mut with: Vec<Vec<bool>> =
+        (0..vb.len()).map(|j| latch[if j > n { j - n } else { j }].clone()).collect();
+    let mut held = vec![];
+    for pass in 0.. {
+        vb.clone_from(&vb0);
+        let mut asked = vec![false; vb.len()];
+        held = vec![Cause::None; vb.len()];
+        for j in (1..vb.len()).rev() {
+            let v = vb[j];
+            if v.is_infinite() {
+                continue;
+            }
+            car.hold(j.min(n) as f64);
+            car.over.clone_from(&with[j]);
+            car.asked = false;
+            let (d1, cause) = car.decel(kappa[j], sin_t[j], v);
+            let v1 = (v * v + 2.0 * d1 * ds).max(0.0).sqrt().min(car.v_cap);
+            car.hold((j - 1).min(n) as f64);
+            asked[j] |= car.asked;
+            car.over.clone_from(&with[j - 1]);
+            car.asked = false;
+            let (d2, _) = car.decel(kappa[j - 1], sin_t[j - 1], v1);
+            asked[j - 1] |= car.asked;
+            let d = 0.5 * (d1 + d2);
+            let v1 = (v * v + 2.0 * d * ds).max(0.0).sqrt();
+            if v1 < vb[j - 1] {
+                vb[j - 1] = v1;
+                held[j - 1] = cause;
+            }
         }
-        car.hold(j.min(n) as f64);
-        let (d1, cause) = car.decel(kappa[j], sin_t[j], v);
-        let v1 = (v * v + 2.0 * d1 * ds).max(0.0).sqrt().min(car.v_cap);
-        car.hold((j - 1).min(n) as f64);
-        let (d2, _) = car.decel(kappa[j - 1], sin_t[j - 1], v1);
-        let d = 0.5 * (d1 + d2);
-        let v1 = (v * v + 2.0 * d * ds).max(0.0).sqrt();
-        if v1 < vb[j - 1] {
-            vb[j - 1] = v1;
-            held[j - 1] = cause;
+        let mut again = false;
+        let (mut i, braked) = (0, |j: usize| vb[j] < vb0[j]);
+        while i + 1 < vb.len() {
+            if !braked(i + 1) || braked(i) {
+                i += 1;
+                continue;
+            }
+            // the car leaves the forward speeds at point i: its latches from
+            // there along the stretch (it may still speed up, and pass a
+            // motor's maximum speed, before it brakes)
+            let mut j = i + 1;
+            while j < vb.len() && braked(j) {
+                j += 1;
+            }
+            if asked[i..j].iter().any(|a| *a) {
+                car.over.clone_from(&latch[if i > n { i - n } else { i }]);
+                let mark = car.s.save();
+                let _ = car.at(vb[i], 0.0, kappa[i], sin_t[i]);
+                car.s.restore(mark);
+                for k in i + 1..j {
+                    let a = (vb[k] * vb[k] - vb[k - 1] * vb[k - 1]) / (2.0 * ds);
+                    car.over = car.latched(vb[k], a, kappa[k], sin_t[k]);
+                    // (two profiles can each make the other's latch: then off,
+                    // which brakes less, is kept, and the passes end)
+                    let next: Vec<bool> = car
+                        .over
+                        .iter()
+                        .zip(&with[k])
+                        .map(|(now, used)| *now || (pass >= LATCH_PASSES && *used))
+                        .collect();
+                    again |= asked[k] && with[k] != next;
+                    with[k] = next;
+                }
+            }
+            i = j;
+        }
+        if !again {
+            break;
         }
     }
+    car.over.clone_from(&latch[0]);
     let v: Vec<f64> = vb[..=n].to_vec();
     let mut t = vec![0.0; n + 1];
     let mut code = vec![Code::Motor; n];
@@ -1729,6 +1961,85 @@ mod tests {
             let a = car.apex(1.0 / radius, 0.0);
             assert_eq!(car.apex_is_top(1.0 / radius, 0.0), top, "{radius}: {a}");
         }
+    }
+
+    /// Held just under its motor's top speed for 2 km and never over it, a
+    /// car that brakes into a corner of 30 m recuperates from the first
+    /// braking point, in the profile as in its energy pass. The FS car (held
+    /// at 34.42 m/s: off, its motor would turn at 0.976 of the top speed, so
+    /// nothing else can hold), and one of hardly any drag on stiff tyres held
+    /// at 0.99994 of it, where off would hold too.
+    #[test]
+    fn a_car_never_past_its_top_speed_recuperates_from_the_first_braking_point() {
+        for (cd, rr, c) in [(1.2, None, 20.0), (0.002, Some(0.001), 200.0)] {
+            let (model, parts) = fs_car_with(&mut |v| {
+                set_all(v, "cd", cd);
+                set_all(v, "slip_stiffness", c);
+                if let Some(x) = rr {
+                    set_all(v, "rolling_resistance", x);
+                }
+            });
+            let p = &model.info.params;
+            let (q, _) = model.books_quantities();
+            let (tr, o) = (track(2000, 30.0, 60), LapOptions::default());
+            let prof = solve(&model, p, &parts, &tr, &o, None).unwrap();
+            let (prof, r, _) =
+                drive_resolving(&model, p, &parts, &tr, &prof, &o, None, &q).unwrap();
+            let ch = |n: &str| r.channel(n).unwrap();
+            let (t, over) = (ch("el_motor.T"), ch("el_motor.over"));
+            assert!(over.iter().all(|x| *x == 0.0), "{cd}");
+            let first = (1000..2000).find(|i| prof.code[*i] == Code::Braking).unwrap();
+            let mut car = Car::new(&model, p, &parts, 0.0, None, 0.0).unwrap();
+            let i_t = model.info.var_names.iter().position(|n| n == "el_motor.T").unwrap();
+            let i_soc = model.info.y_names.iter().position(|n| n == "el_battery.soc").unwrap();
+            let soc = ch("el_battery.soc");
+            // (a point's recorded values are the stretch's that ends there)
+            for k in first + 2..first + 8 {
+                let a = (prof.v[k] * prof.v[k] - prof.v[k - 1] * prof.v[k - 1]) / 2.0;
+                car.s.hold_state(i_soc, soc[k]);
+                car.at(prof.v[k], a, tr.kappa[k], 0.0).unwrap();
+                let mine = car.s.last_vars()[i_t];
+                assert!(t[k] < -20.0, "{cd}: {} at {k}", t[k]);
+                assert!((mine / t[k] - 1.0).abs() < 1e-3, "{cd}: {mine} for {} at {k}", t[k]);
+            }
+            for f in r.flags.iter().filter(|f| f.t_end > prof.t[1000]) {
+                let inside = prof.t.iter().filter(|t| **t > f.t_start && **t < f.t_end).count();
+                assert!(f.part != "el_driver" && inside < 2, "{cd}: {f:?}");
+            }
+        }
+    }
+
+    /// Recuperating at 0.99994 of its motor's top speed a car has two
+    /// answers, the motor running (its wheels' slip takes it under its
+    /// maximum) and off; what came before decides, and the solver is left
+    /// where it was either way. One that was not over runs, and the off
+    /// answer is not solved (most braking probes of a fast car are such).
+    #[test]
+    fn what_came_before_decides_between_a_running_motor_and_one_that_is_off() {
+        let (model, parts) = fs_car_with(&mut |v| {
+            set_all(v, "cd", 0.002);
+            set_all(v, "slip_stiffness", 200.0);
+            set_all(v, "rolling_resistance", 0.001);
+        });
+        let p = &model.info.params;
+        let i = model.info.var_names.iter().position(|n| n == "el_motor.T").unwrap();
+        let mut car = Car::new(&model, p, &parts, 0.0, None, 0.0).unwrap();
+        let _ = car.at(35.0, 0.0, 0.0, 0.0);
+        let (y, d) = (car.s.y().to_vec(), car.s.d().to_vec());
+        let mut torque = |over: bool| {
+            car.over = vec![over];
+            car.asked = false;
+            let mark = car.s.save();
+            let solves = car.s.stats.solves;
+            car.at(35.2694, -3.813, 0.0, 0.0).unwrap();
+            assert_eq!(car.s.stats.solves - solves, 1 + usize::from(over), "{over}");
+            let t = car.s.last_vars()[i];
+            car.s.restore(mark);
+            assert!(car.asked && car.s.y() == y && car.s.d() == d, "{over}");
+            t
+        };
+        assert!(torque(false) < -20.0, "{}", torque(false));
+        assert!((-3.0..0.0).contains(&torque(true)), "{}", torque(true));
     }
 
     fn window() -> Window {

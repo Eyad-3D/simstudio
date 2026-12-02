@@ -1840,18 +1840,6 @@ the pass asks the Driver past full throttle, and kept only where the charge
 moves the profile by more than 1e-5 m/s: the FS laps never ask it, so
 they are not solved again.
 
-**Open: a motor past its own top speed.** A second motor driven past its
-top speed by another (test_lapsim's all-wheel drive: the front motor passes
-6 500 1/min at 24 m/s, the car goes on to 37.5 m/s) has the Driver 7 % past
-full throttle for 13 s and the rear wheels up to 113 N past their grip (57 N
-in the flag of 2.3 s that covers whole stretches), on main before this commit too, and its lap is marked not valid. Another cause:
-the charge moves its profile by 7e-8 m/s. Where the two passes differ there,
-the front motor's `over` latch is 1 in the energy pass (off, 0.5 N·m of
-drag) and 0 in the profile (on, no drag): the block sets it in an event, and
-the point solver behind the profile settles modes but runs no events. Not
-shown yet: that the latch alone explains the flags. This commit does not
-touch it.
-
 ## Corrections to the lap's slip and corners (2 December 2026)
 
 Points of the lap-slip report closed by a run or a change:
@@ -1882,6 +1870,89 @@ Points of the lap-slip report closed by a run or a change:
   to 0.94 on one braking stretch, the same torque); above, where the
   regeneration is capped at about 14.5 kW, it does not change (1.002 to
   1.007). That stretch: 4.3 % less; the whole lap's motor: 6.9 % less.
+
+## A lap follows its motors' latches (2 December 2026)
+
+The all-wheel-drive car of test_lapsim (front motor past its 6 500 1/min at
+24 m/s, the car on to 37.5 m/s) had the Driver 7 % past full throttle for 13 s
+and the rear wheels up to 113 N past their grip, its lap not valid. Cause: the
+front motor's latch past its top speed is set by an event, and the lap's point
+solver runs none, so the profile had it on (no drag) where the energy pass had
+it off. With the pass's latch and charge both in the point solver, walked along
+the lap, all 600 points agree in every compared variable. Fixed by settling the
+latch in lsim-lap (DESIGN.md section 10.1): the straight and braking from it
+into a 30 m corner are valid.
+
+Tried before and left: the motor's torque, power and drag passing from on to
+off over 0.1 % as a function of its speed. It cured the straight, but braking
+the car had the rear wheels 751 N past their grip over 4 points: one instant has
+two answers there (at 24.4 m/s and -9 m/s² the front motor recuperates 44 N·m
+at 0.974 of its top speed, or is off at 1.026), so the latch's memory is needed.
+
+**Open:**
+
+- **A clause whose condition becomes true across the join of two laps is
+  lost.** A run's first point fires no `when`. The all-wheel-drive car braking
+  at 6.2 m/s² and then held: driven whole, its latch clears at 24.05 and 24.00
+  m/s; in two runs joined where the acceleration jumps, it stays on (0.998 and
+  0.996 of the top speed, under the lower threshold). Found by a run in the
+  lost-event piece; needs the last run's conditions carried into the next.
+- **Not run:** three or more motors (whether they settle in each other's way), a
+  hybrid (an engine driving a motor past its top speed), a motor past its top
+  speed in a corner, laps after the first of several, a lap started over.
+- **A start with an extreme pedal guess** gave a level cap of 37.5 m/s for
+  37.796, and the full-throttle search can land on the battery's low-voltage
+  root (seen at 28.6 m/s: 52 V, 1 500 A, from a far start) and differs by up to
+  0.023 m/s² on this car from a search started fresh (6.5e-7 on the FS car).
+
+## A located crossing fires (2 December 2026)
+
+lsim-fast's stepper dropped a `when` it had located. `locate` found the crossing
+in the step, the point was solved again, and where that read a hair on the other
+side (2.6e-12 for a motor's speed, by the Newton tolerance) the step was accepted
+whole, so the next one started with the condition already true. No step boundary
+is needed (the reading that a curvature sample was is wrong). Over the backend
+suite: 577 fast-mode runs, 189 679 crossings located, 14 071 lost (7.4 %) in 469
+runs, all laps; a mode's clause is set one step later (the "time held at its
+Output Power Limit" of the FS laps: 43 of 258 in the flying lap), a latch's is
+not. Quick mode's 18 runs (40 located), golden (no fast run) and lsim-fast's and
+lsim-project's Rust fast tests (203) lost none. On a model of one state and one
+iteration variable 6 to 10 % of 2 000 levels were lost, and non-strict clauses
+fired 81 twice; on a latch the old code's event count is wrong in 161 to 400 of
+400 runs. Fixed, with both (`lsim-fast/tests/stepper.rs`). The two placed laps
+are valid (0 of 126 with a long flag, 2 before). The FS rows move in late
+digits (CHANGES.md), the all-wheel-drive laps' flag counts and energies do.
+
+## The latches' cost (2 December 2026)
+
+Settling the latches made the FS endurance 13 % slower (10.3 to 11.7 s; the
+profile 5.9 to 7.4 s, the energy pass 2.3 s as before, the located crossings
+nothing): 111 040 of its 1 479 284 point solves were a motor's off answer at a
+braking probe, each with its derivatives taken anew. All but 8 256 decided only
+whether that stretch's history was followed, so a motor that was not over and is
+not past is not solved off any more. The 8 256 stay: a motor really 2.3 % past
+its maximum (in a corner, at the level's top speed), which the code before the
+latches answered running. The history is followed on every stretch where it
+could matter instead (3 845 points for 888). No figure moves:
+the FS laps' 104 figures and four charges, 35 test laps and 126 placed laps as
+text. 1.7 % slower than before the latches.
+
+A point's limit sites evaluated the residual again that its solve had just ended
+on: not any more (`PointSolver::sites`), 1.3 million of 8.5 million evaluations.
+The same figures to the last digit; 3 % faster than before the latches.
+
+Against 8d2dc724, before lap-slip, each commit with its own backend (one machine,
+in turn, four rounds): the endurance 9.50 s there, 10.35 on main of 1 December,
+11.70 with the latches and the crossings, 9.74 now; with an energy target of 5
+kWh 18.80, 20.36, 24.10 and 18.84. No lap is solved again in either at any of
+these commits (23 profiles and passes; 31 with the target). The settled slip gives
+the lap model a sixth iteration variable: fewer Newton iterations and residuals
+(8.36 million for 8.97), the residual 3 % dearer, and each derivative product 424
+ns for 317, so a refresh of the derivatives about 2.5 µs for 1.6 (610 000 of them an
+endurance, 0.6 s). That stays. The rest is won back exactly: each search reads
+only the limits it decides by (coasting none, braking not the motors' supply with
+its loss map), a point's variables are read once, and the point solver allocates
+nothing a solve.
 
 ## The lap profile on the engine: lap port, stage 2 (21 November 2026)
 

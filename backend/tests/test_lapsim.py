@@ -6,6 +6,7 @@ powertrain's force, and the energy pass drives that trace through the
 model's own motor, gear and battery code. These tests check it against
 closed forms, the time-domain acceleration test, energy conservation and
 FS Rules 2026 v1.1 (FSG) D 4.1, D 5.1.1, D 6.1 and D 7.1 for the layouts."""
+import bisect
 import math
 import time
 
@@ -15,7 +16,7 @@ from helpers import FS_FULL_LOAD, FS_LOSS, conn, dbc, el, fs_car, series
 
 from app.main import app
 from app.schemas import SimCase
-from app.solver import lapsim, simulate
+from app.solver import lapsim, new_lap, simulate
 from app.solver.domains import RunContext
 from app.solver.energy import SETTLING
 from app.solver.network import WheelRef, build_model
@@ -346,17 +347,14 @@ def test_limit_times_add_up():
     assert set(_values(result, "trk", "sig_limit")) <= {1, 2, 3, 4, 5, 6}
 
 
-def test_all_wheel_drive_passes_the_slower_motor_top_speed():
-    """A second E-Motor on the front wheels through a 6.5 final drive stops
-    driving at 86.7 km/h (its 6,500 1/min); on a 600 m straight the rear
-    motor takes the car on towards its own top speed (measured 139.5 km/h,
-    the time-domain acceleration test 134.9 km/h), and the energy pass,
-    with the front motor's drag above its top speed, closes the balance
-    (measured 0.002 %)."""
+def _awd_car(curvature_table):
+    """The lap tests' car with a second E-Motor on the front wheels through a
+    6.5 final drive, which is past its 6,500 1/min at 86.7 km/h, on a Custom
+    track of ``curvature_table``."""
     proj = fs_car("Custom")
     s = proj.systems[0]
     next(e for e in s.elements if e.id == "trk").parameterOverrides.update(
-        curvature_table={"0": 0, "600": 0}, closed=False)
+        curvature_table=curvature_table, closed=False)
     s.connections = [c for c in s.connections if c.sourceElementId not in ("bfl", "bfr")]
     s.elements += [
         el("mot2", "motor.emotor", "E-Motor F", full_load_torque=FS_FULL_LOAD, power_loss=FS_LOSS,
@@ -372,9 +370,91 @@ def test_all_wheel_drive_passes_the_slower_motor_top_speed():
                           conn(204 + 3 * i, f"n{w}", "f2", f"b{w}", "flange"),
                           conn(205 + 3 * i, f"n{w}", "f3", w, "shaft")]
     proj.dataBusConnections.append(dbc(300, "drv", "sig_traction_cmd", "mot2", "sig_demand_in"))
-    result = simulate(proj, "case")
-    assert max(_values(result, "veh", "sig_speed")) > 130.0
+    return proj
+
+
+def _run_with_flags(proj, monkeypatch):
+    """The lap run, its energy pass's flags and each flag's count of track
+    points inside it."""
+    got = {}
+    real = new_lap.long_flags
+
+    def keep(flags, times):
+        got["flags"] = [(f, bisect.bisect_left(times, float(f["t_end"]))
+                         - bisect.bisect_right(times, float(f["t_start"]))) for f in flags]
+        return real(flags, times)
+
+    monkeypatch.setattr(new_lap, "long_flags", keep)
+    return simulate(proj, "case"), got["flags"]
+
+
+@pytest.mark.parametrize("corner", [False, True])
+def test_all_wheel_drive_passes_the_slower_motor_top_speed(corner, monkeypatch):
+    """The all-wheel-drive car's front motor stops driving at 86.7 km/h; on a
+    600 m straight the rear motor takes the car on towards its own top speed
+    (measured 134.9 km/h, as the time-domain acceleration test), and the
+    energy pass, with the front motor's drag above its top speed, closes the
+    balance. The lap is valid, on the straight and braking from it into a
+    30 m corner: no flag of the Driver, none over two track points or more
+    (measured: the rear wheels up to 113 N past their grip for 0.02 s on the
+    straight, up to 471 N over one point where the front motor comes back on
+    under braking; a grip-limited entry has up to 537 N). Before the lap
+    followed the motor's latch the Driver was 7 % past full throttle for 13 s
+    and the rear wheels 758 N past their grip over 26 points."""
+    table = {"0": 0, "600": 0}
+    if corner:
+        table |= {"601": 1 / 30, "700": 1 / 30, "701": 0, "760": 0}
+    result, flags = _run_with_flags(_awd_car(table), monkeypatch)
+    assert result.status == "success", [m.text for m in result.messages]
+    assert 130.0 < max(_values(result, "veh", "sig_speed")) < 135.5
     assert abs(_rows(result)["Lap energy balance error"]) <= 0.5
+    assert not [f for f, _ in flags if f["part"] == "drv"]
+    assert max(n for _, n in flags) <= 1, [(f["part"], n) for f, n in flags if n > 1]
+    assert max(f["worst_excess"] for f, _ in flags) < 540.0
+
+
+@pytest.mark.parametrize("straight,recuperates,point,speed", [(29, True, 29, 23.953),
+                                                              (30, False, 29, 24.221)])
+def test_a_braking_stretch_starts_with_the_latch_the_car_has_there(straight, recuperates, point,
+                                                                   speed, monkeypatch):
+    """The all-wheel-drive car brakes into a 38 m corner about where its front
+    motor passes its top speed. After 29 m it has not passed it when it
+    brakes, and the motor recuperates from the first braking point (off would
+    hold too: its rotor's inertia pushes the wheel above the top speed). After
+    30 m it passes it before it brakes, and the motor is off until it is
+    0.1 % under. The profile follows the latch along the stretch: with the
+    forward pass's own latch instead, the car would brake harder in the first
+    (23.861 m/s at point 29 for 23.953), and with the latch it leaves
+    the forward speeds with, late in the second (24.446 m/s there), the rear
+    wheels asked 471 N past their grip."""
+    table = {"0": 0, str(straight): 0, str(straight + 1): 1 / 38, "89": 1 / 38, "90": 0, "149": 0}
+    result, flags = _run_with_flags(_awd_car(table), monkeypatch)
+    assert result.status == "success", [m.text for m in result.messages]
+    assert _values(result, "veh", "sig_speed")[point] / 3.6 == pytest.approx(speed, abs=0.02)
+    torque = _values(result, "mot2", "sig_torque")
+    assert (torque[29] < -20.0) is recuperates, torque[26:34]
+    if not recuperates:
+        assert torque[29] == pytest.approx(-0.5) and torque[30] == pytest.approx(-0.5)
+    assert max(n for _, n in flags) <= 1
+    assert not [f for f, _ in flags if f["part"] == "drv"]
+
+
+@pytest.mark.parametrize("straight", [32, 34, 38])
+def test_the_pass_finds_the_latchs_events_into_a_corner(straight, monkeypatch):
+    """The all-wheel-drive car brakes into a 39 m corner about where its front
+    motor comes back under its top speed, and holds there. The energy pass
+    finds the motor's event wherever it falls (a crossing it located used to be
+    dropped where the point, solved again, read 2.6e-12 on the other side: the
+    motor stayed off through the corner at 0.988 of its top speed, the rear
+    wheels past their grip over 59 points and the lap not valid)."""
+    table = {"0": 0, str(straight): 0, str(straight + 1): 1 / 39, str(straight + 60): 1 / 39,
+             str(straight + 61): 0, str(straight + 120): 0}
+    result, flags = _run_with_flags(_awd_car(table), monkeypatch)
+    assert result.status == "success", [m.text for m in result.messages]
+    assert max(n for _, n in flags) <= 1
+    w = _values(result, "mot2", "sig_speed")[straight + 3:straight + 50]
+    torque = _values(result, "mot2", "sig_torque")[straight + 3:straight + 50]
+    assert max(w) < 6500 and min(torque) > 0.0, (max(w), min(torque))
 
 
 def test_live_edits_reach_the_next_lap():

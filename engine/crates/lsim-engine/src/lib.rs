@@ -71,6 +71,7 @@ use std::time::Instant;
 
 pub use lsim_fast;
 pub use lsim_ir;
+pub use lsim_lib;
 pub use lsim_prep::hold::TableCells;
 pub use lsim_solve;
 
