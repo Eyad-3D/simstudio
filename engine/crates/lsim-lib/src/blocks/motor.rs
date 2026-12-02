@@ -7,10 +7,12 @@
 //!   torque at the supply voltage and speed (as a generator, the Q4 share
 //!   of it); driving, the torque falls to zero over the last 2 % below the
 //!   maximum speed;
-//! * powered (a command other than exactly 0, a live supply above 1 V, at
-//!   or below the maximum speed), its electrical power is torque × speed
-//!   plus the loss map at that speed and torque; unpowered, it draws
-//!   nothing and its drag torque brakes the shaft;
+//! * powered (a command other than exactly 0, a live supply above 1 V, up
+//!   to SPEED_FADE above the maximum speed), its electrical power is torque
+//!   × speed plus the loss map at that speed and torque; unpowered, it draws
+//!   nothing and its drag torque brakes the shaft; driven past its maximum
+//!   speed, a powered motor's torque fades to its drag over SPEED_FADE, and
+//!   what it draws with it (SPEED_FADE);
 //! * with a supply window from its bus (`p_lo`, `p_hi`: what the source can
 //!   give and take after the other loads), the torque is cut to the largest
 //!   share of the command whose electrical power fits — today's bisection,
@@ -50,14 +52,24 @@ const SPEED_LIMIT_BAND: f64 = 0.02;
 /// battery cycle: 17 -> 52 on the aero BEV's HWFET, 7 with the bound).
 pub const CMD_ON: f64 = 1e-9;
 /// how far below its maximum speed an E-Motor driven above it runs again:
-/// above the maximum its inverter is off and its drag brakes the rotor; on
-/// again at the maximum itself, the taper's torque there is 0, so switching
-/// on takes away the drag, and a light driveline (the rotor and wheels, held
-/// to the car by their tyres' slip) was lifted straight back over it: the
-/// inverter switched without end (an event storm). Back on this far below,
-/// the taper gives 5 % of the full-load torque, and the motor settles inside
-/// its band.
+/// above its fade its inverter is off and its drag brakes the rotor; back on
+/// this far below the maximum, the taper gives 5 % of the full-load torque.
+/// What came before decides between on and off in this band: recuperating,
+/// both can hold at one speed (running, the wheels' braking slip holds the
+/// motor under its maximum; off, they roll free just over it).
 pub const SPEED_BACK_ON: f64 = 1e-3;
+/// the share of its maximum speed over which a running E-Motor driven past
+/// it fades from its powered torque to its drag (smoothly, its share of the
+/// powered torque `s` from 1 at the maximum to 0 at the top), where its
+/// inverter goes off. Off at the maximum itself, the drag came in at once,
+/// and the wheels' slip under it took the motor back under SPEED_BACK_ON
+/// (the FS example's motor on the front wheels: 1.64e-3 of its maximum):
+/// neither state held over a band of car speeds, and the switch chattered
+/// (forward) or stopped the run (a lap). Faded, a driving or coasting motor
+/// gives exactly its drag where the latch goes off, so the event moves
+/// nothing, and at every car speed one state holds whatever the drag and
+/// the tyres. Recuperating harder than the drag, nothing fades.
+pub const SPEED_FADE: f64 = 3e-3;
 
 /// The motor's configuration: its maps (SI, scaled) and whether a supply
 /// window limits it.
@@ -297,8 +309,9 @@ pub fn emotor(cfg: &MotorConfig) -> ComponentDef {
     let uc2 = uc;
     let wmax = n("w_max");
     // the maps are read at the speed held to the maximum speed: above it the
-    // inverter is off and their values are not used, so a table that ends
-    // there is never read past its data (and a stop on its axis is not hit)
+    // drive's taper gives 0 and the inverter is off past its fade, so a table
+    // that ends there is never read past its data (and a stop on its axis is
+    // not hit)
     let w_map = noev(min(n("wa"), wmax.clone()));
     let t_fl_expr = lsim_ir::expr::table("full_load_torque", vec![n("v"), w_map.clone()]);
     let loss_at = |torque: Expr| lsim_ir::expr::table("power_loss", vec![w_map.clone(), torque]);
@@ -310,22 +323,22 @@ pub fn emotor(cfg: &MotorConfig) -> ComponentDef {
         n("t_fl") * max(c(0.0), wmax.clone() - n("wa")) / (band * wmax.clone()),
         n("t_fl"),
     );
-    // above its maximum speed: from where it passes it upwards (or starts
-    // above it) until it is SPEED_BACK_ON below it
+    // off: from where it passes its fade's top upwards (or starts above it)
+    // until it is SPEED_BACK_ON below its maximum
     vars.push(lsim_ir::VarDecl {
-        start: Some(ite(gt(abs(n("w0")), wmax.clone() * c(1.0 + 1e-9)), c(1.0), c(0.0))),
+        start: Some(ite(gt(abs(n("w0")), wmax.clone() * c(1.0 + SPEED_FADE)), c(1.0), c(0.0))),
         ..lsim_ir::component::build::discrete(
             "over",
             "1",
             0.0,
-            "1 from above its maximum speed until it is back 0.1 % below it",
+            "1 from above its maximum speed and its fade until it is back 0.1 % below it",
         )
     });
     let mut eqs = vec![
         when(
-            gt(n("wa"), wmax.clone() * c(1.0 + 1e-9)),
+            gt(n("wa"), wmax.clone() * c(1.0 + SPEED_FADE)),
             &[("over", c(1.0))],
-            "above its maximum speed: the inverter is off",
+            "above its maximum speed and its fade: the inverter is off",
         ),
         when(
             lt(n("wa"), wmax.clone() * c(1.0 - SPEED_BACK_ON)),
@@ -390,8 +403,51 @@ pub fn emotor(cfg: &MotorConfig) -> ComponentDef {
     // −sign(w)·drag switches every time the speed crosses 0; a Coulomb
     // friction with stiction would hold the driveline together with its
     // stuck brakes, which is statically indeterminate)
-    let unpowered = -(lsim_ir::expr::table("drag_torque", vec![n("wa")])
-        * noev(n("w") / max(noev(abs(n("w"))), n("w_slow"))));
+    // (one variable: the fade reads it running as well; read where it is
+    // used only, off or past the maximum, so that a table on Error stops no
+    // run while the motor runs under its maximum)
+    vars.push(var("t_off", "N.m", "its drag against the motion, unpowered"));
+    eqs.push(eq(
+        n("t_off"),
+        ite(
+            and(gt(n("on"), c(0.5)), noev(le(n("wa"), wmax.clone()))),
+            c(0.0) * n("unit_N_m"),
+            -(lsim_ir::expr::table("drag_torque", vec![n("wa")])
+                * noev(n("w") / max(noev(abs(n("w"))), n("w_slow")))),
+        ),
+        "unpowered or past its maximum speed, its drag against the motion (running \
+         under it, not used: 0)",
+    ));
+    let unpowered = n("t_off");
+
+    // past its maximum speed, running: the part of its powered torque above
+    // its drag (in the direction of motion) fades out over SPEED_FADE, its
+    // share s falling smoothly from 1 at the maximum to 0 at the fade's top,
+    // where the latch goes off; recuperating harder than the drag, nothing
+    // fades. The electrical power its share: what it would take powered, the
+    // part it takes (positive) by s, what it gives back whole (the books'
+    // loss, v·i − T·w, is then the powered loss by s and the drag's by 1 − s)
+    // (one variable, 0 below the maximum: there the torque and the power are
+    // the powered ones to the bit, and nothing else is evaluated twice)
+    let x = min(c(1.0), (n("wa") - wmax.clone()) / (c(SPEED_FADE) * wmax.clone()));
+    vars.push(var(
+        "faded",
+        "1",
+        "the share of its powered torque above its drag faded out (1 − s)",
+    ));
+    eqs.push(eq(
+        n("faded"),
+        ite(noev(gt(n("wa"), wmax.clone())), x.clone() * x.clone() * (c(3.0) - c(2.0) * x), c(0.0)),
+        "past its maximum speed, the share of its powered torque above its drag faded out",
+    ));
+    let sgn = noev(n("w") / max(noev(abs(n("w"))), n("w_slow")));
+    let fade_t = |tp: Expr| {
+        tp.clone()
+            + n("faded")
+                * sgn.clone()
+                * min(sgn.clone() * (unpowered.clone() - tp), c(0.0) * n("unit_N_m"))
+    };
+    let fade_p = |p: Expr| p.clone() - n("faded") * max(p, c(0.0) * n("unit_W"));
 
     // fast mode: idle while the shaft stands and the command is 0 to
     // round-off (the solved command is then 0 or a few ulps from it)
@@ -401,12 +457,15 @@ pub fn emotor(cfg: &MotorConfig) -> ComponentDef {
     };
     // (the windowed motor's short supply, for its electrical power below)
     let mut short_of: Option<Expr> = None;
+    // its torque powered (before the fade past its maximum speed)
+    let mut t_pow = n("t_cmd");
     if cfg.windowed && cfg.inverse {
         eqs.push(eq(n("on"), n("alive"), "it runs whenever it may"));
         eqs.push(eq(
             n("T"),
-            ite(gt(n("on"), c(0.5)), n("t_cmd"), unpowered.clone()),
-            "powered, the command's torque; unpowered, its drag against the motion",
+            ite(gt(n("on"), c(0.5)), fade_t(n("t_cmd")), unpowered.clone()),
+            "powered, the command's torque (past its maximum speed fading to its drag); \
+             unpowered, its drag against the motion",
         ));
         eqs.push(eq(
             der("t_limited"),
@@ -497,19 +556,17 @@ pub fn emotor(cfg: &MotorConfig) -> ComponentDef {
             (l0.clone() - n("p_hi")) / max(n("wa"), n("w_slow")),
             n("t_fl") * n("q4_torque_scale_pct"),
         ) * noev(n("w") / max(noev(abs(n("w"))), n("w_slow"))));
+        t_pow = ite(
+            short(),
+            n("frac") * n("t_cmd") + (c(1.0) - n("frac")) * t_feed,
+            n("frac") * n("t_cmd"),
+        );
         eqs.push(eq(
             n("T"),
-            ite(
-                gt(n("on"), c(0.5)),
-                ite(
-                    short(),
-                    n("frac") * n("t_cmd") + (c(1.0) - n("frac")) * t_feed,
-                    n("frac") * n("t_cmd"),
-                ),
-                unpowered,
-            ),
+            ite(gt(n("on"), c(0.5)), fade_t(t_pow.clone()), unpowered.clone()),
             "powered, the allowed torque (short of even its spin losses, the shaft feeds \
-             them); unpowered, its drag against the motion",
+             them; past its maximum speed fading to its drag); unpowered, its drag against \
+             the motion",
         ));
         short_of = Some(short());
         // (a blended motor's recuperation its supply cuts the friction
@@ -541,13 +598,26 @@ pub fn emotor(cfg: &MotorConfig) -> ComponentDef {
         eqs.push(eq(n("on"), n("alive"), "it runs whenever it may"));
         eqs.push(eq(
             n("T"),
-            ite(gt(n("on"), c(0.5)), n("t_cmd"), unpowered),
-            "powered, the command's torque; unpowered, its drag against the motion",
+            ite(gt(n("on"), c(0.5)), fade_t(n("t_cmd")), unpowered.clone()),
+            "powered, the command's torque (past its maximum speed fading to its drag); \
+             unpowered, its drag against the motion",
         ));
         eqs.push(eq(der("t_limited"), c(0.0), "never held back"));
         eqs.push(eq(der("e_regen_lost"), c(0.0) * n("unit_W"), "never held back"));
     }
-    let p_shaft_loss = n("T") * n("w") + loss_at(noev(abs(n("T"))));
+    // (one variable: the electrical power and its fade read it several times)
+    vars.push(var("p_pow", "W", "the electrical power its powered torque takes"));
+    eqs.push(eq(
+        n("p_pow"),
+        ite(
+            gt(n("on"), c(0.5)),
+            t_pow.clone() * n("w") + loss_at(noev(abs(t_pow))),
+            c(0.0) * n("unit_W"),
+        ),
+        "powered, the electrical power its torque takes: shaft power plus the loss map \
+         (unpowered, not used: 0)",
+    ));
+    let p_shaft_loss = n("p_pow");
     eqs.push(if cfg.windowed && cfg.inverse {
         eq(
             n("p_elec"),
@@ -556,15 +626,16 @@ pub fn emotor(cfg: &MotorConfig) -> ComponentDef {
                 // flagged above p_hi only: its lower bound the value itself
                 // where below (an open bound, −1e30 W, would set the flags'
                 // tolerance, relative to the bounds too, at 1e21 W)
-                elec(max(
+                elec(fade_p(max(
                     limit(p_shaft_loss.clone(), min(p_shaft_loss, n("p_hi")), n("p_hi")),
                     n("p_lo"),
-                )),
+                ))),
                 c(0.0) * n("unit_W"),
             ),
             "its electrical power: shaft power plus the loss map, up to what its supply \
-             gives (fast mode flags it beyond), of recuperation what its supply takes; \
-             unpowered or idle, nothing",
+             gives (fast mode flags it beyond), of recuperation what its supply takes, \
+             past its maximum speed what it takes fading as its torque does; unpowered or \
+             idle, nothing",
         )
     } else {
         // short, it takes its whole window
@@ -574,7 +645,7 @@ pub fn emotor(cfg: &MotorConfig) -> ComponentDef {
         };
         eq(
             n("p_elec"),
-            ite(gt(n("on"), c(0.5)), powered, c(0.0) * n("unit_W")),
+            ite(gt(n("on"), c(0.5)), fade_p(powered), c(0.0) * n("unit_W")),
             if cfg.inverse {
                 "powered: shaft power plus the loss map; unpowered or idle: nothing"
             } else {

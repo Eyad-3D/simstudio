@@ -1871,6 +1871,11 @@ NEVER = "never"  # today's engine books no read of the table
 # branch it reads it in. Past its maximum speed a motor or engine counts as
 # over speed, not as past a drag table that reaches that speed: today reads
 # that at the maximum speed.
+# the supply-windowed E-Motor's powered torque, as the engine reads its loss map at it
+_MOTOR_POWERED_T = ("noEvent(abs(if noEvent(p_req > p_hi and p_hi < l0) then frac * t_cmd + (1 - frac) * "
+                    "(-(min((l0 - p_hi) / max(wa, w_slow), t_fl * q4_torque_scale_pct) * "
+                    "noEvent(w / max(noEvent(abs(w)), w_slow)))) else frac * t_cmd))")
+
 BRANCH_READS = {
     ("battery.generic", "ocv_table"): Reads(
         "at its state of charge, held to 0-100 %", ((("soc_c",), SAME),),
@@ -1900,7 +1905,10 @@ BRANCH_READS = {
     ("motor.emotor", "power_loss"): Reads(
         "only while the motor is powered",
         (((_W_MAP,), lambda v, top: v["wa"] if _motor_powered(v) else None),
-         (("noEvent(abs(t_cmd))", "noEvent(abs(T))", "0 * unit_N_m", "noEvent(abs(frac * t_cmd))"),
+         # (at its powered torque: the shaft torque below its maximum speed; past
+         # it, in its fade, the torque before the fade)
+         (("noEvent(abs(t_cmd))", _MOTOR_POWERED_T, "0 * unit_N_m", "noEvent(abs(frac * t_cmd))"),
+          # |T|, not the powered torque, on purpose: in the fade it is past its maximum speed (over speed already)
           lambda v, top: abs(v["T"]) if _motor_powered(v) else None)),
         left_out=_in_no_driveline, uses=_MOTOR_VARS),
     ("motor.emotor", "drag_torque"): Reads(
