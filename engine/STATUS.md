@@ -2128,6 +2128,52 @@ fade's top moves the torque by the difference); one recuperating more weakly
 than its drag as it passes the top (the event moves its electrical power by
 what it fed back). Neither is in the examples.
 
+## The hybrid's speed: table reads and restarts (3 December 2026)
+
+From the diagnosis of the same day (the hybrid's UDDS at 62 times real time:
+its controller's 113 986 output changes, each a restart of IDA; the plan and
+every measurement in the lane's report, hybrid-speed-plan.md). Built, the
+results the same to the last digit (golden 0 differences, every value of
+every example's whole result the same):
+
+- **A restart reuses the integrator's scratch** (3789d831): the consistent
+  rates and the first step's size allocated a zeroed scratch as large as the
+  model's work area at every restart; 3.0 % fewer instructions on the
+  hybrid's first 120 s.
+- **Generated code reads a table once per segment, and only in a taken
+  branch** (7c418bbc): a table read inside an `if`'s branches is a call made
+  where they are taken, and the same read under the same conditions is made
+  once in a segment; table work 2.11 → 1.19 billion instructions, the run
+  8.1 % fewer. The hybrid's UDDS 21.15 → 19.52 s; no slice slower (0.914 to
+  0.999 of main's time).
+- **The golden harness reads an acceleration test's finish as the app does**:
+  where the run crosses the line, and where a run made again to its finish
+  ends without crossing it (a hair short, within the integration's error at
+  its last step), at its end; before, the record could lose the finish's
+  three figures with the run's last bits.
+
+Measured and dropped: one all-variables evaluation a step shared by the
+books and the recorder (the books' integrand sees IDA's corrected y, the
+step's end y as IDA rebuilds it from its history: they differ by a rounding
+in 4 to 17 of 27 entries, so the results would move; no gain either), and
+the recorder's sums in one vectorised pass (two lanes wide, no gain: 1.216 s
+against 1.188 s).
+
+Measured and rejected (DESIGN.md §8.2, *Measured and rejected*):
+`el_vehicle.acc`, a state's rate itself, out of the error test (the UDDS
+19.25 → 16.66 s; the golden worst closure 1.433e-9; but the 6000 kg BEV's
+WLTC closes to 1.748e-9 against the 1.5e-9 mark, 5.30e-10 tested, and an
+energy figure leaves its step integral by 1.42e-6 against 1e-6 in
+`test_precision.py`), and the gearbox's `tau_x` with it (the UDDS 691 373
+steps; the hybrid's highway closure 3.5e-12 → 1.9e-11). The step is limited
+by the error estimate of `el_vehicle.acc`, and taking it out of the test
+costs the books their mark on a heavy car. Open: the engine's own Script
+runner in the app (the owner's decision; the UDDS 21.93 → 18.10 s, the same
+results), books that close independently of the step, and a one-step
+integrator for sampled models. 1 000 times real time is out of reach of
+these while the hybrid's controller ticks at 10 ms (the report's floor:
+about 300 times with IDA's restarts).
+
 ## The lap profile on the engine: lap port, stage 2 (21 November 2026)
 
 A lap's speed profile is computed from the engine's own model of the car
