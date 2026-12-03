@@ -196,7 +196,7 @@ within 1e-9 kWh, and the same 1.0039 x."""
 id = "each-run-says-what-ran-it"
 class = "c"
 date = "2026-10-31"
-field = ["engine", "engineVersion", "solverOptions"]
+field = ["engine", "engineVersion", "solverOptions", "scriptRunners"]
 what = ["text"]
 check = "ran_as_its_engine"
 reason = """What ran a run (step 2's item 4: the result's engine, its version and its solver options, which \
@@ -204,7 +204,8 @@ the RunSnapshot keeps and a replay reads): each engine's own by design, "today" 
 its fixed step's settings, "new" with the module's version and its tolerances, so they differ on every item. \
 Checked: today's run says today's engine with a version and today's settings, every one a finite number, the \
 new run the new engine's; a run that names the other engine, no version or other settings stays \
-unclassified."""
+unclassified. scriptRunners (3 December 2026, the owner's B + D): today's run names none (its Scripts all run \
+in the worker), the new run each Script's runner, "engine" or "worker"; anything else stays unclassified."""
 
 [[rule]]
 id = "acceleration-ends-at-the-line"
