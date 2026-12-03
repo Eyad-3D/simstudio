@@ -107,13 +107,16 @@ def test_edit_in_place_keeps_every_version_so_the_original_survives(tmp_path):
 
 
 def _hybrid_with_a_new_script(tmp_path: Path) -> Path:
-    """The hybrid example cut to a 2 s case, its Script block changed by a
-    comment, so its code is code nobody approved (as a script an agent wrote)."""
+    """The hybrid example cut to a 2 s case, its Script block changed, so its
+    code is code nobody approved (as a script an agent wrote), and given a
+    line outside the engine's own runner's subset (math.sin), so it runs in
+    the worker, which the sandbox rules are about."""
     raw = json.loads((BACKEND / "projects" / "hybrid-car.json").read_text(encoding="utf-8"))
     raw["cases"] = [{**raw["cases"][0], "duration": 2, "realtimeFactor": 0}]
     scr = next(e for s in raw["systems"] for e in s["elements"]
                if e["componentDefId"] == "signal.script")
-    scr["parameterOverrides"]["code"] = scr["parameterOverrides"].get("code", "") + "\n# nobody approved this\n"
+    scr["parameterOverrides"]["code"] = (scr["parameterOverrides"].get("code", "")
+                                         + "\n# nobody approved this\n_W = math.sin(0.0)\n")
     proj = tmp_path / "car.json"
     proj.write_text(json.dumps(raw), encoding="utf-8")
     return proj

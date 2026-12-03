@@ -12,7 +12,10 @@ decision of 1 November 2026: an agent works hands-off):
   FMU's native code is held off by the OS, which on Linux leaves UDP open, as
   Known issues says; an AppContainer on Windows); when that sandbox cannot be
   set up the run is refused with the stable code ``sandbox_unavailable``
-  rather than run less safely;
+  rather than run less safely. Since the owner's B + D (3 December 2026,
+  docs/SCRIPT-RUNNER-DECISION.md) that holds for FMUs and for a Script that
+  needs Python; a Script in the engine's own runner's subset runs there,
+  with no sandbox, and the pages that say where a script runs say so;
 - an edit is saved straight away and is recoverable: the previous version is
   kept as a backup, and an example's edit is saved as a new project; each
   edit saved to a project (and each ``lightsim edit``) is one step in the
@@ -213,10 +216,12 @@ MUST_SAY = {
         "Each edit it saves to a project is one step in the project's history, with the reason the "
         "assistant gives, which AI app made it and in which session: " + LIVE,
         "your next Save keeps both: neither overwrites the other",
-        "runs in an OS sandbox: access to the project's folder only, and no network — a Script can "
+        "A project's Script blocks (Python code) run on LightSim's own Script runner, which cannot "
+        "reach a file or the network",
+        "run in an OS sandbox: access to the project's folder only, and no network — a Script can "
         "open none, and an FMU's native code is held off by the OS",
-        "the run is refused with the code `sandbox_unavailable` rather than run less safely",
-        "A brand-new Script block the assistant writes runs in that sandbox straight away, with no **Run scripts** approval",
+        "a run that needs it is refused with the code `sandbox_unavailable` rather than run less safely",
+        "A brand-new Script block the assistant writes runs straight away, with no **Run scripts** approval",
         "A run you start yourself in LightSim still asks you to approve new script code",
         "The command-line tool (`lightsim run`) runs every project the same way, with no approval: it "
         "cannot tell an agent from a person",
@@ -235,16 +240,16 @@ MUST_SAY = {
         "`lightsim.ai_access.AgentSession`, when it starts a session",
         "The connection for AI apps does not read the list.",
         "An agent works hands-off: the connection never asks you to confirm",
-        "runs a project with Script blocks or FMUs in an OS sandbox",
+        "its FMUs, and a Script that needs Python, run in an OS sandbox",
         "refused with the code `sandbox_unavailable`",
-        "a brand-new script the assistant writes runs in the sandbox without the app's **Run scripts** approval",
+        "a brand-new script the assistant writes runs without the app's **Run scripts** approval",
         "The last calls made through `AgentSession`",
         # the command-line tool is hands-off for every run (it cannot tell who runs it)
         "The tool cannot tell an AI agent from a person, and an agent must never wait on a person, "
         "so this holds for every run.",
         "set the environment variable `LIGHTSIM_STRICT_SANDBOX=0`",
         "The command-line tool is hands-off as well: `lightsim run`, and the engine program's "
-        "`lightsim-backend run`, hold every run to the same OS sandbox, with no **Run scripts** approval",
+        "`lightsim-backend run`, hold every run to the same rules, with no **Run scripts** approval",
         "In place it keeps each version it replaces in `<file>-backups`",
         "The save is one step in the project's history, with `--reason`: the open LightSim window shows "
         "it at once, and one click undoes it or the whole session",
@@ -259,15 +264,17 @@ MUST_SAY = {
     ],
     # the approval of scripts from elsewhere is the app's; the command line asks nothing
     SCRIPT_API: [
-        "Scripts that came with a project from another computer run in the app only after you approve them",
-        "The command-line tool (`lightsim run`) and AI apps ask for no approval: they run every script "
-        "in the OS sandbox, or refuse the run where that sandbox cannot be set up",
+        "Scripts that came with a project from another computer run in the app, on either, only after "
+        "you approve them",
+        "The command-line tool (`lightsim run`) and AI apps ask for no approval: a script that needs "
+        "Python runs in the OS sandbox, or the run is refused where that sandbox cannot be set up",
     ],
     OPEN_SCRIPTS: [
         "so the LightSim app shows it to you and asks before it runs",
-        "The command-line tool (`lightsim run`) and AI apps do not ask: they run a project's scripts in "
-        "an OS sandbox, with access to the project's folder only, or refuse the run where that sandbox "
-        "cannot be set up",
+        "The command-line tool (`lightsim run`) and AI apps do not ask: a script runs on LightSim's own "
+        "Script runner, which cannot reach a file or the network, or, when it needs Python, in an OS "
+        "sandbox with access to the project's folder only; where that sandbox cannot be set up, the "
+        "run is refused",
     ],
     PYTHON_API: [
         "the `lightsim` package does not read the AI access settings",
@@ -286,12 +293,12 @@ MUST_SAY = {
     KNOWN_LIMITS: [
         "**AI apps work hands-off; the trust list is not used.**",
         "The connection for AI apps (the MCP server) never asks you to confirm",
-        "runs a project with Script blocks or FMUs in an OS sandbox — file access to the "
-        "project's folder only, and the network held off as the *Scripts* and *FMU* entries above "
-        "set out",
+        "It runs a project's FMUs, and its Script blocks that need Python, in an OS sandbox — file "
+        "access to the project's folder only, and the network held off as the *Scripts* and *FMU* "
+        "entries above set out",
         "an FMU's native code is stopped by the OS, which on Linux blocks TCP from kernel 6.7 on "
         "but not UDP or local sockets, so attach only FMUs you trust",
-        "the run is refused with the code `sandbox_unavailable` rather than run less safely",
+        "a run that needs it is refused with the code `sandbox_unavailable` rather than run less safely",
         "edit it saves is recoverable (the previous version kept as a backup, an example saved "
         "as a new project)",
         "Each edit it saves to a project, and each `lightsim edit`, is one step in the project's "
@@ -300,9 +307,9 @@ MUST_SAY = {
         "file directly) is not in the history",
         "`lightsim run` and the `lightsim` package read no AI access setting at all",
         "The command-line tool (`lightsim run`, `lightsim-backend run`) is hands-off too: it cannot "
-        "tell an agent from a person, so every run of it holds Script blocks and FMUs to the same "
-        "sandbox with no approval, or is refused; `LIGHTSIM_STRICT_SANDBOX=0` gives a person the "
-        "app's rules instead.",
+        "tell an agent from a person, so every run of it holds FMUs, and Script blocks that need "
+        "Python, to the same sandbox with no approval, or is refused; `LIGHTSIM_STRICT_SANDBOX=0` "
+        "gives a person the app's rules instead.",
         "a brand-new script the assistant writes runs without the **Run scripts** approval",
         "`lightsim ai log` lists only the calls made through `AgentSession`",
         "That log leaves out " + UNLOGGED + ", and " + UNREAD + ".",
@@ -314,8 +321,8 @@ MUST_SAY = {
         "each edit it saves (and each `lightsim edit`) is one step in the project's history, with its "
         "reason: the open window shows it at once, and one click undoes it or the agent's whole session",
         "the trust list that only Python code using `AgentSession` reads",
-        "Script blocks keep today's rules: approved code only in a run started in the app, the strict "
-        "OS sandbox with no approval for the command-line tool and AI apps",
+        "Script blocks keep today's rules: approved code only in a run started in the app, no approval "
+        "for the command-line tool and AI apps",
     ],
     RELEASE_NOTES: [
         "the connection for AI apps does not read that list",
