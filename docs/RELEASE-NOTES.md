@@ -1216,6 +1216,20 @@ sections.
   integrity level, so it cannot change your files, and it cannot start
   programs. On macOS, Apple's sandbox stops it writing files, starting
   programs and using the network. (PLT-35)
+- Most scripts run on LightSim's own Script runner, inside the engine: a
+  runner of plain Python that gives the same numbers as Python to the last
+  digit and has no way to name a file, a program or the network. A script
+  that uses more (`math.sin`, `sum`, string formatting and the like: see
+  *Where a script runs* in the [Script API](help/reference/script-api.md))
+  runs in the script process as before, and on Windows that process now
+  runs in an AppContainer, with no network and no access to your files, in
+  the runs you start in the app too; where the AppContainer cannot be set
+  up, such a run is refused with the code `sandbox_unavailable`. Results do
+  not change, and runs whose scripts LightSim runs itself are faster: the
+  P2 Hybrid Car's EPA city cycle in 18.6 s instead of 21.9 s on a test
+  machine. A run's results say which ran each
+  script (`scriptRunners`), and *Messages* names a script that ran in
+  Python. (PLT-35)
 - Update checks that ask first. The desktop app asks once whether to check
   for updates once a day (**Help → Updates** changes the answer); a check
   sends only the version and platform. A new version shows what it changes

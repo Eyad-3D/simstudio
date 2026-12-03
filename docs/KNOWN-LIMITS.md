@@ -1469,36 +1469,61 @@ SUNDIALS' own examples, transcribed from their C code
   oldest are deleted (runs of projects that were never saved go first), and
   the app shows at most the 20 newest. Export runs you need to keep for
   good to CSV or as a MATLAB .mat file. *Roadmap:* RES-02, RES-09.
-- **Scripts run in a separate, locked-down process, but how locked-down
-  depends on your system.** Script blocks hold Python code that comes with
-  the project. LightSim checks that code first: Data Checks only compile it,
-  never run it, and during a run a script can use `math` and a short list of
-  basic functions, and cannot name files, programs or Python's internals.
-  Since 0.2.0 scripts also run in a process of their own, apart from the
-  engine. If a script step takes longer than 2 s, the engine stops that
-  process and the run fails, even for loops the first check cannot
-  interrupt; a script that asks for too much memory hits a 512 MB cap.
-  - *Linux 5.13 or newer:* the system also stops that process from opening
-    any file and starting programs; from Linux 6.7 on, also from making or
+- **Scripts run on LightSim's own runner, or in a locked-down process.**
+  Script blocks hold Python code that comes with the project. LightSim
+  checks that code first: Data Checks only compile it, never run it, and a
+  script can use `math` and a short list of basic functions, and cannot
+  name files, programs or Python's internals. Then:
+  - *Most scripts run on LightSim's own Script runner*, inside the engine.
+    It runs plain Python: numbers, strings, lists, dicts, `if`, `for`,
+    `while`, functions, `abs`, `min`, `max`, `round`, `len`, `range`,
+    `clamp`, `interp`, and the `math` functions whose results are the same
+    on every computer (`math.sqrt`, `math.floor`, `math.pi` and a few
+    more). It gives the same numbers as Python to the last digit, and its
+    language has no way to name a file, a program or the network, so a
+    script it runs can reach none of them. The P2 Hybrid Car's script and
+    the help's example scripts all run there.
+  - *A script that uses more runs in Python*, in a process of its own,
+    apart from the engine: `math.sin`, `math.exp`, a power of a decimal
+    number (`x ** 0.5`), `sum`, `sorted`, `str`, string formatting, `try`
+    and `except`. So does a script that meets such a thing part-way through
+    a run (a whole number beyond 64 bits, say): the run then starts again,
+    with that script in Python. The results are the same either way;
+    *Messages* names a script that ran in Python and what it uses, and the
+    run's results file says which ran each script (`scriptRunners`).
+  - If a script step takes longer than 2 s, or a script asks for more than
+    512 MB, the run fails. LightSim's own runner hands such a script to
+    Python, whose limits then stop the run: the engine stops the process,
+    even in a loop the first check cannot interrupt.
+
+  The Python process is locked down as far as each system allows:
+  - *Windows:* it runs in an AppContainer, a Windows sandbox with no
+    network, in every run, the ones you start in the app too. It reads only
+    what Python needs to start (LightSim's program folder) and what Windows
+    lets every app container read (Windows' own folders and Program
+    Files), writes nothing, cannot start programs, has the memory cap and
+    ends when LightSim ends. Setting it up and clearing it away takes a
+    second or two each, so a run with a script in Python starts that much
+    later. Where the AppContainer cannot be set up, a run with a script
+    that needs Python is refused with the code `sandbox_unavailable` and
+    the name of the script; a run whose scripts all run on LightSim's own
+    runner needs no sandbox.
+  - *Linux 5.13 or newer:* the system stops the process from opening any
+    file and starting programs; from Linux 6.7 on, also from making or
     accepting TCP connections. Not blocked: other network traffic (UDP),
-    local sockets, and TCP before Linux 6.7. On older
-    Linux, only the memory cap and a limit that stops it writing data into
-    files apply; it could still delete files.
-  - *Windows:* the process has the memory cap, ends when LightSim ends,
-    cannot start programs and runs at Windows' low integrity level, so it
-    cannot change your files. It can still read files and use the network:
-    blocking that needs a more locked-down kind of process (an
-    AppContainer), not built yet.
+    local sockets, and TCP before Linux 6.7. On older Linux, only the
+    memory cap and a limit that stops it writing data into files apply; it
+    could still delete files.
   - *macOS:* Apple's sandbox stops the process writing files, starting
     programs and using the network; it can still read files. This is
     tested on GitHub's Mac runners only, as there is no Mac release yet.
 
-  Scripts that came with a project from another computer run only after
-  you have seen their code and chosen **Run scripts**
+  Scripts that came with a project from another computer run, on either,
+  only after you have seen their code and chosen **Run scripts**
   ([how](help/how-to/open-a-project-with-scripts.md)). All this makes a
   harmful script much harder to write, not impossible: approve scripts only
-  from people you trust. *Roadmap:* PLT-35 (Windows network and file
-  reading).
+  from people you trust. The outside security review of this design has
+  not been made yet. *Roadmap:* PLT-35.
 - **FMU blocks are a first version.** An FMU block (a model from another
   tool, see [Use a model from another tool](help/how-to/use-an-fmu.md))
   runs Co-Simulation FMUs of FMI 2.0 and 3.0 only. Not yet:
@@ -1557,9 +1582,12 @@ SUNDIALS' own examples, transcribed from their C code
 
   Allow FMUs only from people you trust. *Roadmap:* PLT-02.
 - **Runs with Script blocks take longer than in 0.1.0.** Controllers and
-  scripts now run every 10 ms, and every script step is a round trip to the
-  script process. On a test machine the P2 Hybrid Car's Mixed Cycle takes
-  about 11 s, against 7.9 s in 0.1.0; the Battery Electric Car has no Script
+  scripts now run every 10 ms, and every step of a script that runs in
+  Python is a round trip to the script process (one on LightSim's own
+  Script runner needs none: the P2 Hybrid Car's EPA city cycle takes 18.6 s
+  on a test machine, 21.9 s with its script in Python). On a test machine
+  the P2 Hybrid Car's Mixed Cycle took about 11 s with its script in
+  Python, against 7.9 s in 0.1.0; the Battery Electric Car has no Script
   blocks and takes about as long as before. On computers with 4 or more
   processor cores, the script process keeps a second core busy while a run
   goes at full speed, which makes that run about 20 % faster; a paced (live)
@@ -1689,8 +1717,10 @@ SUNDIALS' own examples, transcribed from their C code
 - **AI apps work hands-off; the trust list is not used.**
   The connection for AI apps (the MCP server) never asks you to confirm (the
   owner's decision, 1 November 2026): it reads, checks, runs a project and
-  saves an edit with no question. Safety is by design instead. It runs a
-  project with Script blocks or FMUs in an OS sandbox — file access to the
+  saves an edit with no question. Safety is by design instead. A Script
+  that LightSim's own runner runs reaches no file and no network (the
+  *Scripts* entry above). It runs a project's FMUs, and its Script blocks
+  that need Python, in an OS sandbox — file access to the
   project's folder only, and the network held off as the *Scripts* and *FMU*
   entries above set out (a Script can open no connection at all; an FMU's
   native code is stopped by the OS, which on Linux blocks TCP from kernel 6.7
@@ -1705,7 +1735,7 @@ SUNDIALS' own examples, transcribed from their C code
   that holds many packages (about 4 s each with 19 000 files), and runs at
   once set theirs up one after another. When that sandbox
   cannot be set up (Linux older than 5.13, or a Windows computer that cannot
-  make the AppContainer) the run is refused with the code
+  make the AppContainer) a run that needs it is refused with the code
   `sandbox_unavailable` rather than run less safely.
   An edit it saves is recoverable (the previous version kept as a backup, an
   example saved as a new project). Each edit it saves to a project, and each
@@ -1738,13 +1768,14 @@ SUNDIALS' own examples, transcribed from their C code
   `lightsim run` and the `lightsim` package read no AI access setting at
   all. The command-line tool (`lightsim run`, `lightsim-backend run`) is
   hands-off too: it cannot tell an agent from a person, so every run of it
-  holds Script blocks and FMUs to the same sandbox with no approval, or is
-  refused; `LIGHTSIM_STRICT_SANDBOX=0` gives a person the app's rules
+  holds FMUs, and Script blocks that need Python, to the same sandbox with
+  no approval, or is refused; `LIGHTSIM_STRICT_SANDBOX=0` gives a person
+  the app's rules
   instead. LightSim's check of script code (the scripts entry above) is for a
   run you start in the app; an AI app's run is made safe by the sandbox
   instead, so a brand-new script the assistant writes runs without the
-  **Run scripts** approval (still only in the sandbox, or the run is
-  refused). `lightsim ai log` lists only the
+  **Run scripts** approval (on LightSim's own runner, or in the sandbox,
+  or the run is refused). `lightsim ai log` lists only the
   calls made through `AgentSession`; an AI app's calls are in
   `.ai/audit.jsonl` in your projects folder, and the *AI access* tab shows
   both. That log leaves out a run sent as a task that LightSim refuses
@@ -1757,10 +1788,10 @@ SUNDIALS' own examples, transcribed from their C code
   latest calls. Putting a project on the trust list
   (`lightsim ai trust <file>`, the list only `AgentSession` reads) and
   hiding one project from AI tools (`lightsim ai block <file>`) are done
-  on the command line. On Windows, a run you start in the app of a project
-  with Script blocks opens a private connection on 127.0.0.1 between the
-  engine and its script process for a moment (an AI agent's run talks to
-  its AppContainer over a pipe instead); on Linux it uses no network at all.
+  on the command line. A run of a project with Script blocks uses no
+  network connection: a script on LightSim's own runner needs none, and the
+  script process talks to the engine over a pipe on Windows (its
+  AppContainer) and a local socket on Linux.
   *Roadmap:* AI-01.
 - **Unsigned installers, until the owner buys a certificate.** The build
   can sign every Windows file, but only once the owner has a code-signing
@@ -1827,9 +1858,9 @@ SUNDIALS' own examples, transcribed from their C code
   implements it; its Tasks support (long runs) uses the task shapes of the
   2025-11-25 revision, because the Tasks extension's own messages were not
   available to check against, so an AI app may run cases without a task
-  and wait for them. A project with Script blocks or FMUs runs in an OS
-  sandbox, or the run is refused where that sandbox cannot be set up (see
-  the hands-off entry above); the
+  and wait for them. A project's FMUs, and its Script blocks that need
+  Python, run in an OS sandbox, or the run is refused where that sandbox
+  cannot be set up (see the hands-off entry above); the
   folders an assistant may see are set by Connect AI (the
   projects folder) or on the command line (`lightsim ai allow`), not in
   LightSim's settings; and one project is hidden by `"noAi": true` in its

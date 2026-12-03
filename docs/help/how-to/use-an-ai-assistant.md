@@ -83,17 +83,20 @@ refuse every change.
   is, and says which. A project the assistant changed while it was not open
   offers the same notice when you open it. The history is the file
   `history.jsonl` in the project's backups folder.
-- A project with Script blocks (Python code) or FMUs runs in an OS sandbox:
-  access to the project's folder only, and no network — a Script can open
-  none, and an FMU's native code is held off by the OS (see
+- A project's Script blocks (Python code) run on LightSim's own Script
+  runner, which cannot reach a file or the network. Its FMUs, and a Script
+  that needs Python (see *Where a script runs* in the
+  [Script API](../reference/script-api.md)), run in an OS sandbox: access
+  to the project's folder only, and no network — a Script can open none,
+  and an FMU's native code is held off by the OS (see
   [Known issues](../../KNOWN-LIMITS.md) for what that covers on each
   platform; on Windows the sandbox is an AppContainer). When that sandbox
   cannot be set up — on Linux older than 5.13, or on a Windows computer
-  that cannot make the AppContainer — the run is refused with the code
-  `sandbox_unavailable` rather than run less safely.
-- A brand-new Script block the assistant writes runs in that sandbox
-  straight away, with no **Run scripts** approval — the sandbox is the
-  safety, not an approval. (A run you start yourself in LightSim still asks
+  that cannot make the AppContainer — a run that needs it is refused with
+  the code `sandbox_unavailable` rather than run less safely.
+- A brand-new Script block the assistant writes runs straight away, with
+  no **Run scripts** approval — the runner and the sandbox are the safety,
+  not an approval. (A run you start yourself in LightSim still asks
   you to approve new script code the first time, see
   [Open a project with scripts](open-a-project-with-scripts.md); that guards
   your own runs, not an assistant's.)

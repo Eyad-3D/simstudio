@@ -12,16 +12,18 @@ that code:
   written in Rust, of a strict subset of Python that gives the worker's
   results to the bit.
 
-This record holds what the owner needs to choose between them: the threat
+This record holds what the owner needed to choose between them: the threat
 model, the differential fuzzing against CPython 3.11, the count of unsafe
 code the runner pulls in, and the gap that lets today's worker read files and
-use the network on Windows (PLT-35). It makes **no switch**: every Script
-block still runs in today's worker, on the new engine's path (the app's
-engine) and, when a developer asks for it with `LIGHTSIM_ENGINE=today`, in
-today's engine (`new_engine.py` passes `native_scripts=False`; quick mode
-refuses a project with a Script, `QUICK-SAMPLED`). The owner's plain-language
-page is kept with the owner's decisions (`decisions/script-runner-explained.md`
-in the owner's workspace). Measured on 6 November 2026 on work/step2.
+use the network on Windows (PLT-35). The owner chose **B + D** on 3 December
+2026, and the switch is built: see *The owner's choice, and what was built*
+at the end. Until then every Script block ran in today's worker, on the new
+engine's path (the app's engine) and, when a developer asks for it with
+`LIGHTSIM_ENGINE=today`, in today's engine, as it still does there (quick
+mode refuses a project with a Script, `QUICK-SAMPLED`). The owner's
+plain-language page is kept with the owner's decisions
+(`decisions/script-runner-explained.md` in the owner's workspace). Measured
+on 6 November 2026 on work/step2.
 
 ## What each runner is
 
@@ -248,3 +250,81 @@ process. What the switch would take, as its own step: the app's runs passing
 outside the subset (at its start, or at the call that leaves it, the run
 started again on the worker); step 6's strict worker for that fall-back in a
 person's runs too; and step 9's paid security review covering the choice.
+
+## The owner's choice, and what was built
+
+On 3 December 2026 the owner chose **B + D** ("Yes, with fallback"). It is
+built on work/script-runner as this section says. **Step 9's paid outside
+security review has not been made**: nobody outside the project has yet
+reviewed the runner, the switch or the AppContainer worker.
+
+**Which runs a Script.** On the app's engine, in every run (a person's in
+the app or from Python, the command line's, an AI agent's), each Script
+block runs on the engine's own runner when its code is in the subset, and
+in the worker when it is not (`new_engine.run_new`). The engine says which
+when it fails: `RUN-SCRIPT` names the part whose code it does not run,
+whether that shows as the script is read (`math.sin`, say) or at a call
+part-way (an integer beyond 64 bits). The run is then started again with
+that part in the worker, the others still on the runner, so a result never
+depends on which ran (the runner's results are the worker's to the bit,
+above). A live run started again shows no point twice: the points already
+shown are skipped, its live edits are made again at the times it took them,
+and an edit or a Stop asked meanwhile waits until the run is back where the
+view was. Today's engine (`LIGHTSIM_ENGINE=today`) keeps the worker for
+every script, and quick mode still refuses a project with a Script.
+
+**Before either runner**, as before: the approval of code from another
+computer (`script_trust.py`; a person's runs), and Data Checks' check of
+the code (`scripting.check_script`, run here before the runner as the worker
+runs it before any code). A script the check refuses runs on neither: the
+first such is the run's error, in the worker's words (when an earlier
+script could fail in the worker first, they all go to the worker, which
+says it as before).
+
+**The worker.** On Windows it is step 6's AppContainer in every run, a
+person's too (`new_engine.WORKER_CONFINED`): no network, none of the
+person's files. Where it cannot be set up, the run is refused with
+`sandbox_unavailable` and a message naming the script and what in it needs
+Python; it is never run in the weaker worker. On Linux and macOS a person's
+run keeps the worker's own confinement, and an agent's or the command
+line's is strict, as before. `LIGHTSIM_STRICT_SANDBOX=0` keeps its meaning
+(the app's rules for a person on the command line, which on Windows now
+include the AppContainer for a script that needs Python). A run whose
+scripts are all in the subset starts no worker, sets up no AppContainer and
+needs no sandbox: an agent's run on a machine without one now runs such
+scripts instead of being refused.
+
+**Limits.** The runner holds 2 s a call and 512 MB from inside; past either
+it leaves the script to the worker, whose own limits then fail the run in
+its words, as before the switch.
+
+**What a result says.** `SimResult.scriptRunners` gives each Script's
+runner by its id (`engine` or `worker`), as the result gives the engine and
+its options, and the engine program's `run --json` prints it; a script that
+ran in the worker adds a line to *Messages* naming what it uses.
+
+**Changes beside the switch, each needed for "the same result":**
+
+- The engine's Script block reports a key a call returns that is not one
+  of its outputs (`simulate(dropped=…)`, lsim-script's
+  `ScriptBlock::on_unknown_output`): the worker's path warns of it ("value
+  dropped") and the runner dropped it without a word.
+- The worker kept a script's `state` into the second run the engine makes
+  of an acceleration test (to the moment it crosses the finish): its first
+  value there was 2001 where the runner's was 1. The worker's scripts now
+  start afresh when the engine starts the case again
+  (`ScriptSandbox.restart`).
+- In the AppContainer the worker's standard output is its pipe to the
+  engine, so what a script printed went into the frames: a script's prints
+  now go nowhere there, as on the runner.
+
+**Measured** on 3 December 2026, on four CPUs of the test machine (Linux
+under WSL), a fresh process for each run, the least of three and the
+spread: the P2 Hybrid Car's EPA city cycle (UDDS, 1,369 s) took 21.94 s
+(0.78 s) before the switch and 18.62 s (0.45 s) after it; the Mixed
+Cycle's first 120 s 3.00 s (0.24 s) and 2.25 s (0.05 s). Their summary
+figures are the same to the last digit before and after. The hybrid's four
+cases give the same channels, summary, messages and energy books to the
+last digit with its script on the runner and in the worker. A run with a
+script in the worker on Windows was not timed here: the AppContainer's
+set-up and clearing is the 2–4 s measured above.

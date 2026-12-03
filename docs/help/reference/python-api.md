@@ -241,8 +241,8 @@ create it, so a change takes effect in the next session. The LightSim MCP
 server for AI assistants reads the same settings (all but the trust list)
 before every tool call, and does not use `AgentSession`. The connection for
 AI apps works hands-off: it never asks you to confirm. It runs a project's
-Script blocks and FMUs in an OS sandbox, or refuses the run when that
-sandbox cannot be set up, and an edit it saves is recoverable from the
+FMUs, and its Script blocks that need Python, in an OS sandbox, or refuses
+the run when that sandbox cannot be set up, and an edit it saves is recoverable from the
 project's backups and is one step in the project's history, which the open
 app shows and undoes in one click. See [AI access](command-line.md#ai-access).
 
