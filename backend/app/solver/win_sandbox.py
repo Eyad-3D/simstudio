@@ -477,6 +477,16 @@ def _launch(kind: str, mem_bytes: int, project_dirs: tuple[str, ...]) -> AppCont
         raise
 
 
+class _Discard:
+    """A text stream that keeps nothing."""
+
+    def write(self, text: str) -> int:
+        return len(text)
+
+    def flush(self) -> None:
+        pass
+
+
 def child_main(argv: list[str]) -> int:
     """Entry point of the worker inside the AppContainer; ``argv`` is
     ``[kind, mem_bytes]``. Its stdin and stdout are the inherited pipe ends; it
@@ -491,6 +501,9 @@ def child_main(argv: list[str]) -> int:
     except (OSError, AttributeError):
         pass
     conn = _sw.Conn(_sw.PipeEnd(read_fd, write_fd))
+    # its stdout is the pipe to the engine: what a script prints must not
+    # land in the frames (it goes nowhere, as on the engine's own runner)
+    sys.stdout = _Discard()
     if kind == "fmu":
         from ..fmu import worker as fw
         fw._import_fmpy()
