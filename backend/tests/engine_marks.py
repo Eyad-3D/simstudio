@@ -84,16 +84,6 @@ TODAY = {
     "test_power_limit.py::test_cancelled_run_marks_passes_not_valid": POLLS,
     "test_studies.py::test_the_live_channel_streams_points_and_stops": POLLS,
     "test_script_sandbox.py::test_worker_is_gone_after_a_cancelled_run": POLLS,
-    "test_docs.py::test_the_validation_pages_table_is_what_the_suite_measures": (
-        "(ii) the validation page records today's engine's measurement (20 October 2026); measuring it again on "
-        "the new engine is the documents' piece"),
-    "test_docs.py::test_the_validation_pages_summary_lines_agree_with_its_table": (
-        "(ii) the validation page records today's engine's measurement (20 October 2026); its coast-down runs "
-        "are refused on the new engine (SINGULAR-LOOP, below)"),
-    "test_docs.py::test_what_the_validation_page_says_about_the_suites_cars_is_true": (
-        "(ii) the validation page records today's engine's measurement (20 October 2026)"),
-    "test_docs.py::test_everything_that_says_how_far_lightsim_is_validated_gives_the_suites_figure": (
-        "(ii) the validation page records today's engine's measurement (20 October 2026)"),
     # (ii) today's engine's own battery model, changed with the new engine's (one model in both)
     "test_battery_cells.py::test_a_weak_group_fills_first_and_the_charge_band_follows_it[today]": WEAK,
     "test_battery_cells.py::test_a_weak_groups_resistance_is_read_at_its_own_soc[today]": WEAK,
