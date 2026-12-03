@@ -182,6 +182,11 @@ impl<T: Clone> SegCache<T> {
     }
 }
 
+/// The table reads of a segment, by the table, its arguments (their values,
+/// or their expressions), whether its derivatives were taken, and the `if`
+/// conditions they were made under.
+type TableReads<A, V> = HashMap<(u32, A, bool, Vec<V>), D<V>>;
+
 /// What a function's lowering needs besides its backend.
 pub(crate) struct LwSetup<'a> {
     pub cx: &'a Ctx<'a>,
@@ -216,6 +221,16 @@ pub(crate) struct Lw<'a, E: Emit> {
     seg_loads: [SegCache<E::V>; 5],
     /// constants materialised in this segment (by bit pattern)
     seg_consts: HashMap<u64, E::V>,
+    /// table reads made in this segment, by the table, its arguments' values
+    /// and whether the read's derivatives were taken: one read of a table
+    /// at the same arguments, whatever expressions read it
+    seg_tables: TableReads<Vec<E::V>, E::V>,
+    /// the same by the arguments' expressions (outside `when` clauses,
+    /// where an expression reads the same values wherever it is lowered)
+    seg_table_exprs: TableReads<String, E::V>,
+    /// the conditions of the `if` branches being lowered (each true where
+    /// its branch is taken): a table read inside them is made only there
+    taken: Vec<E::V>,
 }
 
 impl<'a, E: Emit> Lw<'a, E> {
@@ -240,6 +255,9 @@ impl<'a, E: Emit> Lw<'a, E> {
                 SegCache::new(),
             ],
             seg_consts: HashMap::new(),
+            seg_tables: HashMap::new(),
+            seg_table_exprs: HashMap::new(),
+            taken: vec![],
         }
     }
 
@@ -251,6 +269,8 @@ impl<'a, E: Emit> Lw<'a, E> {
             c.clear();
         }
         self.seg_consts.clear();
+        self.seg_tables.clear();
+        self.seg_table_exprs.clear();
         self.e.new_segment();
     }
 
@@ -768,8 +788,18 @@ impl<'a, E: Emit> Lw<'a, E> {
             Expr::If(c, a, b) => {
                 let c = self.lower(c)?;
                 let cond = self.is_true(c.v);
-                let a = self.lower(a)?;
-                let b = self.lower(b)?;
+                // (each branch lowered with the condition under which it is
+                // taken: is_true's complement, NaN counting as true)
+                self.taken.push(cond);
+                let a = self.lower(a);
+                self.taken.pop();
+                let a = a?;
+                let zero = self.cst(0.0);
+                let not = self.e.cmp(Cc::Eq, c.v, zero);
+                self.taken.push(not);
+                let b = self.lower(b);
+                self.taken.pop();
+                let b = b?;
                 let v = self.e.select(cond, a.v, b.v);
                 let t = self.select_t(cond, &a.t, &b.t);
                 D { v, t }
@@ -1008,15 +1038,41 @@ impl<'a, E: Emit> Lw<'a, E> {
     }
 
     fn table(&mut self, table: u32, args: &[Expr]) -> Result<D<E::V>, CodegenError> {
+        let by_expr = (!self.when_new).then(|| format!("{args:?}"));
+        if let Some(k) = &by_expr {
+            for need_d in [false, true] {
+                let key = (table, k.clone(), need_d, self.taken.clone());
+                if let Some(d) = self.seg_table_exprs.get(&key) {
+                    return Ok(d.clone());
+                }
+            }
+        }
         let mut vals = Vec::with_capacity(args.len());
         for a in args {
             vals.push(self.lower(a)?);
         }
         let need_d = self.dual() && vals.iter().any(|d| !d.t.is_empty());
         let argv: Vec<E::V> = vals.iter().map(|d| d.v).collect();
-        let (v, g) = self.e.table(table, &argv, need_d);
+        // (the same arguments' values: the same read, its value and, the
+        // arguments' tangents coming with their values, its tangent)
+        let key = (table, argv, need_d, self.taken.clone());
+        if let Some(d) = self.seg_tables.get(&key) {
+            return Ok(d.clone());
+        }
+        let (v, g) = match self.taken.split_first() {
+            None => self.e.table(table, &key.1, need_d),
+            Some((&c, rest)) => {
+                let taken = rest.iter().fold(c, |a, &b| self.e.and(a, b));
+                self.e.table_if(taken, table, &key.1, need_d)
+            }
+        };
         if !need_d {
-            return Ok(D { v, t: vec![] });
+            let d = D { v, t: vec![] };
+            if let Some(k) = by_expr {
+                self.seg_table_exprs.insert((table, k, false, key.3.clone()), d.clone());
+            }
+            self.seg_tables.insert(key, d.clone());
+            return Ok(d);
         }
         let mut t = vec![];
         for (k, d) in vals.iter().enumerate() {
@@ -1027,6 +1083,11 @@ impl<'a, E: Emit> Lw<'a, E> {
             let s = self.scale(gk, &d.t);
             t = self.add_t(&t, &s, false);
         }
-        Ok(D { v, t })
+        let d = D { v, t };
+        if let Some(k) = by_expr {
+            self.seg_table_exprs.insert((table, k, true, key.3.clone()), d.clone());
+        }
+        self.seg_tables.insert(key, d.clone());
+        Ok(d)
     }
 }
