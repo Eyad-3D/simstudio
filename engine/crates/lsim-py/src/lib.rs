@@ -12,7 +12,7 @@
 //! model.set_params({"el-battery.Q": 756000.0})              # runtime, no rebuild
 //! run = model.simulate(rtol=1e-6, atol=1e-8, output_step=None, t_end=None, scripts=None,
 //!                      native_scripts=True, trace=None, trace_step=0.1, windows=None,
-//!                      time_limit=None, memory_limit=None)
+//!                      time_limit=None, memory_limit=None, dropped=None)
 //! run.times, run.channels["el-battery:sig_soc"]             # NumPy arrays, today's names
 //! run.min / run.max / run.mean / run.events / run.report / run.energy / run.figures
 //! run.integrals / run.trace / run.windows / run.table_outside  # the evidence for the verdict
@@ -228,6 +228,7 @@ fn script_host(
     spec: &SampledSpec,
     scripts: &Scripts,
     native: bool,
+    dropped: Option<&Py<PyAny>>,
 ) -> Result<core::ScriptHost, Failure> {
     let Some(f) = scripts.get(&spec.element).or_else(|| scripts.get(&spec.label)) else {
         if native && let SampledKind::Script { code } = &spec.kind {
@@ -239,7 +240,17 @@ fn script_host(
                 spec.outputs.clone(),
                 &spec.params,
             ) {
-                Ok(block) => {
+                Ok(mut block) => {
+                    if let Some(f) = dropped {
+                        let (f, part) =
+                            (Python::attach(|py| f.clone_ref(py)), spec.element.clone());
+                        // (the caller's own function: what it raises is not the run's)
+                        block.on_unknown_output(Box::new(move |key| {
+                            Python::attach(|py| {
+                                let _ = f.call1(py, (part.as_str(), key));
+                            })
+                        }));
+                    }
                     let flag = block.outside_flag();
                     Ok((Box::new(block), "native", Some(flag)))
                 }
@@ -308,11 +319,12 @@ fn fmu_host(spec: &SampledSpec, fmus: &Scripts) -> Result<Box<dyn DiscreteBlock>
 fn host_factory(
     scripts: Scripts,
     fmus: Scripts,
+    dropped: Option<Py<PyAny>>,
 ) -> impl Fn(&core::Built, bool) -> Result<core::Hosts, Failure> + Sync {
     move |built, native| {
         core::block_hosts(
             built,
-            &|spec, n| script_host(spec, &scripts, n),
+            &|spec, n| script_host(spec, &scripts, n, dropped.as_ref()),
             &|spec| fmu_host(spec, &fmus),
             native,
         )
@@ -1103,8 +1115,10 @@ impl Model {
     /// period from 0 s, which steps the FMU to `t` and returns its outputs
     /// there (held until the next call); the engine loads no FMU's code, so
     /// an FMU part given none fails the run (`RUN-FMU`), and a key that
-    /// names no FMU part is a ValueError.
-    #[pyo3(signature = (rtol=1e-6, atol=1e-8, output_step=None, t_end=None, scripts=None, native_scripts=true, trace=None, trace_step=0.1, windows=None, control=None, edits=None, fmus=None, time_limit=None, memory_limit=None))]
+    /// names no FMU part is a ValueError. `dropped(part id, key)` is called
+    /// the first time a part on the engine's runner returns a key that is
+    /// not one of its outputs (its value is dropped, as a function's is).
+    #[pyo3(signature = (rtol=1e-6, atol=1e-8, output_step=None, t_end=None, scripts=None, native_scripts=true, trace=None, trace_step=0.1, windows=None, control=None, edits=None, fmus=None, time_limit=None, memory_limit=None, dropped=None))]
     #[allow(clippy::too_many_arguments)]
     fn simulate(
         &self,
@@ -1123,12 +1137,13 @@ impl Model {
         fmus: Option<&Bound<'_, PyAny>>,
         time_limit: Option<f64>,
         memory_limit: Option<f64>,
+        dropped: Option<Py<PyAny>>,
     ) -> PyResult<Run> {
         let scripts = scripts_of(scripts, "scripts")?;
         core::check_script_keys(&self.built, scripts.keys(), false).map_err(|f| to_err(py, f))?;
         let fmus = scripts_of(fmus, "fmus")?;
         core::check_script_keys(&self.built, fmus.keys(), true).map_err(|f| to_err(py, f))?;
-        let factory = host_factory(scripts, fmus);
+        let factory = host_factory(scripts, fmus, dropped);
         let params = self.state().values.clone();
         let built = Arc::clone(&self.built);
         let mut opts =
@@ -1210,7 +1225,7 @@ impl Model {
         core::check_script_keys(&self.built, scripts.keys(), false).map_err(|f| to_err(py, f))?;
         // (an FMU part's host keeps the FMU's state: a sweep's runs could not
         // share one, so a sweep gives none and such a part fails RUN-FMU)
-        let factory = host_factory(scripts, Scripts::new());
+        let factory = host_factory(scripts, Scripts::new(), None);
         let current: Vec<(String, f64)> =
             self.state().set.iter().map(|(k, v)| (k.clone(), *v)).collect();
         let built = Arc::clone(&self.built);
