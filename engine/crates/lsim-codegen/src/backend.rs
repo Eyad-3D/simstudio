@@ -7,7 +7,7 @@ use crate::jit::Import;
 use cranelift_codegen::ir::condcodes::FloatCC;
 use cranelift_codegen::ir::types::{F64, I64};
 use cranelift_codegen::ir::{
-    FuncRef, InstBuilder, MemFlagsData, StackSlot, StackSlotData, StackSlotKind, Value,
+    BlockArg, FuncRef, InstBuilder, MemFlagsData, StackSlot, StackSlotData, StackSlotKind, Value,
 };
 use cranelift_frontend::FunctionBuilder;
 use std::collections::HashMap;
@@ -156,8 +156,9 @@ impl Lib {
 /// The operations the lowering emits. Values are numbers (f64) or truths
 /// (the result of a comparison, `and`, `or`).
 pub(crate) trait Emit {
-    /// A value of the emitted code.
-    type V: Copy + std::fmt::Debug;
+    /// A value of the emitted code (each is defined once: equal values
+    /// are one computation, [`crate::lower::Lw`]'s table reads rely on it).
+    type V: Copy + std::fmt::Debug + Eq + std::hash::Hash;
 
     /// Starts a new segment (nothing loaded before is reused).
     fn new_segment(&mut self);
@@ -189,6 +190,20 @@ pub(crate) trait Emit {
     /// Table `k` at `args` (one per axis), with its partial derivatives
     /// (one per argument) when asked.
     fn table(&mut self, k: u32, args: &[Self::V], derivs: bool) -> (Self::V, Vec<Option<Self::V>>);
+    /// [`Self::table`] where `taken` holds (a read inside the branches of
+    /// `if`s, `taken` their conditions together); where it does not, NaN
+    /// for the value and the derivatives, which the branches' selects never
+    /// take. The tape reads the table either way.
+    fn table_if(
+        &mut self,
+        taken: Self::V,
+        k: u32,
+        args: &[Self::V],
+        derivs: bool,
+    ) -> (Self::V, Vec<Option<Self::V>>) {
+        let _ = taken;
+        self.table(k, args, derivs)
+    }
     /// Table `k`'s guard of axis `axis` at `x`.
     fn table_guard(&mut self, k: u32, axis: u32, x: Self::V) -> Self::V;
     /// Table `k`'s guard of axis `axis` at the read's arguments `args` up
@@ -427,6 +442,37 @@ impl Emit for Clif<'_, '_> {
         let v = self.call_symbol(name, &call_args);
         let g = (0..n).map(|k| Some(self.b.ins().load(F64, mem(), addr, (8 * k) as i32))).collect();
         (v, g)
+    }
+
+    fn table_if(
+        &mut self,
+        taken: Value,
+        k: u32,
+        args: &[Value],
+        derivs: bool,
+    ) -> (Value, Vec<Option<Value>>) {
+        // (the table store's address loaded before the branch, so that
+        // every read after it may use it; the call and the derivatives'
+        // loads in a block of their own, their values joined after it)
+        self.base_at(8, TABS_OFFSET);
+        let n = args.len();
+        let outs = 1 + if derivs { n } else { 0 };
+        let nan = self.b.ins().f64const(f64::NAN);
+        let (call, join) = (self.b.create_block(), self.b.create_block());
+        for _ in 0..outs {
+            self.b.append_block_param(join, F64);
+        }
+        let none: Vec<BlockArg> = (0..outs).map(|_| BlockArg::Value(nan)).collect();
+        self.b.ins().brif(taken, call, &[], join, &none);
+        self.b.switch_to_block(call);
+        let (v, g) = self.table(k, args, derivs);
+        let got: Vec<BlockArg> =
+            std::iter::once(v).chain(g.iter().flatten().copied()).map(BlockArg::Value).collect();
+        self.b.ins().jump(join, &got);
+        self.b.switch_to_block(join);
+        let p = self.b.block_params(join).to_vec();
+        let g = if derivs { p[1..].iter().map(|x| Some(*x)).collect() } else { vec![None; n] };
+        (p[0], g)
     }
 
     fn table_guard(&mut self, k: u32, axis: u32, x: Value) -> Value {

@@ -1243,7 +1243,17 @@ impl Loop<'_> {
         }
         let mut yp = vec![0.0; n];
         let jac = self.rate_jac.as_ref()?;
-        crate::init::rates(self.model, jac, t, y, &self.info.params, d, self.u, &mut yp);
+        crate::init::rates(
+            self.model,
+            jac,
+            t,
+            y,
+            &self.info.params,
+            d,
+            self.u,
+            &mut yp,
+            &mut self.work,
+        );
         if !yp.iter().all(|v| v.is_finite()) {
             return None;
         }

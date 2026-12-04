@@ -624,14 +624,16 @@ pub fn rates(
     d: &[f64],
     u: &[f64],
     yp: &mut [f64],
+    work: &mut Vec<f64>,
 ) {
     let l = *m.layout();
     let (n_x, n_z) = (l.n_x, l.n_z);
     let n = l.n_y();
-    let mut work = vec![0.0; l.n_work];
+    // (the caller's scratch: the model writes what it reads of it)
+    work.resize(l.n_work, 0.0);
     let mut f = vec![0.0; n];
     let inp = EvalInput { t, y, p, d, u };
-    m.residual(&inp, &mut work, &mut f);
+    m.residual(&inp, work, &mut f);
     yp[..n_x].copy_from_slice(&f[..n_x]);
     yp[n_x..].fill(0.0);
     if n_z == 0 {
@@ -639,11 +641,11 @@ pub fn rates(
     }
     let mut vals = vec![0.0; jac.nnz()];
     let (mut seed, mut out) = (vec![0.0; n], vec![0.0; n]);
-    jac.eval(m, &inp, &mut work, &mut seed, &mut out, &mut vals);
+    jac.eval(m, &inp, work, &mut seed, &mut out, &mut vals);
     // g_t: the residuals one small time step on, the unknowns held
     let dt = 1e-7 * t.abs().max(1.0);
     let mut f_dt = vec![0.0; n];
-    m.residual(&EvalInput { t: t + dt, ..inp }, &mut work, &mut f_dt);
+    m.residual(&EvalInput { t: t + dt, ..inp }, work, &mut f_dt);
     let mut rhs: Vec<f64> = (0..n_z).map(|k| -(f_dt[n_x + k] - f[n_x + k]) / dt).collect();
     let mut trip = vec![];
     for j in 0..n {
@@ -684,13 +686,15 @@ pub fn first_step(
     s: &InitSettings,
     nominal: &[f64],
     h_cap: f64,
+    work: &mut Vec<f64>,
 ) -> f64 {
     let l = *m.layout();
     let (n_x, n) = (l.n_x, l.n_y());
     if n_x == 0 || h_cap <= 0.0 {
         return h_cap;
     }
-    let mut work = vec![0.0; l.n_work];
+    // (the caller's scratch, as in [`rates`])
+    work.resize(l.n_work, 0.0);
     let mut f = vec![0.0; n];
     let mut ys = vec![0.0; n];
     let mut hg = h_cap;
@@ -699,7 +703,7 @@ pub fn first_step(
         for i in 0..n {
             ys[i] = y[i] + hg * yp[i];
         }
-        m.residual(&EvalInput { t: t + hg, y: &ys, p, d, u }, &mut work, &mut f);
+        m.residual(&EvalInput { t: t + hg, y: &ys, p, d, u }, work, &mut f);
         let mut sum = 0.0;
         for i in 0..n_x {
             let w = 1.0 / (s.rtol * y[i].abs() + s.atol * nominal[i]);
