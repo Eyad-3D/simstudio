@@ -2169,10 +2169,11 @@ energy figure leaves its step integral by 1.42e-6 against 1e-6 in
 `test_precision.py`), and the gearbox's `tau_x` with it (the UDDS 691 373
 steps; the hybrid's highway closure 3.5e-12 → 1.9e-11). The step is limited
 by the error estimate of `el_vehicle.acc`, and taking it out of the test
-costs the books their mark on a heavy car. Open: the engine's own Script
-runner in the app (the owner's decision; the UDDS 21.93 → 18.10 s, the same
-results), books that close independently of the step, and a one-step
-integrator for sampled models. 1 000 times real time is out of reach of
+costs the books their mark on a heavy car. Built since: the engine's own
+Script runner in the app (the owner's B + D, `docs/SCRIPT-RUNNER-DECISION.md`;
+the UDDS 21.94 → 18.62 s on four CPUs, the same results). Open: books that
+close independently of the step, and a one-step integrator for sampled
+models. 1 000 times real time is out of reach of
 these while the hybrid's controller ticks at 10 ms (the report's floor:
 about 300 times with IDA's restarts).
 
