@@ -155,9 +155,12 @@ def thin(times: list[float], raw: dict, vmin: dict, vmax: dict, vmean: dict, eve
     Every channel at once (an endurance's 80 channels over 22 000 points
     took about 0.5 s one at a time), each with the same operations in the
     same order as one at a time (``_thin_each``), so the values are the
-    same to the last bit; a channel holding a NaN goes through
+    same to the last bit, the sign of a zero included (the time-mean summed
+    from 0.0, as there). A channel holding a NaN goes through
     ``_thin_each`` (Python's ``min`` and ``max`` treat a NaN by its
-    position, NumPy's propagate it)."""
+    position, NumPy's propagate it), and so does one whose extremes hold a
+    -0.0 (Python's ``min`` and ``max`` return the first of equal values,
+    NumPy's reduction does not say which of -0.0 and +0.0)."""
     import numpy as np
 
     n = len(times)
@@ -165,7 +168,12 @@ def thin(times: list[float], raw: dict, vmin: dict, vmax: dict, vmean: dict, eve
     names = list(vmin)
     # (a missing value, None, is a NaN here too)
     arrays = {k: [np.asarray(x[k], dtype=float) for x in (vmin, vmax, vmean)] for k in names}
-    plain = [k for k in names if not any(np.isnan(x).any() for x in arrays[k])]
+
+    def negative_zero(x):
+        return bool((np.signbit(x) & (x == 0)).any())
+
+    plain = [k for k in names if not any(np.isnan(x).any() for x in arrays[k])
+             and not negative_zero(arrays[k][0]) and not negative_zero(arrays[k][1])]
     rest = [k for k in names if k not in set(plain)]
     lo_, hi_, mu_ = {}, {}, {}
     if plain:
@@ -177,8 +185,8 @@ def thin(times: list[float], raw: dict, vmin: dict, vmax: dict, vmean: dict, eve
             a_hi.append(hi[:, a + 1:b + 1].max(axis=1))
             span = times[b] - times[a]
             if span > 0:
-                # (summed point by point from the first, as sum() does)
-                acc = mu[:, a + 1] * (t[a + 1] - t[a])
+                # (summed point by point from 0.0, as _thin_each does)
+                acc = 0.0 + mu[:, a + 1] * (t[a + 1] - t[a])
                 for k in range(a + 2, b + 1):
                     acc = acc + mu[:, k] * (t[k] - t[k - 1])
                 a_mu.append(acc / span)
@@ -210,8 +218,12 @@ def _thin_each(times: list[float], raw: dict, vmin: dict, vmax: dict, vmean: dic
             a_lo.append(min(lo[a + 1:b + 1]))
             a_hi.append(max(hi[a + 1:b + 1]))
             span = times[b] - times[a]
-            a_mu.append(sum(mu[k] * (times[k] - times[k - 1]) for k in range(a + 1, b + 1)) / span
-                        if span > 0 else mu[b])
+            # (an explicit sum from 0.0: from Python 3.12 sum() of floats is
+            # compensated, and the reference would change with the interpreter)
+            acc = 0.0
+            for k in range(a + 1, b + 1):
+                acc += mu[k] * (times[k] - times[k - 1])
+            a_mu.append(acc / span if span > 0 else mu[b])
         lo_[name], hi_[name], mu_[name] = a_lo, a_hi, a_mu
     return ([times[j] for j in keep], {n: [x[j] for j in keep] for n, x in raw.items()},
             lo_, hi_, mu_)
