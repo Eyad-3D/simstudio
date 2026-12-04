@@ -187,13 +187,12 @@ Point 0 of every run is the initial state at t = 0.
 ## Using and installing the app
 
 - **Stored runs have a disk budget.** Finished runs are kept on disk with their project, up to 500 MB per project and 2 GB in all; past that the oldest are deleted (runs of projects that were never saved go first), and the app shows at most the 20 newest.
-- **Scripts run in a separate, locked-down process, but how locked-down
-  depends on your system.** Script blocks hold Python code that comes with the project.
+- **Scripts run on LightSim's own runner, or in a locked-down process.** Script blocks hold Python code that comes with the project.
 - **FMU blocks are a first version.** An FMU block (a model from another tool, see Use a model from another tool) runs Co-Simulation FMUs of FMI 2.0 and 3.0 only.
 - **FMU support is a pack the installers carry.** It needs FMPy (BSD-2-Clause) and its NumPy, lxml, attrs and lark; the desktop build freezes it into the engine (`LIGHTSIM_FREEZE_FMU_PACK=1`).
 - **FMUs run in a separate, locked-down process, but how locked-down
   depends on your system.** An FMU is compiled code from another company or tool.
-- **Runs with Script blocks take longer than in 0.1.0.** Controllers and scripts now run every 10 ms, and every script step is a round trip to the script process.
+- **Runs with Script blocks take longer than in 0.1.0.** Controllers and scripts now run every 10 ms, and every step of a script that runs in Python is a round trip to the script process (one on LightSim's own Script runner needs none: the P2 Hybrid Car's EPA city cycle takes 18.6 s on a test machine, 21.9 s with i…
 - **Part names can overlap when the diagram is zoomed out.** Names keep their 11 px on screen however far you zoom out, so neighbours' names run into each other: on the Battery Electric Car, with Windows' font, one pair at 53 %, seven at 39 % and all of them at the 15 % minimum; a wider font, as on Linux, overlaps soon…
 - **The Help window has no buttons of its own.** Help opened from a part's parameter window shows in a window with the page and nothing else: no Back button, no way to the Help panel.
 - **Run warnings find their part by its name.** The Problems list shows the latest run's warnings and errors, and a row selects the part whose name the message quotes.

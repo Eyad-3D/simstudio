@@ -297,7 +297,7 @@ FIELDS = {
     "SimResult": {"caseId": "text", "status": "text", "messages": "own", "channels": "own",
                   "summary": "own", "partEnergy": "own", "energy": "own", "duty": "own",
                   "limits": "own", "references": "own", "engine": "text", "engineVersion": "text",
-                  "solverOptions": "text", "liveEdits": "text"},
+                  "solverOptions": "text", "liveEdits": "text", "scriptRunners": "text"},
     # (each live edit within its list's text)
     "LiveEdit": {"t": "text", "elementId": "text", "key": "text", "value": "text", "note": "text"},
     "SimMessage": {"level": "own", "text": "own"},
@@ -907,4 +907,7 @@ def _ran_as(field: str, value, engine: str) -> bool:
     if field == "solverOptions":
         return (isinstance(value, dict) and set(value) == RAN[engine]["solverOptions"]
                 and all(_finite(x) for x in value.values()))
+    if field == "scriptRunners":  # (today's runs every Script in the worker and says nothing)
+        return value is None if engine == "today" else (
+            isinstance(value, dict) and bool(value) and set(value.values()) <= {"engine", "worker"})
     return False

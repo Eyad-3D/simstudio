@@ -477,20 +477,60 @@ def _launch(kind: str, mem_bytes: int, project_dirs: tuple[str, ...]) -> AppCont
         raise
 
 
+class _Discard:
+    """A text stream that keeps nothing."""
+
+    def write(self, text: str) -> int:
+        return len(text)
+
+    def flush(self) -> None:
+        pass
+
+
+def _pipe_off_std() -> tuple[int, int]:
+    """The worker's ends of the pipes to the engine, which it inherits as
+    its standard input and output, moved to descriptors of their own; its
+    descriptors 0 and 1 and its standard handles then lead to the null
+    device. So no code it runs later (a script's, an FMU's native code)
+    can write into the frames, or read them, through its standard output
+    or input. Returns (read fd, write fd), both binary. Where the null
+    device cannot be opened, 0 and 1 lead to pipes with nothing at their
+    other end instead: a read finds the end, a write fails."""
+    read_fd, write_fd = os.dup(0), os.dup(1)
+    for fd in (read_fd, write_fd):
+        msvcrt.setmode(fd, os.O_BINARY)
+    try:
+        null = os.open(os.devnull, os.O_RDWR | os.O_BINARY)
+        os.dup2(null, 0)
+        os.dup2(null, 1)
+        os.close(null)
+    except OSError:
+        r, w = os.pipe()
+        os.dup2(r, 0)
+        os.close(r)
+        os.close(w)
+        r, w = os.pipe()
+        os.dup2(w, 1)
+        os.close(r)
+        os.close(w)
+    # (the standard handles too: native code may write to them directly)
+    _k32.SetStdHandle.argtypes = (wintypes.DWORD, wintypes.HANDLE)
+    _k32.SetStdHandle(wintypes.DWORD(-10 & 0xFFFFFFFF), wintypes.HANDLE(msvcrt.get_osfhandle(0)))
+    _k32.SetStdHandle(wintypes.DWORD(-11 & 0xFFFFFFFF), wintypes.HANDLE(msvcrt.get_osfhandle(1)))
+    return read_fd, write_fd
+
+
 def child_main(argv: list[str]) -> int:
     """Entry point of the worker inside the AppContainer; ``argv`` is
-    ``[kind, mem_bytes]``. Its stdin and stdout are the inherited pipe ends; it
-    hardens, then serves over them exactly as the socket worker does."""
+    ``[kind, mem_bytes]``. Its stdin and stdout are the inherited pipe ends,
+    which it moves off its standard descriptors first (:func:`_pipe_off_std`);
+    it hardens, then serves over them exactly as the socket worker does."""
     kind = argv[0]
     mem_bytes = int(argv[1])
-    read_fd = sys.stdin.fileno()
-    write_fd = sys.stdout.fileno()
-    try:
-        msvcrt.setmode(read_fd, os.O_BINARY)
-        msvcrt.setmode(write_fd, os.O_BINARY)
-    except (OSError, AttributeError):
-        pass
+    read_fd, write_fd = _pipe_off_std()
     conn = _sw.Conn(_sw.PipeEnd(read_fd, write_fd))
+    # what a script prints goes nowhere, as on the engine's own runner
+    sys.stdout = _Discard()
     if kind == "fmu":
         from ..fmu import worker as fw
         fw._import_fmpy()

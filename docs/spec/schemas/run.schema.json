@@ -1757,6 +1757,21 @@
           },
           "title": "Liveedits",
           "type": "array"
+        },
+        "scriptRunners": {
+          "anyOf": [
+            {
+              "additionalProperties": {
+                "type": "string"
+              },
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Scriptrunners"
         }
       },
       "required": [

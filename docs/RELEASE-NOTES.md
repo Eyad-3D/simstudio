@@ -1151,9 +1151,10 @@ sections.
   (AI-07)
 - AI access rules for the AI assistant connection: off by default; only
   projects in folders you allow, and not marked `"noAi"`; it works
-  hands-off: it never asks you to confirm, running a project with Script
-  blocks or FMUs in an OS sandbox or refusing the run where that sandbox
-  cannot be set up (Python code that uses `AgentSession` also needs the
+  hands-off: it never asks you to confirm; a script LightSim runs itself
+  cannot reach files or the network at all, and a script that needs
+  Python, and every FMU, runs in an OS sandbox, or the run is refused where
+  that sandbox cannot be set up (Python code that uses `AgentSession` also needs the
   project on the trust list, `lightsim ai trust`; the connection for AI
   apps does not read that list); runs stop after 300 s; the calls are
   logged on your computer. Set with `lightsim ai …`. (AI-01)
@@ -1179,9 +1180,10 @@ sections.
   still answers apps that use the older handshake. It works hands-off: it
   never asks you to confirm. An edit is saved straight away and is
   recoverable (the version it replaces is kept as a backup, beside a file
-  in an allowed folder in `<file>-backups`); a project with Script blocks
-  or FMUs runs in an OS sandbox (an AppContainer on Windows), or the run is
-  refused where that sandbox cannot be set up. The command-line tool's
+  in an allowed folder in `<file>-backups`); a script LightSim runs itself
+  cannot reach files or the network at all, and a script that needs
+  Python, and every FMU, runs in an OS sandbox (an AppContainer on
+  Windows), or the run is refused where that sandbox cannot be set up. The command-line tool's
   `run` follows the same rules for every run. A project file with `"noAI": true`
   stays hidden; an assistant's run stops after 5 minutes; its tool calls go
   into a local log, `.ai/audit.jsonl` in the projects folder (*Known
@@ -1206,8 +1208,9 @@ sections.
   on this computer shows that code with **Run scripts** and **Open without
   running scripts**, and **Run** asks again; the engine itself refuses to
   run such code in a run started in the app or from Python (the
-  command-line tool and AI apps hold it to the OS sandbox instead, with no
-  approval, as the entries above say). Code you type, the examples' code
+  command-line tool and AI apps run it with no approval, on LightSim's own
+  runner or, when it needs Python, in the OS sandbox, as the entries above
+  say). Code you type, the examples' code
   and the scripts of the projects you had already saved count as approved;
   approvals are kept in your own LightSim folder, not the projects folder,
   and an approval holds for that exact code
@@ -1216,6 +1219,20 @@ sections.
   integrity level, so it cannot change your files, and it cannot start
   programs. On macOS, Apple's sandbox stops it writing files, starting
   programs and using the network. (PLT-35)
+- Most scripts run on LightSim's own Script runner, inside the engine: a
+  runner of plain Python that gives the same numbers as Python to the last
+  digit and has no way to name a file, a program or the network. A script
+  that uses more (`math.sin`, `sum`, string formatting and the like: see
+  *Where a script runs* in the [Script API](help/reference/script-api.md))
+  runs in the script process as before, and on Windows that process now
+  runs in an AppContainer, with no network and no access to your files, in
+  the runs you start in the app too; where the AppContainer cannot be set
+  up, such a run is refused with the code `sandbox_unavailable`. Results do
+  not change, and runs whose scripts LightSim runs itself are faster: the
+  P2 Hybrid Car's EPA city cycle in 18.6 s instead of 21.9 s on a test
+  machine. A run's results say which ran each
+  script (`scriptRunners`), and *Messages* names a script that ran in
+  Python. (PLT-35)
 - Update checks that ask first. The desktop app asks once whether to check
   for updates once a day (**Help → Updates** changes the answer); a check
   sends only the version and platform. A new version shows what it changes
