@@ -150,7 +150,57 @@ class _LapEdits:
 def thin(times: list[float], raw: dict, vmin: dict, vmax: dict, vmean: dict, every: int):
     """Channels recorded at every track point kept at every ``every``-th
     point and the last (Store every N): the values there, the extremes over
-    the points between and the mean over them by time."""
+    the points between and the mean over them by time.
+
+    Every channel at once (an endurance's 80 channels over 22 000 points
+    took about 0.5 s one at a time), each with the same operations in the
+    same order as one at a time (``_thin_each``), so the values are the
+    same to the last bit; a channel holding a NaN goes through
+    ``_thin_each`` (Python's ``min`` and ``max`` treat a NaN by its
+    position, NumPy's propagate it)."""
+    import numpy as np
+
+    n = len(times)
+    keep = [j for j in range(n) if j % every == 0 or j == n - 1]
+    names = list(vmin)
+    # (a missing value, None, is a NaN here too)
+    arrays = {k: [np.asarray(x[k], dtype=float) for x in (vmin, vmax, vmean)] for k in names}
+    plain = [k for k in names if not any(np.isnan(x).any() for x in arrays[k])]
+    rest = [k for k in names if k not in set(plain)]
+    lo_, hi_, mu_ = {}, {}, {}
+    if plain:
+        t = np.asarray(times, dtype=float)
+        lo, hi, mu = (np.stack([arrays[k][i] for k in plain]) for i in range(3))
+        a_lo, a_hi, a_mu = [lo[:, 0]], [hi[:, 0]], [mu[:, 0]]
+        for a, b in zip(keep, keep[1:]):
+            a_lo.append(lo[:, a + 1:b + 1].min(axis=1))
+            a_hi.append(hi[:, a + 1:b + 1].max(axis=1))
+            span = times[b] - times[a]
+            if span > 0:
+                # (summed point by point from the first, as sum() does)
+                acc = mu[:, a + 1] * (t[a + 1] - t[a])
+                for k in range(a + 2, b + 1):
+                    acc = acc + mu[:, k] * (t[k] - t[k - 1])
+                a_mu.append(acc / span)
+            else:
+                a_mu.append(mu[:, b])
+        cols = [np.stack(x, axis=1).tolist() for x in (a_lo, a_hi, a_mu)]
+        for i, k in enumerate(plain):
+            lo_[k], hi_[k], mu_[k] = cols[0][i], cols[1][i], cols[2][i]
+    if rest:
+        _, _, lo2, hi2, mu2 = _thin_each(times, {}, {k: vmin[k] for k in rest},
+                                         {k: vmax[k] for k in rest}, {k: vmean[k] for k in rest},
+                                         every)
+        lo_.update(lo2)
+        hi_.update(hi2)
+        mu_.update(mu2)
+    return ([times[j] for j in keep], {n_: [x[j] for j in keep] for n_, x in raw.items()},
+            {k: lo_[k] for k in names}, {k: hi_[k] for k in names}, {k: mu_[k] for k in names})
+
+
+def _thin_each(times: list[float], raw: dict, vmin: dict, vmax: dict, vmean: dict, every: int):
+    """``thin`` one channel at a time (the reference it is the same as, and
+    the path of a channel with a NaN)."""
     keep = [j for j in range(len(times)) if j % every == 0 or j == len(times) - 1]
     lo_, hi_, mu_ = {}, {}, {}
     for name in vmin:
