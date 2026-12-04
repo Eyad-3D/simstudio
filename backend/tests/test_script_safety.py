@@ -197,6 +197,13 @@ def test_example_hybrid_controller_passes():
 
 # ---- per-call time limit -------------------------------------------------------
 
+#: the most such a failing run may take: a loop the engine's own runner runs
+#: first takes its 2 s there, and on Windows the worker is the AppContainer,
+#: whose set-up and clearing take up to about 4 s each on CI
+#: (docs/SCRIPT-RUNNER-DECISION.md); 10.2 s were seen there
+HANG_S = 20 if sys.platform == "win32" else 10
+
+
 @pytest.fixture
 def short_limit(monkeypatch):
     monkeypatch.setattr(scripting, "TIME_LIMIT_S", 0.2)
@@ -215,7 +222,7 @@ def test_a_step_that_never_returns_fails_the_run(short_limit, body):
     code = "def step(t, dt, inputs, state, params):\n" + body
     t0 = time.perf_counter()
     result = simulate(_scripted(code), "case")
-    assert time.perf_counter() - t0 < 10
+    assert time.perf_counter() - t0 < HANG_S
     assert result.status == "failed"
     assert any("did not return within 0.2 s" in m.text for m in result.messages)
 
@@ -252,7 +259,7 @@ def test_code_without_loops_is_not_line_traced_but_still_time_limited(short_limi
     code = helpers + "def step(t, dt, inputs, state, params):\n    return {'cmd_out': spin(60)}\n"
     t0 = time.perf_counter()
     result = simulate(_scripted(code), "case")
-    assert time.perf_counter() - t0 < 10
+    assert time.perf_counter() - t0 < HANG_S
     assert result.status == "failed"
     assert any("did not return within 0.2 s" in m.text for m in result.messages)
 

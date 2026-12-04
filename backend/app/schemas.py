@@ -676,6 +676,10 @@ class SimResult(BaseModel):
     engineVersion: Optional[str] = None
     solverOptions: Optional[dict[str, float]] = None
     liveEdits: list[LiveEdit] = Field(default_factory=list)
+    # which ran each Script block, by its id: "engine" (the engine's own runner
+    # of a subset of Python) or "worker" (Python in a separate process); None
+    # without Script blocks, or on today's engine (always the worker)
+    scriptRunners: Optional[dict[str, str]] = None
 
 
 class RunSnapshot(BaseModel):

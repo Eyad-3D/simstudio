@@ -559,6 +559,20 @@ def test_a_script_part_the_native_runner_does_not_run_says_so():
         assert "scripts={'el-hcu': f}" in d["hint"], d
 
 
+def test_a_native_script_part_tells_of_a_key_that_is_not_an_output():
+    """`dropped(part id, key)` is called once for each key a part on the
+    engine's runner returns that is not one of its outputs (the app warns
+    of it, as of a function's); the outputs it does return are taken."""
+    code = ("def step(t, dt, inputs, state, params):\n"
+            "    return {'gear': 2.0, 'extra': t, 'more': 1}\n")
+    model = le.build(_hybrid_with_hcu(code), "case-mixed")
+    told = []
+    run = model.simulate(t_end=2.0, dropped=lambda part, key: told.append((part, key)))
+    assert run.report["scripts"] == {"Hybrid Control Unit": "native"}
+    assert told == [("el-hcu", "extra"), ("el-hcu", "more")]
+    assert model.simulate(t_end=2.0).report["scripts"] == {"Hybrid Control Unit": "native"}
+
+
 def test_a_function_for_no_script_part_is_refused():
     """A key of `scripts` that is neither the id nor the label of a Script
     part of the case (a misspelt id, the engine's own naming of the part,

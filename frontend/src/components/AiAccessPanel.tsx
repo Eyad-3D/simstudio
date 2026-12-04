@@ -14,10 +14,12 @@ const message = (e: unknown) => String((e as Error).message ?? e).replace(/^Erro
  *  "noAi" out of sight. While access is off it refuses every tool call but
  *  still serves its skill pack and part library. An agent works hands-off
  *  (the owner's decision, 1 November 2026): the connection never asks the
- *  user to confirm. Safety is by design instead — a project with Script
- *  blocks or FMUs runs in an OS sandbox (file access to the project only,
- *  the network held off; an AppContainer on Windows), and the run is refused when
- *  that sandbox cannot be set up rather than run less safely; every edit it saves is
+ *  user to confirm. Safety is by design instead — a script LightSim runs
+ *  itself cannot reach files or the network at all; a script that needs
+ *  Python, and every FMU, runs in an OS sandbox (file access to the project
+ *  only, the network held off; an AppContainer on Windows), and a run of a
+ *  project with Script blocks or FMUs is refused when that sandbox cannot be
+ *  set up rather than run less safely; every edit it saves is
  *  recoverable from the project's backups, and is one step in the project's
  *  history that the open window shows and undoes in one click. It does not read the trust list
  *  shown here, which only Python code that uses
@@ -191,14 +193,15 @@ export function AiAccessPanel() {
           with the AI app's reason: the open LightSim window shows it at once, and one click undoes it or the agent's
           whole session.</li>
         <li>
-          Running a project with Script blocks (Python code) or FMUs: it runs in an OS sandbox with access to the
+          Running a project with Script blocks (Python code) or FMUs: a script LightSim runs itself cannot reach files
+          or the network at all; a script that needs Python, and every FMU, runs in an OS sandbox with access to the
           project's folder only, and no network — a Script can open none, and an FMU's native code is held off by the
           OS (Known issues has the per-platform detail; on Windows the sandbox is an AppContainer). If that sandbox
-          cannot be set up — on Linux older than 5.13, or on a Windows computer that cannot make the AppContainer — the
-          run is refused with the code <code>sandbox_unavailable</code> rather than run less safely. A brand-new script an
-          assistant writes runs in that sandbox straight away, with no{" "}
-          <b>Run scripts</b> approval — the sandbox is the safety. (A run you start yourself in LightSim still asks you
-          to approve new script code.)
+          cannot be set up — on Linux older than 5.13, or on a Windows computer that cannot make the AppContainer — a
+          run of a project with Script blocks or FMUs is refused with the code <code>sandbox_unavailable</code> rather
+          than run less safely. A brand-new script an assistant writes runs straight away, with no{" "}
+          <b>Run scripts</b> approval — LightSim's own runner and the sandbox are the safety. (A run you start yourself
+          in LightSim still asks you to approve new script code.)
         </li>
         <li>
           The command-line tool (<code>lightsim run</code>) runs every project the same way, with no approval: it cannot

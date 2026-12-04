@@ -150,6 +150,7 @@ def cmd_run(args: argparse.Namespace) -> int:
     # the engine that ran it (the smoke test of the frozen app checks it)
     out = {"status": result.status, "project": project.name, "case": case.name,
            "engine": result.engine, "engineVersion": result.engineVersion,
+           "scriptRunners": result.scriptRunners,
            "files": files, "summary": summary, "summaryUnits": {
                s["label"]: s["unit"] for s in rt.card["summary"]},
            "notValid": not_valid,

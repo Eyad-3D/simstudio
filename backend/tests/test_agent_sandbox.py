@@ -108,6 +108,9 @@ def _scripted(code: str):
 
 
 STEP = "def step(t, dt, inputs, state, params):\n    return {'cmd_out': 0.0}\n"
+#: a script outside the new engine's own runner's subset (math.sin): the
+#: worker runs it on either engine (test_script_runner has the routing)
+SINE = "import math\n\ndef step(t, dt, inputs, state, params):\n    return {'cmd_out': math.sin(t)}\n"
 
 
 # -- the gate: when the strict sandbox cannot be set up ------------------------
@@ -239,10 +242,11 @@ def test_the_probe_waits_for_its_worker_as_long_as_a_run_does(fresh_probe, monke
 
 def test_an_agent_script_run_is_refused_when_the_sandbox_is_unavailable(engine, no_sandbox, built):
     # the agent path (STRICT) on a platform where the sandbox cannot be set up:
-    # refused with the code before any worker starts, on either engine
+    # a script that needs the worker is refused with the code before any
+    # worker starts, on either engine
     token = STRICT.set(True)
     try:
-        result = simulate(_scripted(STEP), "case")
+        result = simulate(_scripted(SINE), "case")
     finally:
         STRICT.reset(token)
     assert result.status == "failed"
@@ -252,13 +256,17 @@ def test_an_agent_script_run_is_refused_when_the_sandbox_is_unavailable(engine, 
 
 
 def test_an_app_run_is_not_refused_when_strict_is_off(engine, no_sandbox, built, asked):
-    # a person's run (STRICT unset) keeps today's behaviour even where the
-    # strict sandbox would be unavailable: its Scripts are checked for the
-    # user's approval and run in the ordinary (not strict) worker
+    # a person's run (STRICT unset) where the strict sandbox would be
+    # unavailable: its Scripts are checked for the user's approval and run,
+    # on today's engine in the ordinary (not strict) worker, on the new one
+    # on its own runner (a script that needs the worker: test_script_runner)
     result = simulate(_scripted(STEP), "case")
     assert result.status in ("success", "warning"), [m.text for m in result.messages]
     assert asked, "the approval was checked"
-    assert built and not any(built), built
+    if engine == "new":
+        assert built == [] and result.scriptRunners == {"scr": "engine"}
+    else:
+        assert built and not any(built), built
     _on(engine, result)
 
 
@@ -267,7 +275,7 @@ def test_an_agent_script_run_skips_approval_and_runs_in_a_strict_worker(engine, 
     # the sandbox, not a person's approval, is what makes an agent's run safe
     token = STRICT.set(True)
     try:
-        result = simulate(_scripted(STEP), "case")
+        result = simulate(_scripted(SINE), "case")
     finally:
         STRICT.reset(token)
     assert result.status in ("success", "warning"), [m.text for m in result.messages]
@@ -616,7 +624,9 @@ def test_the_frozen_engine_runs_a_new_script_in_its_sandbox(tmp_path):
     # The installed app's engine is frozen, and its strict worker is the engine
     # itself (above). A script nobody approved runs through its command line
     # only in the strict sandbox (with LIGHTSIM_STRICT_SANDBOX=0 it is refused
-    # as not approved), so a success here is a worker that started confined.
+    # as not approved), so a success here, with the script in the worker
+    # (math.sin is outside the engine's own runner's subset), is a worker
+    # that started confined.
     import json
     import subprocess
     from pathlib import Path
@@ -627,7 +637,8 @@ def test_the_frozen_engine_runs_a_new_script_in_its_sandbox(tmp_path):
     # engine, the new one)
     raw["cases"] = [{**raw["cases"][0], "duration": 5, "realtimeFactor": 0, "chargeBalance": False}]
     for el in (e for s in raw["systems"] for e in s["elements"] if e["componentDefId"] == "signal.script"):
-        el["parameterOverrides"]["code"] = el["parameterOverrides"].get("code", "") + "\n# approved by nobody\n"
+        el["parameterOverrides"]["code"] = (el["parameterOverrides"].get("code", "")
+                                            + "\n# approved by nobody\n_W = math.sin(0.0)\n")
     proj = tmp_path / "car.json"
     proj.write_text(json.dumps(raw), encoding="utf-8")
     env = {k: v for k, v in os.environ.items() if k != "LIGHTSIM_STRICT_SANDBOX"}
@@ -635,6 +646,7 @@ def test_the_frozen_engine_runs_a_new_script_in_its_sandbox(tmp_path):
     command = [str(Path(FROZEN).resolve()), "run", str(proj), "--json", "--out", str(tmp_path / "r.mat")]
     done = subprocess.run(command, env=env, capture_output=True, text=True, encoding="utf-8", timeout=900)
     assert done.returncode == 0 and json.loads(done.stdout)["status"] == "success", done.stdout + done.stderr
+    assert json.loads(done.stdout)["scriptRunners"] == {"el-hcu": "worker"}, done.stdout
     person = subprocess.run(command, env={**env, "LIGHTSIM_STRICT_SANDBOX": "0"}, capture_output=True,
                             text=True, encoding="utf-8", timeout=900)
     assert person.returncode == 2 and "has not been approved" in person.stdout, person.stdout + person.stderr
@@ -720,8 +732,9 @@ def test_the_worker_gets_the_site_packages_and_each_folder_tree_once(tmp_path, m
 def test_lightsim_run_from_the_wheel_runs_a_new_script_in_the_strict_sandbox(wheel_site, tmp_path):
     # A script nobody approved runs through `lightsim run` only in the strict
     # sandbox (with LIGHTSIM_STRICT_SANDBOX=0 it is refused as not approved),
-    # so a success here is a worker that started confined: in its AppContainer
-    # on Windows, under Landlock on Linux.
+    # so a success here, with the script in the worker (math.sin is outside
+    # the engine's own runner's subset), is a worker that started confined:
+    # in its AppContainer on Windows, under Landlock on Linux.
     import json
     import subprocess
     from pathlib import Path
@@ -734,7 +747,8 @@ def test_lightsim_run_from_the_wheel_runs_a_new_script_in_the_strict_sandbox(whe
     # wheel's command line starts with no engine variable, on the app's engine)
     raw["cases"] = [{**raw["cases"][0], "duration": 5, "realtimeFactor": 0, "chargeBalance": False}]
     for el in (e for s in raw["systems"] for e in s["elements"] if e["componentDefId"] == "signal.script"):
-        el["parameterOverrides"]["code"] = el["parameterOverrides"].get("code", "") + "\n# approved by nobody\n"
+        el["parameterOverrides"]["code"] = (el["parameterOverrides"].get("code", "")
+                                            + "\n# approved by nobody\n_W = math.sin(0.0)\n")
     proj = tmp_path / "car.json"
     proj.write_text(json.dumps(raw), encoding="utf-8")
     run = ("import sys; sys.path.insert(0, sys.argv.pop(1)); import lightsim._engine as e; "
@@ -745,6 +759,7 @@ def test_lightsim_run_from_the_wheel_runs_a_new_script_in_the_strict_sandbox(whe
     done = subprocess.run(command, cwd=tmp_path, env=env, capture_output=True, text=True,
                           encoding="utf-8", timeout=900)
     assert done.returncode == 0 and json.loads(done.stdout)["status"] == "success", done.stdout + done.stderr
+    assert any("ran in Python" in m["text"] for m in json.loads(done.stdout)["messages"]), done.stdout
     person = subprocess.run(command, cwd=tmp_path, env={**env, "LIGHTSIM_STRICT_SANDBOX": "0"},
                             capture_output=True, text=True, encoding="utf-8", timeout=900)
     assert person.returncode == 2 and "has not been approved" in person.stdout, person.stdout + person.stderr

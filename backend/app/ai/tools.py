@@ -11,7 +11,7 @@ The protocol (JSON-RPC, versions, tasks) lives in :mod:`app.ai.mcp_server`;
 this module knows nothing about it. An agent works hands-off: no tool asks
 the user to confirm (the owner's decision, 1 November 2026). A run of a
 project with Script blocks or FMUs is refused, with a stable code, when the
-OS sandbox for them cannot be set up (:meth:`Policy.strict_sandbox_refusal`),
+OS sandbox cannot be set up (:meth:`Policy.strict_sandbox_refusal`),
 never run less safely.
 """
 from __future__ import annotations
@@ -189,15 +189,17 @@ TOOLS: list[dict] = [
         "description": "Simulate one case of a model (Data Checks first) and return its status, "
                        "key results (with 'not valid' notes) and messages. Runs take seconds to "
                        "a few minutes; AI apps that support MCP Tasks get a task to poll. You are "
-                       "not asked to confirm. A project with Script blocks or FMUs runs in an OS "
+                       "not asked to confirm. A Script that LightSim runs itself cannot reach files "
+                       "or the network at all; a Script that needs Python (math.sin, sum, string "
+                       "formatting and the like), and every FMU, runs in the operating system's "
                        "sandbox (file access to the project's folder only, and no network a Script "
                        "can open — an FMU's native code is held off by the OS; KNOWN-LIMITS has the "
-                       "per-platform detail); if that sandbox "
-                       "cannot be set up (Linux older than 5.13, or a Windows computer that cannot "
-                       "make its AppContainer) the run is refused with the code "
+                       "per-platform detail). Where that sandbox cannot be set up (Linux older than "
+                       "5.13, or a Windows computer that cannot make its AppContainer) a run of a "
+                       "project with Script blocks or FMUs is refused with the code "
                        "'sandbox_unavailable' rather than run less safely. A brand-new Script "
-                       "block you write runs in that sandbox straight away: you are not asked to "
-                       "get it approved. The run is kept for results_query and compare_runs; it "
+                       "block you write runs straight away: you are not asked to get it "
+                       "approved. The run is kept for results_query and compare_runs; it "
                        "does not change the project.",
         "inputSchema": {"type": "object", "properties": {
             "project": _project_arg(),

@@ -107,13 +107,16 @@ def test_edit_in_place_keeps_every_version_so_the_original_survives(tmp_path):
 
 
 def _hybrid_with_a_new_script(tmp_path: Path) -> Path:
-    """The hybrid example cut to a 2 s case, its Script block changed by a
-    comment, so its code is code nobody approved (as a script an agent wrote)."""
+    """The hybrid example cut to a 2 s case, its Script block changed, so its
+    code is code nobody approved (as a script an agent wrote), and given a
+    line outside the engine's own runner's subset (math.sin), so it runs in
+    the worker, which the sandbox rules are about."""
     raw = json.loads((BACKEND / "projects" / "hybrid-car.json").read_text(encoding="utf-8"))
     raw["cases"] = [{**raw["cases"][0], "duration": 2, "realtimeFactor": 0}]
     scr = next(e for s in raw["systems"] for e in s["elements"]
                if e["componentDefId"] == "signal.script")
-    scr["parameterOverrides"]["code"] = scr["parameterOverrides"].get("code", "") + "\n# nobody approved this\n"
+    scr["parameterOverrides"]["code"] = (scr["parameterOverrides"].get("code", "")
+                                         + "\n# nobody approved this\n_W = math.sin(0.0)\n")
     proj = tmp_path / "car.json"
     proj.write_text(json.dumps(raw), encoding="utf-8")
     return proj
@@ -141,9 +144,13 @@ def test_both_command_lines_hold_every_run_to_the_strict_sandbox(tmp_path, monke
                         "--out", str(tmp_path / "r.csv")]) == 2
     assert "sandbox_unavailable" in capsys.readouterr().out
     monkeypatch.setenv("LIGHTSIM_STRICT_SANDBOX", "0")  # a person's opt-out: the app's rules
-    assert main(["run", str(proj), "--case", "case-udds"]) == 0, capsys.readouterr().out
+    # (which on Windows run a script that needs Python in the AppContainer too,
+    # so there a person's run is refused as well where it cannot be set up)
+    person = 2 if new_engine.WORKER_CONFINED else 0
+    assert main(["run", str(proj), "--case", "case-udds"]) == person, capsys.readouterr().out
+    assert ("sandbox_unavailable" in capsys.readouterr().out) == bool(person)
     assert engine_main(["run", str(proj), "--case", "case-udds", "--json",
-                        "--out", str(tmp_path / "r.csv")]) == 0
+                        "--out", str(tmp_path / "r.csv")]) == person
 
 
 @pytest.mark.skipif(not _landlock(), reason="needs the strict Linux sandbox (Landlock)")

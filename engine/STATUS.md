@@ -77,13 +77,15 @@ today's; a table of one point is a
 constant and float noise at an edge is inside, as today's; a table whose
 sheets cover different ranges (any number of axes) is watched at the
 range of the sheets each read uses, not today's narrowest. Script blocks run
-on the path in today's worker (and, as on today's engine, an AI agent's or
-a command-line run holds them and FMU parts to step 6's OS sandbox with no
-approval, or is refused: merged 10 November 2026); the choice of their runner is brought to the
-owner as evidence, with no switch (`docs/SCRIPT-RUNNER-DECISION.md`,
-6 November: the threat model, 5.4 million random scripts on the native runner
-and CPython 3.11 with no divergence left, the unsafe code the runner pulls
-in, the Windows worker's gap and what step 6's AppContainer changes). The
+on the path on the engine's own runner (lsim-script) when their code is in
+its subset, and in today's worker otherwise, the run started again with a
+script that leaves the subset part-way: the owner's choice of 3 December
+2026 (B + D, `docs/SCRIPT-RUNNER-DECISION.md`: the threat model, 5.4
+million random scripts on the native runner and CPython 3.11 with no
+divergence left, the unsafe code the runner pulls in). That worker runs in
+step 6's AppContainer on Windows in every run, and an AI agent's or a
+command-line run holds it and FMU parts to step 6's OS sandbox with no
+approval, or is refused (merged 10 November 2026). The
 shared types in `lsim-ir` are unified (`engine/ir-unify`, DESIGN.md
 §5.8); every package builds on them.
 
@@ -2167,10 +2169,11 @@ energy figure leaves its step integral by 1.42e-6 against 1e-6 in
 `test_precision.py`), and the gearbox's `tau_x` with it (the UDDS 691 373
 steps; the hybrid's highway closure 3.5e-12 → 1.9e-11). The step is limited
 by the error estimate of `el_vehicle.acc`, and taking it out of the test
-costs the books their mark on a heavy car. Open: the engine's own Script
-runner in the app (the owner's decision; the UDDS 21.93 → 18.10 s, the same
-results), books that close independently of the step, and a one-step
-integrator for sampled models. 1 000 times real time is out of reach of
+costs the books their mark on a heavy car. Built since: the engine's own
+Script runner in the app (the owner's B + D, `docs/SCRIPT-RUNNER-DECISION.md`;
+the UDDS 21.94 → 18.62 s on four CPUs, the same results). Open: books that
+close independently of the step, and a one-step integrator for sampled
+models. 1 000 times real time is out of reach of
 these while the hybrid's controller ticks at 10 ms (the report's floor:
 about 300 times with IDA's restarts).
 

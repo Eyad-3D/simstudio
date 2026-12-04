@@ -53,22 +53,32 @@ and report what is not allowed: run `run_checks` after every change.
 
 ## Limits and good habits
 
-- One call must return within 2 s, or the run fails; the script runs in a
-  separate process with a 512 MB memory cap.
+- One call must return within 2 s, or the run fails; a script may hold at
+  most 512 MB.
+- LightSim runs a script itself when it uses plain Python (numbers,
+  strings, lists, dicts, `if`, `for`, `while`, functions, `abs`, `min`,
+  `max`, `round`, `len`, `range`, `clamp`, `interp`, and the math
+  functions sqrt and floor). A script that uses more (math sin or exp,
+  `x ** 0.5`, `sum`, `sorted`, `str`, string formatting, `try`) runs in
+  Python in a separate process, which is slower; *Script API* in the help
+  lists it under *Where a script runs*.
 - Signal units are not checked: a Battery's `sig_soc` is in % (0-100).
 - Keep switching decisions steady: minimum on/off times and hysteresis
   stop a decision from flickering every step.
-- Running a project with Script blocks over MCP runs them in an OS sandbox:
-  file access to the project's folder only, and no network (Script code
-  cannot open a connection — it has only `math` and the basic functions
-  above). The connection does not ask the user to confirm a run. Where that
-  sandbox cannot be set up (Linux older than 5.13, or a Windows computer
-  that cannot make its AppContainer) the run is refused with the code
-  `sandbox_unavailable` rather than run less safely. The `lightsim run`
-  command follows the same rules. The `lightsim ai trust` list plays no
-  part (only `AgentSession` reads it).
-- A script you write or change with `model_edit` runs in that sandbox
-  straight away: the connection for AI apps asks nobody to approve it (the
-  sandbox is the safety). Save it with `model_edit` (`dry_run: false`), then
+- Running a project over MCP: a script LightSim runs itself cannot reach
+  files or the network at all; a script that needs Python, and every FMU,
+  runs in the operating system's sandbox, with file access to the
+  project's folder only and no network (Script code cannot open a
+  connection — it has only `math` and the basic functions above). The
+  connection does not ask the user to confirm a run. Where that sandbox
+  cannot be set up (Linux older than 5.13, or a Windows computer that
+  cannot make its AppContainer) the connection refuses a run of any
+  project with Script blocks or FMUs, with the code `sandbox_unavailable`,
+  rather than run less safely. The `lightsim run` command follows the same
+  rules, and refuses only a run that needs the sandbox. The `lightsim ai
+  trust` list plays no part (only `AgentSession` reads it).
+- A script you write or change with `model_edit` runs straight away: the
+  connection for AI apps asks nobody to approve it (LightSim's own runner
+  and the sandbox are the safety). Save it with `model_edit` (`dry_run: false`), then
   run the case with `run_case`.
 - Help page: *Script API* in LightSim's Help.
