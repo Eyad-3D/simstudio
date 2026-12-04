@@ -1051,7 +1051,7 @@ impl<'m> Sundials<'m> {
         // y' at the consistent point
         // SAFETY: yp is our serial vector of n values.
         let yp = unsafe { slice(self.yp, n) };
-        crate::init::rates(pr.model(), &pr.jac, t, y, &pr.p, &pr.d, &pr.u, yp);
+        crate::init::rates(pr.model(), &pr.jac, t, y, &pr.p, &pr.d, &pr.u, yp, &mut pr.work);
         // SAFETY: `mem` is a live IDA memory; y and yp are its vectors.
         unsafe {
             self.check(IDAReInit(self.mem, t, self.y, self.yp), "IDAReInit", t)?;
@@ -1118,6 +1118,7 @@ impl<'m> Sundials<'m> {
                         },
                         &self.info.y_nominal,
                         h,
+                        &mut pr.work,
                     );
                     self.check(IDASetInitStep(self.mem, h0), "IDASetInitStep", t)?;
                 }
@@ -1627,7 +1628,17 @@ impl Integrator for Sundials<'_> {
                 let h0 = if h_next > 0.0 {
                     let pr = &mut *self.prob;
                     let mut yp = vec![0.0; self.n];
-                    crate::init::rates(pr.model(), &pr.jac, t, y, &pr.p, &pr.d, &pr.u, &mut yp);
+                    crate::init::rates(
+                        pr.model(),
+                        &pr.jac,
+                        t,
+                        y,
+                        &pr.p,
+                        &pr.d,
+                        &pr.u,
+                        &mut yp,
+                        &mut pr.work,
+                    );
                     crate::init::first_step(
                         pr.model(),
                         t,
@@ -1643,6 +1654,7 @@ impl Integrator for Sundials<'_> {
                         },
                         &self.info.y_nominal,
                         h_next,
+                        &mut pr.work,
                     )
                 } else {
                     0.0
