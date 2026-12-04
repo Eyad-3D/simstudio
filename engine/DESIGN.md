@@ -3441,6 +3441,29 @@ round).**
   tested, as before 19 November 2026. The run report's `worst_local`
   covers every entry of y, so with the dummy derivatives out it can be
   far above 1 on them.
+* *Measured and rejected: a state's rate out of the test* (3 December
+  2026). With the dummy derivatives out, the hybrid UDDS's step is set by
+  the error estimate of `el_vehicle.acc` (85 % of its steps), the
+  Vehicle's declared acceleration `acc = der(v)`: an iteration variable a
+  state's rate is assigned from alone (`der(x) := z`), the same kind as a
+  dummy derivative, but not one index reduction made. Left out by that
+  rule (on every example it takes out `el_vehicle.acc` and nothing else),
+  the UDDS ran 19.25 → 16.66 s (1 649 302 → 1 317 737 steps) and the
+  golden record's worst closure was 1.433e-9; but the books lose their
+  mark on a heavy car: the 6000 kg BEV's WLTC (`lsim-project/tests/
+  driver.rs`, *the heavy cars that stormed*) closes to 1.748e-9 against
+  5.30e-10 tested (the mark 1.5e-9), and an energy figure leaves its
+  solver-step integral by 1.42e-6 against the 1e-6 the backend's
+  `test_precision.py` holds it to. Leaving the gearbox's `tau_x` out too
+  (an iteration variable in an inertia's balance beside a dummy
+  derivative, `J_in·der(w_in) = −τ_in − τ_x`; the hybrid's only) halved
+  the UDDS's steps again (691 373) and moved the hybrid's closures (the
+  highway 3.5e-12 → 1.9e-11). Both rejected: the step is limited by the
+  error estimate of `el_vehicle.acc`, and taking it out of the test costs
+  the books their mark on a heavy car. The golden record's worst closure
+  is 1.467e-9 already, so any change that only lengthens the steps meets
+  the same mark on some car; longer steps need the books to close
+  independently of the step first.
 * *Rigid engagements: the impulse projection* (`lsim-solve/src/run/
   impulse.rs`). Only a part's declared engagement starts one
   (`EngagementDecl { changes }`: the library's gearbox and a gear whose
