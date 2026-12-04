@@ -895,7 +895,7 @@ pub fn fast_output(
     let flat = &model.prepared.flat;
     let param =
         |name: &str| flat.find_param(name).and_then(|id| params.get(id.0 as usize).copied());
-    let figures = figures_with(project, rep, &param, &result);
+    let figures = figures_with(project, rep, &param, &result, None);
     Ok(RunOutput {
         result,
         figures,
@@ -1286,7 +1286,9 @@ pub fn run(
         let flat = &built.model.prepared.flat;
         let param =
             |name: &str| flat.find_param(name).and_then(|id| last.get(id.0 as usize).copied());
-        let figures = figures_with(&built.project, &built.rep, &param, &result);
+        // (a run made again to its finish and not stopped ends at it)
+        let finish = t_fin.filter(|_| reran && result.report.stopped.is_none());
+        let figures = figures_with(&built.project, &built.rep, &param, &result, finish);
         Ok(RunOutput {
             result,
             figures,

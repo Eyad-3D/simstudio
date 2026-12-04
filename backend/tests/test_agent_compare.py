@@ -44,7 +44,10 @@ do = "ok"
 for i, r in enumerate(rules):
     if r.get("model", model) == model and r.get("task", task) == task and used.get(str(i), 0) < r.get("times", 1e9):
         used[str(i)] = used.get(str(i), 0) + 1; do = r["do"]; break
-json.dump(used, open(state, "w"))
+# (written whole, then moved into place: with --jobs the tries run side by side, and one
+# that read the file while another had just emptied it to write ended before its init event)
+with open(f"{state}.{os.getpid()}", "w") as f: json.dump(used, f)
+os.replace(f"{state}.{os.getpid()}", state)
 log = {"t0": time.time(), "task": task, "model": model, "effort": effort, "do": do,
        "budget": opt("--max-budget-usd"), "partial": "--include-partial-messages" in args,
        "keys": sorted(k for k in os.environ if k.startswith(("ANTHROPIC_", "CLAUDE_CODE_USE_")))}

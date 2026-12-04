@@ -627,14 +627,16 @@ pub fn run_case_with(
         r.map_err(|e| e.to_string())
     };
     let mut result = go(run.duration)?;
+    let mut finish = None;
     if let Some(tm) = &run.timing {
         let t_fin = result.channel(&tm.t_finish).and_then(|c| c.last().copied()).unwrap_or(-1.0);
         if t_fin > 0.0 && t_fin < run.duration {
             result = go(t_fin)?;
+            finish = Some(t_fin);
         }
     }
     let run_seconds = t1.elapsed().as_secs_f64();
-    let figures = figures(project, &rep, &model, &result);
+    let figures = figures(project, &rep, &model, &result, finish);
     let scripts = scripts.into_inner();
     Ok(CaseRun { report: rep, result, figures, build_seconds, run_seconds, scripts })
 }
@@ -744,9 +746,18 @@ fn cycle_phases(cycle: &str) -> Vec<(String, f64, f64)> {
 }
 
 /// The summary figures by today's definitions (`core.py`, `labfig.py`,
-/// `verdict.py`), from the new engine's channels.
-pub fn figures(project: &Value, rep: &ImportReport, model: &Model, res: &SimResult) -> Vec<Figure> {
-    figures_with(project, rep, &|name| model.param(name), res)
+/// `verdict.py`), from the new engine's channels. `finish`: the time an
+/// acceleration test's run was made again to and ended at, its first run's
+/// crossing of the finish ([`run_case`]), or `None`: the finish where the
+/// run made again does not cross the line itself.
+pub fn figures(
+    project: &Value,
+    rep: &ImportReport,
+    model: &Model,
+    res: &SimResult,
+    finish: Option<f64>,
+) -> Vec<Figure> {
+    figures_with(project, rep, &|name| model.param(name), res, finish)
 }
 
 /// [`figures`] for a model that is not a [`Model`] of this crate (the
@@ -757,6 +768,7 @@ pub fn figures_with(
     rep: &ImportReport,
     param: &dyn Fn(&str) -> Option<f64>,
     res: &SimResult,
+    finish: Option<f64>,
 ) -> Vec<Figure> {
     let mut out = vec![];
     let mut add = |key: String, label: String, value: f64, unit: &str| {
@@ -1157,8 +1169,21 @@ pub fn figures_with(
         }
     }
     if let Some(tm) = rep.run.timing.as_ref().filter(|t| t.figures) {
-        let (ts, tf) =
-            (last(res, &tm.t_start).unwrap_or(-1.0), last(res, &tm.t_finish).unwrap_or(-1.0));
+        // the finish as the app reads it (new_engine.py, verdict.py): where
+        // the run crosses the line, and a run made again to its first run's
+        // crossing that ends without crossing it ends on it (the app takes
+        // the trace's last distance as at least the line, `max(dist[-1],
+        // end_distance)`). That crossing is located to the root finding's
+        // precision, and the run made again reaches it with a last step of
+        // its own, so its distance there can fall a hair short of the line
+        // (75.29999982 m of 75.3 m) and its `when` not fire: read from the
+        // `when` alone, the finish's figures came and went with the last bits
+        // of the run
+        let ts = last(res, &tm.t_start).unwrap_or(-1.0);
+        let tf = match (last(res, &tm.t_finish).unwrap_or(-1.0), finish) {
+            (t, Some(end)) if t < 0.0 => end,
+            (t, _) => t,
+        };
         let d = tm.finish - tm.start_line;
         if ts >= 0.0 && tf >= 0.0 {
             add("accel_time_s".into(), format!("Time to {d} m"), tf - ts, "s");
