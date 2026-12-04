@@ -4,9 +4,10 @@ process and talks to it over stdin and stdout. It opens no network port.
 An agent works hands-off: the server never asks the user to confirm an
 action (the owner's decision, 1 November 2026). No prompt is sent to the AI
 app, and nothing a tool does waits on a person. Safety is by design instead
-(step 6): a run of a project with Script blocks or FMUs is refused, with the
-stable code ``sandbox_unavailable``, when the OS sandbox for them cannot be
-set up, and every edit it saves is recoverable from the project's backups:
+(step 6): a script LightSim runs itself cannot reach files or the network
+at all, a script that needs Python and every FMU run in the OS sandbox, and
+a run of a project with Script blocks or FMUs is refused, with the stable
+code ``sandbox_unavailable``, when that sandbox cannot be set up, and every edit it saves is recoverable from the project's backups:
 each is one step in the project's history (with its reason, the client and
 this connection's session), which the open app shows and undoes in one click.
 

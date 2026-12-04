@@ -104,8 +104,9 @@ export function AiConnectDialog() {
               <p className="text-[color:var(--ss-text-dim)]">
                 An AI assistant on this computer can open your LightSim projects, run their checks and simulations, and
                 read the results. It starts LightSim itself and talks to it directly, with no network connection. It
-                works hands-off: it does not ask you to confirm. It runs a project's Script blocks and FMUs in a
-                sandbox, or refuses the run when that sandbox cannot be set up, and an edit it saves is recoverable:
+                works hands-off: it does not ask you to confirm. A script LightSim runs itself cannot reach files or the
+                network at all; a script that needs Python, and every FMU, runs in a sandbox, and the run is refused
+                where that sandbox cannot be set up. An edit it saves is recoverable:
                 the open window shows it at once, and one click undoes it. See <b>AI access</b>.
               </p>
               {state?.warning && <p className="text-amber-600">{state.warning}</p>}

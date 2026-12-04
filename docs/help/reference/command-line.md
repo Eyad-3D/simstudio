@@ -72,14 +72,14 @@ The files' contents are described in
 
 **Script blocks and FMUs.** `run`, and the engine program's own `run`,
 work hands-off, as the connection for AI apps does
-([AI access](#ai-access)): a project's FMUs, and its Script blocks that
-need Python, run in an OS sandbox, with access to the project's folder
+([AI access](#ai-access)): a script LightSim runs itself cannot reach
+files or the network at all (see *Where a script runs* in the
+[Script API](script-api.md)); a script that needs Python, and every FMU,
+runs in an OS sandbox, with access to the project's folder
 only and the network held off — a Script can open no connection, and an
 FMU's native code is held off by the OS
-([Known issues](../../KNOWN-LIMITS.md) has the per-platform detail); a
-Script that LightSim's own runner runs needs no sandbox (see *Where a
-script runs* in the [Script API](script-api.md)). A script nobody approved
-runs with no **Run scripts** approval.
+([Known issues](../../KNOWN-LIMITS.md) has the per-platform detail). A
+script nobody approved runs with no **Run scripts** approval.
 Where the sandbox a run needs cannot be set up, the run is refused with the code
 `sandbox_unavailable`. The tool cannot tell an AI agent from a person,
 and an agent must never wait on a person, so this holds for every run.
@@ -135,15 +135,15 @@ owner's decision, 1 November 2026). What an AI app can do once access is on:
 
 - **Read** an allowed project, check it, and read its results. LightSim
   asks you nothing.
-- **Run** a case. A run stops after 300 s. A project's Script blocks run
-  on LightSim's own Script runner, which cannot reach a file or the
-  network; its FMUs, and a Script that needs Python, run in an OS sandbox:
-  access to the project's folder only, and no network — a Script can open
-  none, and an FMU's native code is held off by the OS
-  ([Known issues](../../KNOWN-LIMITS.md) has the per-platform detail; on
-  Windows the sandbox is an AppContainer). When that sandbox cannot be set
-  up — on Linux older than 5.13, or on a Windows computer that cannot make
-  the AppContainer — a run that needs it is refused with the code
+- **Run** a case. A run stops after 300 s. A script LightSim runs itself
+  cannot reach files or the network at all; a script that needs Python,
+  and every FMU, runs in an OS sandbox: access to the project's folder
+  only, and no network — a Script can open none, and an FMU's native code
+  is held off by the OS ([Known issues](../../KNOWN-LIMITS.md) has the
+  per-platform detail; on Windows the sandbox is an AppContainer). When
+  that sandbox cannot be set up — on Linux older than 5.13, or on a
+  Windows computer that cannot make the AppContainer — a run of a project
+  with Script blocks or FMUs is refused with the code
   `sandbox_unavailable` rather than run less safely. The trust list above
   plays no part, and a brand-new script the assistant writes runs without
   the app's **Run scripts** approval — the runner and the sandbox are the

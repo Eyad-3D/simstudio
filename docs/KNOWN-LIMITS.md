@@ -1507,7 +1507,8 @@ SUNDIALS' own examples, transcribed from their C code
     later. Where the AppContainer cannot be set up, a run with a script
     that needs Python is refused with the code `sandbox_unavailable` and
     the name of the script; a run whose scripts all run on LightSim's own
-    runner needs no sandbox.
+    runner needs no sandbox (but the AI connection refuses any project with
+    Script blocks there: see *AI apps work hands-off* below).
   - *Linux 5.13 or newer:* the system stops the process from opening any
     file and starting programs; from Linux 6.7 on, also from making or
     accepting TCP connections. Not blocked: other network traffic (UDP),
@@ -1717,10 +1718,10 @@ SUNDIALS' own examples, transcribed from their C code
 - **AI apps work hands-off; the trust list is not used.**
   The connection for AI apps (the MCP server) never asks you to confirm (the
   owner's decision, 1 November 2026): it reads, checks, runs a project and
-  saves an edit with no question. Safety is by design instead. A Script
-  that LightSim's own runner runs reaches no file and no network (the
-  *Scripts* entry above). It runs a project's FMUs, and its Script blocks
-  that need Python, in an OS sandbox — file access to the
+  saves an edit with no question. Safety is by design instead. A script
+  LightSim runs itself cannot reach files or the network at all (the
+  *Scripts* entry above); a script that needs Python, and every FMU, runs
+  in an OS sandbox — file access to the
   project's folder only, and the network held off as the *Scripts* and *FMU*
   entries above set out (a Script can open no connection at all; an FMU's
   native code is stopped by the OS, which on Linux blocks TCP from kernel 6.7
@@ -1735,8 +1736,11 @@ SUNDIALS' own examples, transcribed from their C code
   that holds many packages (about 4 s each with 19 000 files), and runs at
   once set theirs up one after another. When that sandbox
   cannot be set up (Linux older than 5.13, or a Windows computer that cannot
-  make the AppContainer) a run that needs it is refused with the code
-  `sandbox_unavailable` rather than run less safely.
+  make the AppContainer) a run of a project with Script blocks or FMUs is
+  refused with the code `sandbox_unavailable` rather than run less safely:
+  the connection checks before such a run, so it refuses one there even
+  when its scripts need no Python (on Windows that check starts an
+  AppContainer once, the first time the connection runs such a project).
   An edit it saves is recoverable (the previous version kept as a backup, an
   example saved as a new project). Each edit it saves to a project, and each
   `lightsim edit`, is one step in the project's history: the open LightSim

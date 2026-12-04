@@ -291,8 +291,12 @@ line's is strict, as before. `LIGHTSIM_STRICT_SANDBOX=0` keeps its meaning
 (the app's rules for a person on the command line, which on Windows now
 include the AppContainer for a script that needs Python). A run whose
 scripts are all in the subset starts no worker, sets up no AppContainer and
-needs no sandbox: an agent's run on a machine without one now runs such
-scripts instead of being refused.
+needs no sandbox: a command-line run of such scripts on a machine without
+one now goes through instead of being refused. The AI connection checks
+before any run of a project with Script blocks or FMUs
+(`Tools.check_run_allowed`), so there it still refuses such a project
+where the sandbox cannot be set up, and on Windows that check starts an
+AppContainer once, the first time a server process runs such a project.
 
 **Limits.** The runner holds 2 s a call and 512 MB from inside; past either
 it leaves the script to the worker, whose own limits then fail the run in

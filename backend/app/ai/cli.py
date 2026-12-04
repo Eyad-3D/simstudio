@@ -46,7 +46,8 @@ def _serve(args: argparse.Namespace) -> int:
         # no longer reads a trust list. Accept and ignore the old flag so a
         # connection set up with it still starts; its config can drop it.
         print("Note: --trust-scripts is no longer needed and is ignored "
-              "(the connection now runs scripts in the OS sandbox). You can remove it.",
+              "(the connection runs scripts with no approval, on LightSim's own runner or "
+              "in the OS sandbox). You can remove it.",
               file=sys.stderr)
     print(f"LightSim MCP server: projects in {engine.user_folder}"
           + (f", also {', '.join(map(str, engine.allowed_folders))}" if engine.allowed_folders else ""),

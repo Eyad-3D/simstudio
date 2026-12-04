@@ -98,8 +98,9 @@ it("shows a refusal and the settings as they are", async () => {
 });
 
 // The page says what the connection does today (AI-01, step 6): an agent works
-// hands-off — the connection never asks to confirm; a Script/FMU run goes in an
-// OS sandbox or is refused with a stable code; an edit is saved and
+// hands-off — the connection never asks to confirm; a script LightSim runs
+// itself reaches no file or network, one that needs Python and every FMU go in
+// an OS sandbox, or the run is refused with a stable code; an edit is saved and
 // recoverable; it does not read the trust list, which belongs to the Python
 // package. backend/tests/test_ai_claims.py holds the same facts against the
 // code and the help pages.
@@ -112,13 +113,14 @@ it("says what the connection for AI apps does today", async () => {
   expect(text).toContain(
     "Saving an edit: saved straight away. An example is saved as a new project, and the previous version is kept as a backup, so the change can be undone.",
   );
+  expect(text).toContain("a script LightSim runs itself cannot reach files or the network at all");
   expect(text).toContain(
-    "it runs in an OS sandbox with access to the project's folder only, and no network — a Script can open none, and an FMU's native code is held off by the OS",
+    "a script that needs Python, and every FMU, runs in an OS sandbox with access to the project's folder only, and no network — a Script can open none, and an FMU's native code is held off by the OS",
   );
-  expect(text).toContain("the run is refused with the code sandbox_unavailable rather than run less safely");
   expect(text).toContain(
-    "A brand-new script an assistant writes runs in that sandbox straight away, with no Run scripts approval",
+    "a run of a project with Script blocks or FMUs is refused with the code sandbox_unavailable rather than run less safely",
   );
+  expect(text).toContain("A brand-new script an assistant writes runs straight away, with no Run scripts approval");
   expect(text).toContain("A run you start yourself in LightSim still asks you to approve new script code");
   expect(text).toContain("Only Python code that uses lightsim.ai_access.AgentSession reads it");
   expect(text).toContain("The connection for AI apps does not read this list.");

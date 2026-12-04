@@ -8,8 +8,9 @@ folders, the examples, the run time cap and the organisation's policy,
 and keeps a project marked "noAi" out of sight; it does **not** read the
 trust list (``trustedScripts``). The MCP connection works hands-off (the
 owner's decision, 1 November 2026): it never asks the user to confirm, and
-instead runs a project's Script blocks and FMUs in an OS sandbox — or
-refuses the run when that sandbox cannot be set up — and keeps every edit
+instead a script LightSim runs itself cannot reach files or the network at
+all, a script that needs Python and every FMU run in an OS sandbox, and the
+run is refused when that sandbox cannot be set up; it keeps every edit
 it saves recoverable from the project's backups (docs/KNOWN-LIMITS.md).
 Plain ``import lightsim`` and ``lightsim run`` read none of it. The
 read-only and destructive hints an AI app shows are only hints. What the
