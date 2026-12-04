@@ -2128,6 +2128,32 @@ fade's top moves the torque by the difference); one recuperating more weakly
 than its drag as it passes the top (the event moves its electrical power by
 what it fed back). Neither is in the examples.
 
+## A braking search stops at no deceleration (4 December 2026)
+
+A lap's braking search stepped toward less braking by doubling to -A_MAX
+and, at a corner's entry, stepped over the band the corner leaves for
+braking (no deceleration to about 1 m/s², the tyres' grip mostly used
+sideways), found nothing and let the lap coast there. Below no deceleration
+no braking search answers (the study in the lap speed report: not one on the
+FS laps), so the search stops there (`Car::root`'s `low`; the acceleration
+and coasting searches keep -A_MAX) and finds the band's edge, a tyre at its
+grip (`a_braking_search_finds_the_band_a_corner_entry_leaves`: 0.96 m/s² at
+10.97 m/s on 0.125 1/m, the rear axle's; nothing before). The FS laps 1.2e-4
+to 1.6e-4 faster, the energy per lap up to 8.1e-4 higher with them; stored
+results and the Help's quoted figures re-recorded (tests/golden/CHANGES.md).
+The FS endurance 5.56 s against 6.79 s (least of five, each side its own
+module): the failed probes toward -A_MAX are gone.
+
+Known and open, not built:
+
+- **A search unanswered at no deceleration** still coasts: on the autocross
+  24 of the 268 braking searches that find nothing have no answer at d = 0
+  itself (the point solver fails there); a walk to it might answer them.
+- **A band wholly above zero** between two probes with negative margins
+  could still be stepped over: the other 244 of the 268 found a negative
+  margin at d = 0, and their smallest braking probe was 0.62 m/s² (median),
+  so such a band is unlikely there but not excluded.
+
 ## The laps' speed: the same results, less work (4 December 2026)
 
 From the lap speed plan (lap-speed-plan.md: where an FS endurance's 10 s

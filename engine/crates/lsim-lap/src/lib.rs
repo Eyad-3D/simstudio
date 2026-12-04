@@ -731,10 +731,17 @@ impl<'a> Car<'a> {
     }
 
     /// The root of a margin `f` in `x` (≥ 0 inside, falling as `x` grows):
-    /// bracketed from `guess`, widening by A_STEP and doubling within
-    /// ±A_MAX, then regula falsi with Illinois' step, bisecting where the
-    /// model has no answer; returns the last `x` inside and its site, or
-    /// None where no `x` down to -A_MAX is inside.
+    /// bracketed from `guess`, widening by A_STEP and doubling up to A_MAX
+    /// and down to `low`, then regula falsi with Illinois' step, bisecting
+    /// where the model has no answer; returns the last `x` inside and its
+    /// site, or None where no `x` down to `low` is inside.
+    ///
+    /// A braking search's `low` is no deceleration ([`Self::decel`]): below
+    /// it the car would have to speed up, where no braking margin is inside
+    /// (the FS laps: not one braking search answered there), and doubling on
+    /// toward -A_MAX stepped over the band a corner leaves for braking (at
+    /// its entry, most of the grip used sideways: 0 to about 1 m/s²), so the
+    /// search found nothing and the car coasted where it could brake.
     ///
     /// A probe the solver does not reach from the last answer is no edge
     /// yet: the bracket's outside end is walked to ([`PointSolver::walks`]),
@@ -747,17 +754,18 @@ impl<'a> Car<'a> {
         &mut self,
         f: &mut dyn FnMut(&mut Self, f64) -> (f64, Option<usize>),
         guess: f64,
+        low: f64,
     ) -> Option<(f64, Option<usize>)> {
-        let g = guess.clamp(-A_MAX, A_MAX);
+        let g = guess.clamp(low, A_MAX);
         self.s.walks = false;
         let (fg, sg) = f(self, g);
         let start_unanswered = self.unanswered;
-        let mut r = self.bracketed(f, g, fg, sg);
+        let mut r = self.bracketed(f, g, fg, sg, low);
         if r.is_none() && start_unanswered {
             self.s.walks = true;
             let (fg, sg) = f(self, g);
             if fg >= 0.0 {
-                r = self.bracketed(f, g, fg, sg);
+                r = self.bracketed(f, g, fg, sg, low);
             }
         }
         self.s.walks = true;
@@ -772,6 +780,7 @@ impl<'a> Car<'a> {
         g: f64,
         fg: f64,
         sg: Option<usize>,
+        low: f64,
     ) -> Option<(f64, Option<usize>)> {
         let (mut lo, mut flo, mut site, mut hi, mut fhi): (f64, f64, _, f64, f64);
         let mut step = A_STEP;
@@ -795,7 +804,7 @@ impl<'a> Car<'a> {
             (hi, fhi) = (g, fg);
             let mut unanswered = self.unanswered;
             loop {
-                let x = (hi - step).max(-A_MAX);
+                let x = (hi - step).max(low);
                 let (fx, sx) = f(self, x);
                 if fx >= 0.0 {
                     (lo, flo, site) = (x, fx, sx);
@@ -803,14 +812,14 @@ impl<'a> Car<'a> {
                     if unanswered {
                         let (fh, sh) = f(self, hi);
                         if fh >= 0.0 {
-                            return self.bracketed(f, hi, fh, sh);
+                            return self.bracketed(f, hi, fh, sh, low);
                         }
                         fhi = fh;
                     }
                     break;
                 }
                 (hi, fhi, unanswered) = (x, fx, self.unanswered);
-                if x <= -A_MAX {
+                if x <= low {
                     return None;
                 }
                 step *= 2.0;
@@ -872,7 +881,7 @@ impl<'a> Car<'a> {
     /// The most acceleration at speed `v` and what limits it.
     fn accel(&mut self, kappa: f64, sin_t: f64, v: f64) -> (f64, Code, Cause) {
         let mut f = |car: &mut Self, a: f64| car.drive(v, a, kappa, sin_t);
-        let Some((a, site)) = self.root(&mut f, self.guess[0]) else {
+        let Some((a, site)) = self.root(&mut f, self.guess[0], -A_MAX) else {
             // no drive inside the grip the corner leaves: it coasts
             return (self.coast(kappa, sin_t, v), Code::Corner, Cause::None);
         };
@@ -903,7 +912,8 @@ impl<'a> Car<'a> {
     /// The most deceleration at speed `v` (positive) and what limits it.
     fn decel(&mut self, kappa: f64, sin_t: f64, v: f64) -> (f64, Cause) {
         let mut f = |car: &mut Self, d: f64| car.brake(v, -d, kappa, sin_t);
-        let Some((d, site)) = self.root(&mut f, self.guess[1]) else {
+        // (down to no deceleration: [`Self::root`])
+        let Some((d, site)) = self.root(&mut f, self.guess[1], 0.0) else {
             // no braking inside the grip the corner leaves: the road load alone
             return (-self.coast(kappa, sin_t, v), Cause::None);
         };
@@ -927,7 +937,7 @@ impl<'a> Car<'a> {
                 None => (-1.0, None),
             }
         };
-        let a = self.root(&mut f, self.guess[2]).map_or(-A_MAX, |r| r.0);
+        let a = self.root(&mut f, self.guess[2], -A_MAX).map_or(-A_MAX, |r| r.0);
         self.guess[2] = a;
         a
     }
@@ -1764,6 +1774,29 @@ mod tests {
                 }
             }
         }
+    }
+
+    /// At a corner's entry (10.97 m/s on 0.125 1/m, the FS autocross), with
+    /// most of the grip used sideways, the car can still brake a little:
+    /// its braking margin is inside only from no deceleration to about
+    /// 0.96 m/s², the rear wheels at their grip there. A braking search from
+    /// the straight's deceleration (5.22 m/s², above that band) steps down
+    /// toward less braking; doubling on to -A_MAX it stepped over the band
+    /// (1.72 to -2.28 m/s²) and found nothing, and the lap coasted there.
+    /// Stopped at no deceleration it finds the band's edge.
+    #[test]
+    fn a_braking_search_finds_the_band_a_corner_entry_leaves() {
+        let (model, parts) = fs_car();
+        let mut car = Car::new(&model, &model.info.params, &parts, 0.0, None, 0.0).unwrap();
+        let (v, kappa) = (10.9726, 0.125);
+        let mut f = |car: &mut Car, d: f64| car.brake(v, -d, kappa, 0.0);
+        assert!(car.root(&mut f, 5.22, -A_MAX).is_none(), "doubling to -A_MAX finds the band");
+        car.guess[1] = 5.22;
+        let (d, cause) = car.decel(kappa, 0.0, v);
+        assert!((d - 0.96).abs() < 0.01, "{d} m/s²");
+        assert_eq!(cause, Cause::RearAxle);
+        assert!(car.brake(v, -(d - 1e-3), kappa, 0.0).0 >= 0.0, "inside just below the edge");
+        assert!(car.brake(v, -(d + 1e-3), kappa, 0.0).0 < 0.0, "outside just above it");
     }
 
     /// From rest on the level the driven rear tyres hold the car; at speed
