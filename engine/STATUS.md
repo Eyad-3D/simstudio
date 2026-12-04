@@ -2128,6 +2128,32 @@ fade's top moves the torque by the difference); one recuperating more weakly
 than its drag as it passes the top (the event moves its electrical power by
 what it fed back). Neither is in the examples.
 
+## The laps' speed: the same results, less work (4 December 2026)
+
+From the lap speed plan (lap-speed-plan.md: where an FS endurance's 10 s
+go, measured). Built, the results the same to the last digit (golden 0
+differences, update_stored no row, every value of every example's whole
+result the same):
+
+- **The point solver refreshes ∂g/∂z from one coloured Jacobian sweep**
+  (e09bc878) instead of one directional product per iteration variable: a
+  fifth of an endurance's instructions; about 1.5 s.
+- **A lap's channels are thinned to its stored points all at once**
+  (8bd86880, new_lap.thin with NumPy, each channel's operations in the
+  original's order; a channel with a NaN the original way; a test compares
+  the two to the bit); about 0.5 s.
+- **The energy pass's integrated quantities are compiled** (54221d6f) as the
+  time-domain books are; about 0.35 s.
+
+Measured and dropped: the pass's recording loop without its bounds checks
+(a fifth of its own instructions, not measurable on the endurance: 6.844 s
+against 6.874 s). Not built: the braking search's stepping (variant B moves
+stored figures in their last digits; variant A, which stops it at no
+deceleration, is being studied: a braking search answers at a forward
+acceleration today). The 1.5 s mark needs a lap's profile reused where the
+battery cannot change it and books that close independently of the energy
+pass's step, both design items.
+
 ## The hybrid's speed: table reads and restarts (3 December 2026)
 
 From the diagnosis of the same day (the hybrid's UDDS at 62 times real time:
