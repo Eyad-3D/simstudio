@@ -50,6 +50,7 @@ import dataclasses
 import math
 import os
 import re
+import sys
 import threading
 import time
 from pathlib import Path
@@ -78,7 +79,8 @@ from .runtime import (
     motor_max_rpm,
     usable_energy_left_wh,
 )
-from .sandbox import STRICT, ScriptSandbox, ScriptSpec, why_no_strict_sandbox
+from .sandbox import SANDBOX_UNAVAILABLE, STRICT, ScriptSandbox, ScriptSpec, why_no_strict_sandbox
+from .scripting import ScriptError, check_script
 from .verdict import (
     TRACE_STEP_S,
     Trace,
@@ -544,6 +546,14 @@ _GEARS = ("mech.shaft", "mech.final_drive", "mech.gearbox", "mech.differential",
           "mech.transfer_case")
 
 
+# A Script block the engine's runner leaves to Python runs in the OS
+# sandbox in every run here, a person's too: on Windows, an AppContainer
+# with no network and none of the person's files (sandbox.py, win_sandbox.py).
+# Elsewhere a person's run keeps the worker's own confinement, and an
+# agent's run (STRICT) is confined everywhere.
+WORKER_CONFINED = sys.platform == "win32"
+
+
 def run_new(project: Project, case_id: str, emit: Optional[EmitFn] = None,
             control: Optional[ControlFn] = None, edits: list[LiveEdit] = (),
             options: Optional[dict] = None, totals: Optional[dict] = None) -> SimResult:
@@ -616,8 +626,11 @@ def run_new(project: Project, case_id: str, emit: Optional[EmitFn] = None,
     live = _Live(shipped, case, model, built, emit, control, texts) if emit or control else None
 
     def go(**more):
-        return live.drive(lambda **c: built.simulate(**kw, **more, **c)) if live else \
-            built.simulate(**kw, **more)
+        if live is None:
+            return built.simulate(**kw, **more)
+        if live.given:  # (a run started again: the edits the first took, at their times)
+            more["edits"] = [*kw.get("edits", []), *live.given]
+        return live.drive(lambda **c: built.simulate(**{**kw, **more}, **c))
     specs = [
         ScriptSpec(
             el_id=el_id,
@@ -630,46 +643,88 @@ def run_new(project: Project, case_id: str, emit: Optional[EmitFn] = None,
         for el_id in model.signal_blocks if model.cdef_of[el_id].id == "signal.script"
     ]
     dropped: dict[tuple[str, str], str] = {}  # (Script, key): today's warning, once
+
+    def drop(el_id: str, key: str) -> None:  # (the engine takes only a Script's ports)
+        dropped.setdefault((el_id, key), (
+            f"Script '{model.elements[el_id].label}' returned '{key}' which is not one of its "
+            f"output ports — value dropped."))
     # A strict agent run (STRICT set by app/ai and the command line) runs its
-    # Script blocks and FMUs OS-confined, as on today's engine: the sandboxes
-    # refuse when they cannot confine, and the sandbox, not a per-user
-    # approval, is the safety. A person's run leaves STRICT False.
+    # FMUs, and its Script blocks that need the worker, OS-confined: the
+    # sandboxes refuse when they cannot confine, and the sandbox, not a
+    # per-user approval, is the safety. A person's run leaves STRICT False.
     confined = STRICT.get()
     fmus = [el_id for el_id in model.signal_blocks if model.cdef_of[el_id].id == FMU_COMPONENT]
-    if confined and (specs or fmus) and (why := why_no_strict_sandbox()):  # (as today's: no worker)
+    if confined and fmus and (why := why_no_strict_sandbox()):  # (as today's: no worker)
         return SimResult(caseId=case_id, status="failed", channels=[],
                          messages=[SimMessage(level="error", text=why)])
+    # Each Script block runs on the engine's own runner of a subset of Python
+    # (it reaches nothing outside the script and gives the worker's results
+    # to the bit), and one the runner leaves to Python, at its start or at a
+    # call part-way (the run then started again), in the worker: OS-confined
+    # on Windows in every run, an AppContainer with no network and none of the
+    # person's files, and as before elsewhere (docs/SCRIPT-RUNNER-DECISION.md,
+    # the owner's B + D, 3 December 2026). Part -> the runner's words.
+    in_worker: dict[str, str] = {}
     with contextlib.ExitStack() as workers:
         def make_hosts():  # (a Script's and an FMU's state is their run's own)
             hosts = {}
             if specs:
-                # the same checks as today's engine: only approved code runs (a
-                # strict run: the OS sandbox instead), and it runs in the locked-down
-                # worker process (script_trust.py, sandbox.py); the engine's own
-                # Script runner is not used from the app until the owner has decided
-                # it may replace the worker (native_scripts=False)
+                # the same checks as today's engine, before either runner: only
+                # approved code runs (a strict run: the OS sandbox instead,
+                # script_trust.py), and only code that passes the check of
+                # Data Checks (scripting.check_script, which the worker makes)
                 if not confined:
                     try:
                         script_trust.check([(sp.label, sp.code) for sp in specs])
                     except script_trust.ScriptsNotApproved as e:  # as today's engine says it
                         return SimResult(caseId=case_id, status="failed", channels=[],
                                          messages=[SimMessage(level="error", text=str(e))])
-                sandbox = workers.enter_context(ScriptSandbox(specs, strict=confined))
+                for k, sp in enumerate(specs):
+                    try:
+                        check_script(sp.code, sp.label)
+                    except ScriptError:
+                        if k == 0:  # (the worker's first error: it checks them in this order)
+                            raise
+                        # (one before it may fail in the worker first): all of them there
+                        in_worker.update({s.el_id: "" for s in specs if s.el_id not in in_worker})
+                        break
+                hosts.update(native_scripts=True, dropped=drop)
+                if worker := [sp for sp in specs if sp.el_id in in_worker]:
+                    strict = confined or WORKER_CONFINED
+                    if strict and (why := why_no_strict_sandbox()):
+                        if not confined:  # (the gate's words are an agent's)
+                            sp = worker[0]
+                            why = (f"Script '{sp.label}' uses Python that LightSim does not run "
+                                   f"itself{_outside_words(in_worker[sp.el_id])}, so it runs in "
+                                   f"the Windows sandbox, an AppContainer with no network and no "
+                                   f"access to your files, which could not be set up on this "
+                                   f"computer. The run is refused rather than run less safely "
+                                   f"[{SANDBOX_UNAVAILABLE}]. Keep the script to what LightSim runs "
+                                   f"itself (Help: Script blocks), or ask whoever looks after this "
+                                   f"computer whether Windows app containers are turned off.")
+                        return SimResult(caseId=case_id, status="failed", channels=[],
+                                         messages=[SimMessage(level="error", text=why)])
+                    sandbox = workers.enter_context(ScriptSandbox(worker, strict=strict))
+                    last = [0.0]  # the time of the worker's last call
 
-                def runner(spec: ScriptSpec):
-                    ports = {p.id for p in model.elements[spec.el_id].dynamicPorts or []
-                             if p.direction == "output"}
+                    def runner(spec: ScriptSpec):
+                        ports = {p.id for p in model.elements[spec.el_id].dynamicPorts or []
+                                 if p.direction == "output"}
 
-                    def step_fn(t, dt, inputs):
-                        outs = sandbox.run(spec.el_id, spec.label, t, dt, dict(inputs), spec.params)
-                        for key in outs or {}:  # (the engine takes only its ports, as today's does)
-                            if key not in ports:
-                                dropped.setdefault((spec.el_id, key), (
-                                    f"Script '{spec.label}' returned '{key}' which is not one of its "
-                                    f"output ports — value dropped."))
-                        return outs
-                    return step_fn
-                hosts.update(scripts={sp.el_id: runner(sp) for sp in specs}, native_scripts=False)
+                        def step_fn(t, dt, inputs):
+                            if t == 0.0 and last[0] > 0.0:
+                                # the engine runs the case again from its start (an
+                                # acceleration test to its finish): its scripts start
+                                # afresh, as on the engine's runner
+                                sandbox.restart()
+                            last[0] = t
+                            outs = sandbox.run(spec.el_id, spec.label, t, dt, dict(inputs), spec.params)
+                            for key in outs or {}:
+                                if key not in ports:
+                                    drop(spec.el_id, key)
+                            return outs
+                        return step_fn
+                    hosts["scripts"] = {sp.el_id: runner(sp) for sp in worker}
             if fmus:
                 try:
                     hosts["fmus"] = {el_id: _fmu_host(model, el_id, workers) for el_id in fmus}
@@ -677,16 +732,27 @@ def run_new(project: Project, case_id: str, emit: Optional[EmitFn] = None,
                     return SimResult(caseId=case_id, status="failed", channels=[],
                                      messages=[SimMessage(level="error", text=t) for t in e.messages])
             return hosts
-        hosts = make_hosts()
-        if isinstance(hosts, SimResult):
-            return hosts
         failed = None
-        try:
-            run = go(**hosts)
-        except Exception as e:  # noqa: BLE001 — raised again unless it is a stop of the run
-            failed = _stopped(e, case, model, ctx, built)
-            if failed is None:
-                raise
+        while True:
+            hosts = make_hosts()
+            if isinstance(hosts, SimResult):
+                return hosts
+            try:
+                run = go(**hosts)
+                break
+            except Exception as e:  # noqa: BLE001 — raised again unless it is a stop of the run
+                if left := _left(e, in_worker):  # the run again, those parts in the worker
+                    in_worker.update(left)
+                    dropped.clear()
+                    workers.close()
+                    if live is not None:
+                        live.again()
+                    continue
+                failed = _stopped(e, case, model, ctx, built)
+                if failed is None:
+                    raise
+                break
+        if failed is not None:
             # the run again to its last output point before the stop: its trace
             # and figures up to there (a live run: with the edits it made)
             dt = float(opts.get("outputStep") or case.timeStep or 1.0)
@@ -708,6 +774,10 @@ def run_new(project: Project, case_id: str, emit: Optional[EmitFn] = None,
     result = _result(project, case, model, ctx, built, run, plan, lanes, laps_warning,
                      list(dropped.values()), stopped, [e for e in taken if not e.note], failed)
     result.messages += _notes(taken)
+    result.messages += [SimMessage(level="info", text=(
+        f"Script '{model.elements[el_id].label}' ran in Python, in a separate process"
+        f"{' inside the Windows sandbox' if WORKER_CONFINED else ''}: it uses what "
+        f"LightSim does not run itself{_outside_words(why)}.")) for el_id, why in in_worker.items() if why]
     if live is not None:  # (a table's note: a live edit is listed only with a number)
         told = {m.text for m in result.messages}
         result.messages += [SimMessage(level="info", text=t) for t in live.said if t not in told]
@@ -718,8 +788,35 @@ def run_new(project: Project, case_id: str, emit: Optional[EmitFn] = None,
     result.solverOptions = {"rtol": float(run.report["rtol"]), "atol": float(run.report["atol"]),
                             "outputStep": float(run.report["output_step"]), "traceStep": step}
     result.liveEdits = taken
+    # which ran each Script block: the engine's own runner, or the worker
+    result.scriptRunners = {sp.el_id: "worker" if sp.el_id in in_worker else "engine"
+                            for sp in specs} or None
     _refresh_status(result)
     return result
+
+
+def _left(e: Exception, in_worker: dict[str, str]) -> dict[str, str]:
+    """The Script parts the engine's runner left to Python, by the run's
+    failure: outside its subset (at the start or part-way) or failing as
+    the script starts (the worker then says it in its own words), each
+    with the runner's words; {} for any other failure."""
+    try:
+        from lightsim_engine import ModelError as EngineError
+    except ImportError:
+        return {}
+    if not isinstance(e, EngineError):
+        return {}
+    return {part: str(d.get("message", "")) for d in getattr(e, "diagnostics", None) or []
+            if d.get("code") == "RUN-SCRIPT" for part in d.get("parts") or []
+            if part not in in_worker}
+
+
+def _outside_words(why: str) -> str:
+    """What the engine's runner said it does not run, for a message after
+    the Script's name: " (line 3: the attribute '.sin')", or "" when it
+    said nothing."""
+    why = re.sub(r"^Script '[^']*'[,:] ", "", why).removesuffix(" is outside what runs without Python")
+    return f" ({why})" if why else ""
 
 
 def _made(taken: list[tuple], report_edits: list, model) -> list[LiveEdit]:
@@ -949,6 +1046,23 @@ class _Live:
         # rule over the points, against the vehicle's
         self.driven: Optional[tuple[int, int]] = None  # (target km/h, distance km) in a point
         self.cycle_m, self.last = 0.0, None
+        # a run started again (again): the time of the last point shown, its
+        # edits held until the run is back there, and a Stop asked meanwhile
+        self.t0: Optional[float] = None
+        self.shown = self.upto = -math.inf
+        self.held, self.stop = [], False
+
+    def again(self) -> None:
+        """The run starts again from its start (a Script left the engine's
+        runner part-way, run_new): a control of its own; the points shown
+        already are not shown again, nor paced again, and an edit or a Stop
+        asked meanwhile waits until the run is back where the view is (the
+        edits it took are made again at their times: run_new's go)."""
+        import lightsim_engine
+
+        self.upto = self.shown
+        self.stop = self.stop or self.rc.cancelled
+        self.rc = lightsim_engine.RunControl(queue=LIVE_QUEUE if self.emit else 0)
 
     def drive(self, simulate):
         """Runs ``simulate(control=...)`` and returns its Run."""
@@ -961,18 +1075,29 @@ class _Live:
                 out["error"] = e
 
         worker = threading.Thread(target=work, name="lightsim-new-engine-run", daemon=True)
-        # the edits already waiting are made at t = 0: given to the model the
-        # run starts from (the run's control makes an edit from its next
-        # output time on, the first at 0.01 s)
-        self._read(start=True)
-        t0 = time.monotonic()
+        if self.t0 is None:
+            # the edits already waiting are made at t = 0: given to the model the
+            # run starts from (the run's control makes an edit from its next
+            # output time on, the first at 0.01 s)
+            self._read(start=True)
+            self.t0 = time.monotonic()
+        t0 = self.t0
         worker.start()
         try:
             while True:
                 got = self.rc.points(POLL_S)
                 for t, values in got:
+                    if t <= self.upto:  # (shown already)
+                        continue
                     self._pace(t, t0)
                     self._step(t, values)
+                    self.shown = t
+                if self.rc.t >= self.upto and (self.held or self.stop):  # back where it was
+                    held, self.held = self.held, []
+                    for msg in held:
+                        self._edit(str(msg.get("elementId")), str(msg.get("key")), msg.get("value"))
+                    if self.stop:
+                        self.rc.cancel()
                 self._read()
                 if not worker.is_alive() and not got:
                     break
@@ -1020,10 +1145,17 @@ class _Live:
 
     def _read(self, start: bool = False) -> None:
         for msg in self.control() if self.control else ():
+            back = start or self.rc.t >= self.upto  # (a run started again: back where it was)
             if msg.get("type") == "cancel":
-                self.rc.cancel()
+                if back:
+                    self.rc.cancel()
+                else:
+                    self.stop = True
             elif msg.get("type") == "set_param":
-                self._edit(str(msg.get("elementId")), str(msg.get("key")), msg.get("value"), start)
+                if back:
+                    self._edit(str(msg.get("elementId")), str(msg.get("key")), msg.get("value"), start)
+                else:
+                    self.held.append(msg)
 
     def _edit(self, el_id: str, key: str, value, start: bool = False) -> None:
         model = self.model

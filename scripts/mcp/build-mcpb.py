@@ -38,8 +38,10 @@ def manifest(version: str) -> dict:
             "Lets your AI assistant list your LightSim projects, outline a model, run its Data "
             "Checks and simulations, read back the key results and save its edits. It runs the "
             "LightSim installed on this computer, with no network connection, and works hands-off: "
-            "it never asks you to confirm. Instead it runs a project's Script blocks and FMUs in an "
-            "OS sandbox, or refuses the run when that sandbox cannot be set up, and an edit it "
+            "it never asks you to confirm. Instead: a script LightSim runs itself cannot reach files "
+            "or the network at all; a script that needs Python, and every FMU, runs in the "
+            "operating system's sandbox, and the run is refused where that sandbox cannot be set "
+            "up; and an edit it "
             "saves is recoverable from the project's backups, one step in the project's history "
             "that the open app shows and undoes in one click. " + VALIDATION_NOTE
         ),

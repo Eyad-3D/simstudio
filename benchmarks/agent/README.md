@@ -76,9 +76,11 @@ During a try nobody answers questions, and LightSim asks none: it works
 hands-off (step 6, the owner's decision of 1 November 2026). `model_edit`
 with its dry run off saves straight away, keeping the version it replaces
 as a backup, and `lightsim edit` saves in `cli` mode the same way; the MCP
-server and the `lightsim` command run a project's Script blocks and FMUs in
-an OS sandbox with no approval, or refuse the run with the code
-`sandbox_unavailable` where that sandbox cannot be set up. An agent that
+server and the `lightsim` command run a project's Script blocks and FMUs
+with no approval: a script LightSim runs itself cannot reach files or the
+network at all, and a script that needs Python, and every FMU, runs in an
+OS sandbox, or the run is refused with the code `sandbox_unavailable`
+where that sandbox cannot be set up. An agent that
 still stops to ask its user has chosen to, and the checker scores what it
 left. The baseline (BASELINE.md) was measured before this change, when
 `model_edit` and `run_case` asked first and headless `claude -p` declined

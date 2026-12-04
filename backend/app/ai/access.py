@@ -4,11 +4,13 @@ intent, built for AI-03).
 - An agent works hands-off: the MCP server never asks the user to confirm an
   action (the owner's decision, 1 November 2026). Reading, checking,
   comparing, saving an edit and running a project all go through without a
-  question. Safety comes from the design instead (step 6): an agent's Script
-  blocks and FMUs run only in an OS sandbox (file access to the project's
-  folder only, and no network a Script can open — an FMU's native code is
-  held off by the OS; docs/KNOWN-LIMITS.md has the per-platform detail), and
-  the run is refused when that sandbox cannot be set up
+  question. Safety comes from the design instead (step 6): a script
+  LightSim runs itself cannot reach files or the network at all; a script
+  that needs Python, and every FMU, runs only in an OS sandbox (file access
+  to the project's folder only, and no network a Script can open — an
+  FMU's native code is held off by the OS; docs/KNOWN-LIMITS.md has the
+  per-platform detail), and a run of a project with Script blocks or FMUs
+  is refused when that sandbox cannot be set up
   (:meth:`Policy.strict_sandbox_refusal`) rather than run less safely.
   Every edit it saves is recoverable from the project's backups (a new
   project for an example). The tool annotations it publishes are only hints
@@ -17,8 +19,9 @@ intent, built for AI-03).
   (``lightsim/ai_access.py``) is **not** read here: only ``AgentSession``
   reads it. The engine's own approval of Script code
   (``app/script_trust.py``) is **not** applied to an agent's run either: a
-  strict run is made safe by the OS sandbox, so a brand-new script the agent
-  writes runs in the sandbox without the app's **Run scripts** approval (the
+  strict run is made safe by LightSim's own runner and the OS sandbox, so a
+  brand-new script the agent writes runs without the app's **Run scripts**
+  approval (the
   owner's hands-off decision). That approval still guards a run a person
   starts in the app (``STRICT`` off).
 - Each tool call that reaches :class:`~app.ai.tools.Tools` goes into a local

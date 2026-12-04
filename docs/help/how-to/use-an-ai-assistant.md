@@ -83,17 +83,20 @@ refuse every change.
   is, and says which. A project the assistant changed while it was not open
   offers the same notice when you open it. The history is the file
   `history.jsonl` in the project's backups folder.
-- A project with Script blocks (Python code) or FMUs runs in an OS sandbox:
-  access to the project's folder only, and no network — a Script can open
-  none, and an FMU's native code is held off by the OS (see
+- A script LightSim runs itself cannot reach files or the network at
+  all; a script that needs Python (see *Where a script runs* in the
+  [Script API](../reference/script-api.md)), and every FMU, runs in an OS
+  sandbox: access to the project's folder only, and no network — a Script
+  can open none, and an FMU's native code is held off by the OS (see
   [Known issues](../../KNOWN-LIMITS.md) for what that covers on each
   platform; on Windows the sandbox is an AppContainer). When that sandbox
   cannot be set up — on Linux older than 5.13, or on a Windows computer
-  that cannot make the AppContainer — the run is refused with the code
-  `sandbox_unavailable` rather than run less safely.
-- A brand-new Script block the assistant writes runs in that sandbox
-  straight away, with no **Run scripts** approval — the sandbox is the
-  safety, not an approval. (A run you start yourself in LightSim still asks
+  that cannot make the AppContainer — a run of a project with Script
+  blocks or FMUs is refused with the code `sandbox_unavailable` rather
+  than run less safely.
+- A brand-new Script block the assistant writes runs straight away, with
+  no **Run scripts** approval — the runner and the sandbox are the safety,
+  not an approval. (A run you start yourself in LightSim still asks
   you to approve new script code the first time, see
   [Open a project with scripts](open-a-project-with-scripts.md); that guards
   your own runs, not an assistant's.)
@@ -138,7 +141,7 @@ reads them when it starts a session. Other Python code (`import lightsim`,
   `lightsim ai trust <file>`. Only Python code that uses `AgentSession`
   reads this list, to decide which projects' Script blocks it may run. The
   connection for AI apps does not read it: an assistant runs any project's
-  Script blocks in the sandbox, whether a project is on the list or not and
+  Script blocks as above, whether a project is on the list or not and
   whether or not the code has been approved. **Untrust** takes the project off
   the list; a project whose scripts changed since is marked, as its trust no
   longer holds. Trust can only be given on the command line.

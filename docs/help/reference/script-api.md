@@ -73,13 +73,37 @@ written in the script, such as `'{:.2f}'.format(x)`). Data Checks compile the co
   names the script and the time.
 - An error in the script fails the run; *Messages* names the script, the
   time and the error.
-- Scripts run in a separate process with a 512 MB memory cap, which
-  cannot start programs or write to your files (on Linux 5.13 or newer,
-  Windows and macOS). How much else is blocked depends on your system: see
-  [Known issues](../../KNOWN-LIMITS.md).
-- Scripts that came with a project from another computer run in the app
-  only after you approve them: see
-  [Open a project that has scripts from someone else](../how-to/open-a-project-with-scripts.md).
-  The command-line tool (`lightsim run`) and AI apps ask for no approval:
-  they run every script in the OS sandbox, or refuse the run where that
-  sandbox cannot be set up (see [Command line](command-line.md)).
+- A script may hold at most 512 MB.
+
+## Where a script runs
+
+- **On LightSim's own Script runner**, inside the engine, when it uses
+  only plain Python: numbers, strings, lists, dicts, `if`, `for`, `while`,
+  functions, `abs`, `min`, `max`, `round`, `len`, `range`, `clamp`,
+  `interp`, and the `math` functions whose results are the same on every
+  computer (`math.sqrt`, `math.floor`, `math.pi` and a few more). This
+  runner gives the same numbers as Python to the last digit, needs no
+  process of its own, and has no way to name a file, a program or the
+  network. The P2 Hybrid Car's script and the
+  [Script cookbook](script-cookbook.md)'s recipes run there.
+- **In Python**, in a separate, locked-down process, when it uses more:
+  `math.sin`, `math.exp`, a power of a decimal number (`x ** 0.5`), `sum`,
+  `sorted`, `str`, string formatting, `try` and `except`. A script that
+  meets such a thing part-way through a run (a whole number beyond 64
+  bits, say) moves to Python there, and the run starts again from 0 s. A
+  run with a script in Python takes longer: on Windows a second or two
+  more, to set up the Windows sandbox it runs in (an AppContainer, with no
+  network and no access to your files); where that sandbox cannot be set
+  up, the run is refused with the code `sandbox_unavailable`.
+
+The results are the same on both. *Messages* names a script that ran in
+Python and what it uses; replace that (`x ** 0.5` with `math.sqrt(x)`,
+say) to keep the script on LightSim's own runner. What the Python process
+may reach on each system: see [Known issues](../../KNOWN-LIMITS.md).
+
+Scripts that came with a project from another computer run in the app,
+on either, only after you approve them: see
+[Open a project that has scripts from someone else](../how-to/open-a-project-with-scripts.md).
+The command-line tool (`lightsim run`) and AI apps ask for no approval: a
+script that needs Python runs in the OS sandbox, or the run is refused
+where that sandbox cannot be set up (see [Command line](command-line.md)).

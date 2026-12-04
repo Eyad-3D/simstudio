@@ -584,6 +584,9 @@ export interface SimResult {
   /** the live edits the run made, each at the simulated time the run had
    *  reached when the engine took it (absent on runs from before 0.4) */
   liveEdits?: LiveEdit[];
+  /** which ran each Script block, by its id: "engine" (LightSim's own Script
+   *  runner) or "worker" (Python in a separate process) */
+  scriptRunners?: Record<string, string> | null;
 }
 
 /** A scalar parameter change sent to the engine while a run was going. */

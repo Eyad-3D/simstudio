@@ -119,6 +119,7 @@ class ScriptSandbox:
                  strict: bool = False):
         self._specs = specs
         self._strict = strict
+        self._trusted = trusted
         self._time_limit = scripting.TIME_LIMIT_S if time_limit is None else time_limit
         self._idx = {s.el_id: i for i, s in enumerate(specs)}
         self._input_keys = [s.input_keys for s in specs]
@@ -256,6 +257,21 @@ class ScriptSandbox:
                 # stop the worker now rather than leave it running.
                 self._kill()
                 raise ScriptError(err)
+
+    def restart(self) -> None:
+        """Every script afresh, as at a run's start: its top-level code run
+        again and its state emptied (the new engine runs a case again from
+        its start within one run: an acceleration test to its finish)."""
+        if self._dead:
+            raise ScriptError("Script: the sandbox is no longer running.")
+        spin, self._conn._spin = self._conn._spin, False  # (_init's read is timed)
+        try:
+            self._init(self._trusted)
+        finally:
+            self._conn._spin = spin
+        if self._ac is None:
+            self._sock.settimeout(None)
+        self._param_snapshots = [dict(s.params) for s in self._specs]
 
     def close(self) -> None:
         self._watch_stop.set()

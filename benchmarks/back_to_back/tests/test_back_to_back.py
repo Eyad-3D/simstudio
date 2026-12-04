@@ -769,6 +769,14 @@ def test_what_ran_each_run_is_classed_only_as_its_own_engine():
     assert classes(new | {"solverOptions": dict(new["solverOptions"], rtol=float("nan"))}
                    )["solverOptions"] == ("unclassified", None)
 
+    def runners(v):  # (today's run names no Script runner: they all run in its worker)
+        none = today | {"scriptRunners": None}
+        ds = [d for d in diff.compare("x", none, none, v) if d["field"] == "scriptRunners"]
+        diff.classify(ds, {})
+        return [(d["cls"], d["rule"]) for d in ds]
+    assert runners(new | {"scriptRunners": {"el-hcu": "engine"}}) == [("c", rule)]
+    assert runners(new | {"scriptRunners": {"el-hcu": "elsewhere"}}) == [("unclassified", None)]
+
 
 def _ten() -> dict:
     """FULL with its channel at ten points."""

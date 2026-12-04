@@ -637,6 +637,10 @@ impl Script {
     }
 }
 
+/// What [`ScriptBlock::on_unknown_output`] calls with a returned key that
+/// is not one of the block's outputs.
+pub type UnknownOutput = Box<dyn FnMut(&str) + Send>;
+
 /// A Script block run here, as a sampled block of the run loop, as the
 /// app runs one (and the golden comparison's host): `step` runs at the
 /// start and then every period, with `dt` the period; an output the
@@ -648,6 +652,10 @@ pub struct ScriptBlock {
     inputs: Vec<String>,
     outputs: Vec<String>,
     outside: Arc<AtomicBool>,
+    /// told once of each key a call returns that is not one of the
+    /// outputs (the app warns that its value is dropped)
+    unknown: Option<UnknownOutput>,
+    told: Vec<String>,
 }
 
 impl ScriptBlock {
@@ -668,7 +676,16 @@ impl ScriptBlock {
             inputs,
             outputs,
             outside: Arc::new(AtomicBool::new(false)),
+            unknown: None,
+            told: vec![],
         })
+    }
+
+    /// `tell(key)` is called the first time a call returns a key that is
+    /// not one of the block's outputs (its value is dropped, as the app's
+    /// runner drops it and says so).
+    pub fn on_unknown_output(&mut self, tell: UnknownOutput) {
+        self.unknown = Some(tell);
     }
 
     /// Set when a call stopped because the script went outside the subset:
@@ -688,6 +705,7 @@ impl ScriptBlock {
                 if res.len() > 8 {
                     by_key = res.iter().map(|(k, v)| (k.as_str(), *v)).collect();
                 }
+                let mut found = 0;
                 for (k, o) in self.outputs.iter().zip(outputs.iter_mut()) {
                     let v = if by_key.is_empty() {
                         res.iter().find(|(rk, _)| rk == k).map(|(_, v)| *v)
@@ -696,6 +714,19 @@ impl ScriptBlock {
                     };
                     if let Some(v) = v {
                         *o = v;
+                        found += 1;
+                    }
+                }
+                // (keys are distinct: fewer found than returned means some
+                // key is not an output)
+                if found < res.len()
+                    && let Some(tell) = &mut self.unknown
+                {
+                    for (k, _) in &res {
+                        if !self.outputs.contains(k) && !self.told.contains(k) {
+                            self.told.push(k.clone());
+                            tell(k);
+                        }
                     }
                 }
                 Ok(())

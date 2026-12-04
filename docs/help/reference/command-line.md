@@ -72,13 +72,15 @@ The files' contents are described in
 
 **Script blocks and FMUs.** `run`, and the engine program's own `run`,
 work hands-off, as the connection for AI apps does
-([AI access](#ai-access)): a project's Script blocks and FMUs run in an
-OS sandbox, with access to the project's folder only and the network held
-off — a Script can open no connection, and an FMU's native code is held
-off by the OS ([Known issues](../../KNOWN-LIMITS.md) has the per-platform
-detail) — and a script nobody approved runs there with no **Run scripts**
-approval.
-Where that sandbox cannot be set up, the run is refused with the code
+([AI access](#ai-access)): a script LightSim runs itself cannot reach
+files or the network at all (see *Where a script runs* in the
+[Script API](script-api.md)); a script that needs Python, and every FMU,
+runs in an OS sandbox, with access to the project's folder
+only and the network held off — a Script can open no connection, and an
+FMU's native code is held off by the OS
+([Known issues](../../KNOWN-LIMITS.md) has the per-platform detail). A
+script nobody approved runs with no **Run scripts** approval.
+Where the sandbox a run needs cannot be set up, the run is refused with the code
 `sandbox_unavailable`. The tool cannot tell an AI agent from a person,
 and an agent must never wait on a person, so this holds for every run.
 To run with the app's rules instead (only scripts you approved in the
@@ -133,17 +135,19 @@ owner's decision, 1 November 2026). What an AI app can do once access is on:
 
 - **Read** an allowed project, check it, and read its results. LightSim
   asks you nothing.
-- **Run** a case. A run stops after 300 s. It runs a project with Script
-  blocks or FMUs in an OS sandbox: access to the project's folder only, and
-  no network — a Script can open none, and an FMU's native code is held off
-  by the OS ([Known issues](../../KNOWN-LIMITS.md) has the per-platform
-  detail; on Windows the sandbox is an AppContainer). When that sandbox
-  cannot be set up — on Linux older than 5.13, or on a Windows computer
-  that cannot make the AppContainer — the run is refused
-  with the code `sandbox_unavailable` rather than run less safely. The trust
-  list above plays no part, and a brand-new script the assistant writes runs
-  in the sandbox without the app's **Run scripts** approval — the sandbox is
-  the safety.
+- **Run** a case. A run stops after 300 s. A script LightSim runs itself
+  cannot reach files or the network at all; a script that needs Python,
+  and every FMU, runs in an OS sandbox: access to the project's folder
+  only, and no network — a Script can open none, and an FMU's native code
+  is held off by the OS ([Known issues](../../KNOWN-LIMITS.md) has the
+  per-platform detail; on Windows the sandbox is an AppContainer). When
+  that sandbox cannot be set up — on Linux older than 5.13, or on a
+  Windows computer that cannot make the AppContainer — a run of a project
+  with Script blocks or FMUs is refused with the code
+  `sandbox_unavailable` rather than run less safely. The trust list above
+  plays no part, and a brand-new script the assistant writes runs without
+  the app's **Run scripts** approval — the runner and the sandbox are the
+  safety.
 - **Change** a project: with model_edit's dry run off the edit is saved
   straight away, and is recoverable (an example saved as a new project, the
   previous version kept as a backup). Each edit it saves to a project is
@@ -152,9 +156,9 @@ owner's decision, 1 November 2026). What an AI app can do once access is on:
   whole session (one connection of the AI app).
 
 The command-line tool is hands-off as well: `lightsim run`, and the
-engine program's `lightsim-backend run`, hold every run to the same OS
-sandbox, with no **Run scripts** approval, or refuse the run where that
-sandbox cannot be set up (they cannot tell an agent from a person; see
+engine program's `lightsim-backend run`, hold every run to the same
+rules, with no **Run scripts** approval, or refuse the run where the
+sandbox it needs cannot be set up (they cannot tell an agent from a person; see
 *Script blocks and FMUs* above). `LIGHTSIM_STRICT_SANDBOX=0` gives a
 person the app's rules instead; an agent gains nothing by it, since a
 script must then be approved in the app.

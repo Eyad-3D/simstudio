@@ -38,12 +38,13 @@ script, including those in the projects you had saved before 0.3.0.
 - Your organisation can make LightSim ask every time it opens a project
   (the dialog then says *Managed by your organisation*); approvals then
   last until LightSim closes. See [Install LightSim for a lab or a company](deploy-for-it.md).
-- The command-line tool (`lightsim run`) and AI apps do not ask: they run
-  a project's scripts in an OS sandbox, with access to the project's
-  folder only, or refuse the run where that sandbox cannot be set up. See
-  [Command line](../reference/command-line.md).
+- The command-line tool (`lightsim run`) and AI apps do not ask: a script
+  runs on LightSim's own Script runner, which cannot reach a file or the
+  network, or, when it needs Python, in an OS sandbox with access to the
+  project's folder only; where that sandbox cannot be set up, the run is
+  refused. See [Command line](../reference/command-line.md).
 - Data Checks never run a script: they only check that it is valid.
-- Approving a script does not unlock it: it still runs in a locked-down
-  process. What that process may do depends on your system, see the
-  [Script API](../reference/script-api.md) and
-  [Known issues](../../KNOWN-LIMITS.md).
+- Approving a script does not unlock it: it still runs on LightSim's own
+  Script runner, or in a locked-down process when it needs Python. See
+  *Where a script runs* in the [Script API](../reference/script-api.md),
+  and [Known issues](../../KNOWN-LIMITS.md).
