@@ -2149,8 +2149,9 @@ Measured and dropped: the pass's recording loop without its bounds checks
 (a fifth of its own instructions, not measurable on the endurance: 6.844 s
 against 6.874 s). Not built: the braking search's stepping (variant B moves
 stored figures in their last digits; variant A, which stops it at no
-deceleration, is being studied: a braking search answers at a forward
-acceleration today). The 1.5 s mark needs a lap's profile reused where the
+deceleration, finds braking at corner entries that today's search jumps
+over, and moves the laps' times: a decision of its own, after its study in
+the lane's report). The 1.5 s mark needs a lap's profile reused where the
 battery cannot change it and books that close independently of the energy
 pass's step, both design items.
 
