@@ -144,9 +144,13 @@ def test_both_command_lines_hold_every_run_to_the_strict_sandbox(tmp_path, monke
                         "--out", str(tmp_path / "r.csv")]) == 2
     assert "sandbox_unavailable" in capsys.readouterr().out
     monkeypatch.setenv("LIGHTSIM_STRICT_SANDBOX", "0")  # a person's opt-out: the app's rules
-    assert main(["run", str(proj), "--case", "case-udds"]) == 0, capsys.readouterr().out
+    # (which on Windows run a script that needs Python in the AppContainer too,
+    # so there a person's run is refused as well where it cannot be set up)
+    person = 2 if new_engine.WORKER_CONFINED else 0
+    assert main(["run", str(proj), "--case", "case-udds"]) == person, capsys.readouterr().out
+    assert ("sandbox_unavailable" in capsys.readouterr().out) == bool(person)
     assert engine_main(["run", str(proj), "--case", "case-udds", "--json",
-                        "--out", str(tmp_path / "r.csv")]) == 0
+                        "--out", str(tmp_path / "r.csv")]) == person
 
 
 @pytest.mark.skipif(not _landlock(), reason="needs the strict Linux sandbox (Landlock)")
