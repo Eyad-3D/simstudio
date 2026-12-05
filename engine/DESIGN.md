@@ -3441,29 +3441,68 @@ round).**
   tested, as before 19 November 2026. The run report's `worst_local`
   covers every entry of y, so with the dummy derivatives out it can be
   far above 1 on them.
-* *Measured and rejected: a state's rate out of the test* (3 December
-  2026). With the dummy derivatives out, the hybrid UDDS's step is set by
-  the error estimate of `el_vehicle.acc` (85 % of its steps), the
-  Vehicle's declared acceleration `acc = der(v)`: an iteration variable a
-  state's rate is assigned from alone (`der(x) := z`), the same kind as a
-  dummy derivative, but not one index reduction made. Left out by that
-  rule (on every example it takes out `el_vehicle.acc` and nothing else),
-  the UDDS ran 19.25 → 16.66 s (1 649 302 → 1 317 737 steps) and the
-  golden record's worst closure was 1.433e-9; but the books lose their
-  mark on a heavy car: the 6000 kg BEV's WLTC (`lsim-project/tests/
-  driver.rs`, *the heavy cars that stormed*) closes to 1.748e-9 against
-  5.30e-10 tested (the mark 1.5e-9), and an energy figure leaves its
-  solver-step integral by 1.42e-6 against the 1e-6 the backend's
-  `test_precision.py` holds it to. Leaving the gearbox's `tau_x` out too
-  (an iteration variable in an inertia's balance beside a dummy
-  derivative, `J_in·der(w_in) = −τ_in − τ_x`; the hybrid's only) halved
-  the UDDS's steps again (691 373) and moved the hybrid's closures (the
-  highway 3.5e-12 → 1.9e-11). Both rejected: the step is limited by the
-  error estimate of `el_vehicle.acc`, and taking it out of the test costs
-  the books their mark on a heavy car. The golden record's worst closure
-  is 1.467e-9 already, so any change that only lengthens the steps meets
-  the same mark on some car; longer steps need the books to close
-  independently of the step first.
+* *Longer steps through the error test: measured and parked* (3 to 5
+  December 2026; the lane's report and the branch `work/energy-books`).
+  With the dummy derivatives out, the hybrid UDDS's step is set by the
+  error estimate of `el_vehicle.acc` (85 % of its steps), then by the
+  gearbox's `tau_x`. Taking either out lengthens the steps, and that
+  first met the energy books' mark. **What the books' closure measures**
+  (`EnergyBooks::relative_closure`, the golden record's 1.5e-9 mark): the
+  Newton leftover IDA accepts in a few residual rows. Where index
+  reduction computes a part's speed from the states (the BEV's motor,
+  final drive, differential and front brakes), the part's power balance
+  holds with its acceleration `acc` while its stored energy's rate is
+  J·w·der(w), so the books' integrand is J·w·(acc − der(w)): a residual
+  row times J·w, zero where the algebraic equations hold and the
+  corrector's leftover where IDA stopped. IDA's Newton test is on the
+  weighted update, not on the residual, so the leftover grows with the
+  step (the BEV City 1.5e-9 of its throughput at rtol 1e-6, 5.3e-7 at
+  1e-4; the 6000 kg BEV's WLTC 5.3e-10, 1.7e-9 at longer steps), and a
+  tighter Newton does not lower it in order (`IDASetNonlinConvCoef` 0.33
+  down to 3.3e-4: 5.3e-10, 9.9e-11, 9.9e-10, 1.0e-9). Three changes were
+  built and measured; none is taken.
+  - *A: the books at a re-solved point* (parked, `work/energy-books`
+    a01b611d and 5b5109fc). In IDA's quadrature callback the states are
+    held and the iteration variables solved again from g = 0: a
+    simplified Newton on a kept factorisation of g_z (from IDA's last
+    Jacobian, made again at the point when an update shrinks by less
+    than 1/20), to 1e-12 of |z| + nominal, at most 8 updates; the books
+    are evaluated there. Every closure is then 1.5e-12 or better at
+    rtol 1e-6 and 1e-4 (the BEV City 1.5e-9 → 1.6e-15, the hybrid UDDS
+    3.0e-11 → 1.8e-12), every point solved again, and the results as
+    accurate as main's against a reference at rtol 1e-9. But the run is
+    9 to 12 % slower wherever the books run long (the hybrid UDDS 15.6
+    → 17.5 s, the BEV's WLTC 1.00 → 1.11 s; the factorisations are 80 %
+    of IDA's linear setups on the hybrid) for a closure the app does not
+    show. Its purpose was to let the candidates below lengthen the steps.
+  - *Candidate 1: a state's rate out of the test* (on A, 5a3f8741). An
+    iteration variable from which a state's rate is assigned alone
+    (`der(x) := z`: the Vehicle's `acc = der(v)`; on every example that
+    and nothing else) left out with the dummy derivatives. On A: 16 to
+    20 % fewer steps, every closure at round-off, the hybrid UDDS 4 %
+    faster than main. But against the rtol-1e-9 reference its headline
+    figures' errors are up to 7 times main's (the BEV's WLTC energy
+    delivered 5.5e-8 → 3.7e-7 of its size), and the FS car's time at the
+    grip limit 33 times (1.25e-6 → 4.1e-5): it buys its steps with
+    accuracy. Whoever retries it answers first: at equal error against a
+    converged reference, is it faster than main at a slightly looser
+    rtol? If not, it is a tolerance change by another name.
+  - *Candidate 3: the gearbox's `tau_x` out of the test.* As a rule on
+    the model's structure (an iteration variable an equation reads beside
+    a dummy derivative: the hybrid's `tau_x` is in the assignment
+    `el_node.f3.tau := −(J_in·der(w_in) + tau_x)`) it takes out
+    `el_gearbox.tau_x` on the examples and nothing else, and halves the
+    hybrid UDDS's steps again (1 317 753 → 689 773); but on the pendulum
+    models it takes out the rod's tension, assigned the same way, and
+    five tests of `lsim-solve/tests/state_choice.rs` fail on the
+    positions (six pendulums up to 202 696 rtol off). Declared on the
+    gearbox's variable alone, the hybrid UDDS's fuel figures carry 2.8 to
+    3.0 times main's error (fuel used 2.6e-5 → 7.8e-5 of its size).
+
+  A part whose equations create energy still shows in today's books: a
+  final drive passing on 1 % too much torque closes to −1 % of what it
+  takes in within 1e-6 at rtol 1e-6 and 1e-4, named in the run's warning
+  (`lsim-project/tests/books.rs`).
 * *Rigid engagements: the impulse projection* (`lsim-solve/src/run/
   impulse.rs`). Only a part's declared engagement starts one
   (`EngagementDecl { changes }`: the library's gearbox and a gear whose
