@@ -1,4 +1,8 @@
-"""The solver step is checked before a run (ENG-14): a part too stiff for
+"""The step check tested here is the older engine's (LIGHTSIM_ENGINE=today,
+app/solver/stability.py): the app's engine chooses its own steps and makes no
+such check, which test_no_data_check_speaks_of_the_older_engine_s_step holds.
+
+The solver step is checked before a run (ENG-14): a part too stiff for
 the 10 ms step gets a smaller step, said in Data Checks and the run's
 messages, and no tyre slips more than 0.1 on a gentle drive because of the
 step."""

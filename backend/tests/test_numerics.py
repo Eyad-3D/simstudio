@@ -1,5 +1,9 @@
 """Numerics: the solver against exact answers, not against its own past.
 
+The convergence-order, stability-grid and step-check tests below are of the
+older engine's fixed step (LIGHTSIM_ENGINE=today, app/solver/core.py); the
+app's engine chooses its own steps, and the closed-form cases run on it.
+
 Closed-form reference cases (each within 0.5 %; the clutch energy and the
 RC branch within 0.1 %, so a channel one step late fails), convergence
 order (the error halves when the step halves) and a stability grid over

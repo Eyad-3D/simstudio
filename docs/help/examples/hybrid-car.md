@@ -23,7 +23,7 @@ runs without losses. A 0.5 kW *12 V Loads* part stands for the lights,
 fans and electronics.
 
 The **Hybrid Control Unit** is a [Script](../reference/script-api.md): a
-short Python function that runs at every solver step. It starts the car
+short Python function that runs every 10 ms. It starts the car
 on the motor alone, stops the engine at standstill, when coasting and at
 low demand, and keeps the battery near 55 % charge.
 

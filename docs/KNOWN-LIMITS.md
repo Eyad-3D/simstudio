@@ -162,11 +162,11 @@ and its per-distance figures are marked *not valid*. What remains:
 - Below the first speed of its full-load curve (starting, stalling) a fired
   engine gives that point's torque and burns that point's fuel: a start-up
   rule, not a model of starting.
-- A motor's or engine's speed limit acts from the solver step after the one
-  that reached it, so the machine's own drive can carry it past by up to a
-  step's acceleration (the default engine's hard rev limiter: about 1 %; a
-  light machine further). While it falls back from there it is not counted
-  as over speed; only what drives it higher is.
+- A machine's own drive does not carry it past its maximum speed: an
+  E-Motor gives no drive torque there, and an engine's rev limiter fires
+  less and less over a band 0.1 % above its limit, so the engine settles
+  inside that band. The band is not counted as over speed; only what
+  drives a machine higher is.
 - Lookup blocks are not judged: their table is a controller's schedule,
   and its held edge value is what the controller asks for. Only their
   summary rows say that the table was left.
@@ -201,18 +201,16 @@ either. Also:
 - A case of kind *Acceleration* (or Simulations → *Acceleration test*,
   which adds a 75 m case staged 0.30 m behind the start line with a 25 s
   limit) is not judged on the band either: the Driver holds full throttle
-  for the whole run and reads no target. The run ends at the end of the
-  solver step that crosses the line, so its channels go up to one solver
-  step (at most 10 ms, about 0.3 m) past it; the time and the speed at the
-  line are read inside that step. The case duration is the time limit,
+  for the whole run and reads no target. The run ends at the line itself, an
+  event the engine finds exactly (within 1 mm), and the time and the speed
+  at the line are those of that instant. The case duration is the time limit,
   counted from rest (so it includes the drive up to the start line): a car
   that has not reached the line by then gets a warning and no time, so the
   time's *pass* can never read *fail*. FS Rules 2026
   v1.1 (FSG) D 9.2.1 disqualifies runs over 25 s in driverless runs only
   (a manual run is capped by the scoring); FSUK and FSAE may differ, and
   their staging distance was not checked. The results are estimates: the
-  wheel loads shift only with a Centre of Gravity Height set (one step
-  late, see below), the tyre's grip depends on its load only through a
+  wheel loads shift only with a Centre of Gravity Height set, the tyre's grip depends on its load only through a
   Wheel's *Load Sensitivity*, and nothing limits wheelspin, so when the driven wheels are at their grip
   limit the tyre still gives μ times its load but the battery power and
   energy include the power that spins the wheels. The time at the grip
@@ -298,14 +296,16 @@ limits a BMS keeps (fidelity L1), with these simplifications:
 Fuel cells have no ramp rate, and DC-DC converters have no power rating.
 
 The Output Power Limit is ideal: it holds the terminal power (volts × amps)
-exactly at every solver step, with none of a real limiter's lag or
-overshoot, and it limits discharge only. Its check averages the solver
-step's power (10 ms) over the *Power Check Window*, with nothing before
+at every instant, with none of a real limiter's lag or overshoot, and it
+limits discharge only. Its check averages the terminal power, through
+every point the engine's integrator visited, over the *Power Check
+Window*, with nothing before
 t = 0, not the samples of a competition's energy meter; a run that starts
 at speed was already drawing power before t = 0. FSAE's rule that 100 ms
 over the limit is a violation is not counted on its own (a window of 0
 gives a check at least as strict). The *Voltage Class* check compares the
-highest terminal voltage of a solver step, not a 500 ms average.
+highest terminal voltage at any point the integrator visited, not a
+500 ms average.
 
 *Workaround:* for a real pack, fit the resistance tables to a pulse test
 (HPPC) of its cells.
@@ -568,9 +568,12 @@ against distance), STD-02 (keeping the file in the project), STD-07
 The *Traction Control* block (MOD-45) limits one demand for all the
 motors it feeds, from the larger of two wheels' slip:
 
-- It reads the slip one solver step late, so at the 10 ms step only low
-  gains are stable (its defaults); at a 1-2 ms step (case Step 0.002 s)
-  higher gains hold the slip within 0.005 of the target.
+- It reads the slip at its ticks, every 10 ms unless its *Sample Time*
+  is set (the case's *Step* does not change it), and holds its limit in
+  between, so high gains make the slip swing: on the FS example's 75 m,
+  Kp 2 and Ki 40 1/s hold it within 0.003 of the target at 10 ms, and
+  Kp 4 and Ki 80 1/s swing it between 0.04 and 0.17; at a *Sample Time*
+  of 0.002 s those hold it within 0.002.
 - It has no feed-forward from the tyres' load and grip, and no limit per
   motor: for hub motors, add one block for each motor and wire each its
   own wheel.
@@ -578,8 +581,8 @@ motors it feeds, from the larger of two wheels' slip:
   slip at the peak gains no time yet (MOD-16), and wet grip is the μ you
   set.
 
-*Workaround:* run launches at a 2 ms step; tune Kp and Ki on the Slip
-channel.
+*Workaround:* for higher gains, set the block's *Sample Time* to
+0.002 s; tune Kp and Ki on the Slip channel.
 *Roadmap:* MOD-45 (feed-forward from the wheel loads, the tyre's peak slip
 once MOD-16 exists), MOD-16.
 
@@ -657,21 +660,6 @@ unchanged example gives the same figures.
 
 *Workaround:* press **Run** for every channel.
 
-### Computed values read 0 in the first result point
-
-Point 0 of every run is the initial state at t = 0. Vehicle speed, distance,
-state of charge, tank levels and the Constant and Driving Task outputs are
-right there, but values that blocks, the Driver or the physics compute
-(pedal and traction commands, Script, PID and Lookup outputs, motor and
-engine torque, powers, road grade) read 0, because nothing has computed them
-yet.
-At later points these values come from the last solver step before the
-point, at most 10 ms earlier.
-
-*Workaround:* leave out point 0 of computed channels when you take a
-minimum or an average, for example from the CSV export, or put the
-*Results* chart's cursor A after t = 0.
-
 ### Component models with known errors
 
 - **A declutched engine with any throttle runs to its rev limiter.** The
@@ -694,29 +682,6 @@ minimum or an average, for example from the CSV export, or put the
   clutch in the driveline is not rigid: it slips as its torque allows, so an engine behind a closed
   clutch keeps its speed at the shift and the clutch takes up the
   difference. *Roadmap:* ENG-04.
-- **Gear losses leave out inertia.** Each gear's loss now acts on the net
-  power through it, in both directions, but the torque that accelerates the
-  driveline's own inertia is not part of that net, and a locked clutch's
-  torque is taken from the previous 10 ms step. *Roadmap:* MOD-03.
-- **The energy breakdown leaves out inertia in the gears.** Each run lists
-  every part's energy in, out, lost and stored (*energy* in the run result;
-  the parts' *Losses*, *Input Power*, *Braking Power* and *Slip Losses*
-  channels). A gear's power is the motors', engines' and clutches' power
-  reaching it, so the torque that speeds up the driveline's own inertia
-  shows as the *Rotating parts*' store, not as a flow through each gear; a
-  locked differential splits by what each side carried. Every part books
-  what the solver's step did to it, each torque as the step applied it at
-  the step's mean speed, so the books of all parts together close to
-  rounding (the *Energy balance residual* is about 1e-11 % on the
-  examples). A motor's or engine's loss is therefore the electrical or
-  fuel power it took less the work its torque did over the step, which
-  differs from its loss map by the step's own error, the torque being read
-  at the step's start speed: about 3e-4 of the shaft power while a car
-  accelerates at 1 m/s² at the 10 ms step. Lap cases book the electrical
-  parts per part, and the mechanics (road load, brakes, gears) as one
-  Vehicle entry from the lap's own energy pass; they have no residual row
-  (see *Lap energy balance error*). *Roadmap:* MOD-03 (gear losses with
-  inertia), VAL-03 (energy audit table).
 - **Resized machines follow simple scaling rules.** An E-Motor's *Speed
   Scale* treats the machine as rewound, with each point's loss that of the
   matching point of the original, as if through an ideal gear: a real
@@ -778,26 +743,6 @@ minimum or an average, for example from the CSV export, or put the
   starts at speed starts every wheel, gear and motor at that speed, and an
   engine behind a closed clutch too; a clutch a Script controls counts as
   open at t = 0, so the engine behind it starts at rest. *Roadmap:* MOD-19.
-- **A clutch locks on a solver step.** A clutch slips at its whole torque
-  (engagement × *Max Torque*) while its two sides turn at different speeds,
-  and sticks once they meet, passing whatever keeps them together up to
-  that torque. The solver step in which its slip would pass through zero
-  ends with it locked: its torque over that step is the average that ends
-  the slip (60 N·m in a step spent half slipping at 100 N·m and half
-  locked at 16 N·m), so its *Torque* channel shows that average at the
-  lock-up and the lock-up is read up to one step (10 ms) late; the speeds,
-  the momentum and the energy lost are those of the exact lock-up.
-  *Roadmap:* ENG-09.
-- **The P2 Hybrid Car's engine starts can follow the step.** Its control
-  script starts the engine when that is asked for 0.2 s in a row, and near
-  its thresholds a step can tip one start: on EPA city the older engine
-  started the engine 31 times at the 10 ms step and 30 times at 2.5 ms (once
-  more at 1,299 s), 2.827 against 2.808 l/100 km (0.7 %); its highway
-  (3.228 and 3.228) and Mixed Cycle (2.870 at both) figures did not depend
-  on the step. The new engine, at the shipped 10 ms step, starts the engine
-  30 times on EPA city and gives 2.809 l/100 km. How its count changes with
-  a finer step has not been measured.
-  *Roadmap:* MOD-14.
 - **Fuel-cell hydrogen use is a fixed figure per kWh** (*Specific H₂
   Consumption*, 55 g/kWh by default), which overstates it at part load by up
   to about a third and understates it at full load.
@@ -808,9 +753,10 @@ minimum or an average, for example from the CSV export, or put the
 - **A lap case books its gears and friction brakes as the Vehicle's.** In
   a cycle case every part keeps its own energy books and the *Energy* view
   shows them part by part, each gear, clutch, brake and wheel included; its
-  *Not accounted for* is only where the books together do not close, the
-  summary's *Energy balance residual*: rounding, about 1e-11 % of the
-  sources on the examples. A lap case's mechanics come from the lap's own energy pass,
+  *Not accounted for* is only where the books together do not close: the
+  engine integrates each part's power and loss over the run within its
+  tolerance, which leaves about 1e-5 to 1e-4 % of the sources on the
+  examples. A lap case's mechanics come from the lap's own energy pass,
   which gives one figure for all the gears and one for all the friction
   brakes: they are in the Vehicle's row and named in the chart, not shared
   out part by part. A driveline's spinning parts (motor rotors, gears,
@@ -965,7 +911,7 @@ minimum or an average, for example from the CSV export, or put the
   lap or Formula Student case), `QUICK-BALANCE` (a charge-balanced hybrid
   case), `QUICK-END` (a case that ends at a Distance or a lap count),
   `QUICK-SAMPLED` (a Script, FMU or Traction Control part, or a PID or
-  Lookup block with a Sample Time longer than the 10 ms solver step),
+  Lookup block with a Sample Time longer than 10 ms),
   `QUICK-LIMITS`, `QUICK-MISSING`, `QUICK-BUILD`,
   `QUICK-FAILED` (fast mode's own refusal), `QUICK-TABLE-TIME` (a
   table read past its data for a time within two of its steps a stretch
@@ -1082,7 +1028,8 @@ minimum or an average, for example from the CSV export, or put the
   motor's windings (phase current), which sets the inverter's sizing, is
   not modelled. *Time above* comes from the stored points, not the solver
   steps. *Roadmap:* RES-39.
-- **The limit band is a rule of thumb.** Each step is named by the first
+- **The limit band is a rule of thumb.** Each point of the run's trace
+  (every 0.1 s, 0.01 s in an acceleration test) is named by the first
   state that applies, in a fixed order: braking, tyre grip, set power
   limit, battery or supply, motor or engine, coasting, demand met. *Motor
   or engine* means the driver asked for at least 99.9 % of the torque, a
@@ -1207,21 +1154,21 @@ SUNDIALS' own examples, transcribed from their C code
   from a script. *Roadmap:* STU-06, STU-16.
 - **Peaks between recorded points are stored but not drawn.** Since 0.3
   every stored point also keeps each channel's lowest, highest and
-  time-averaged value since the point before it, taken at every solver
-  step (ENG-16), so a regeneration burst between two points is in the run:
+  time-averaged value since the point before it, taken at every step the
+  engine's integrator takes (ENG-16), so a regeneration burst between two
+  points is in the run:
   with *Store every* 10 on the Battery Electric Car's City Cycle, the
   battery's recorded points go down to −9.56 kW and its stored lowest
-  value to −11.19 kW, the same as every solver step. The *Results* charts,
+  value to −11.17 kW, the same as with *Store every* 1. The *Results* charts,
   cursors and CSV export use the recorded points only and do not show
   these values yet; runs stored by earlier versions do not have them.
-  Keeping them makes a run about 15 % slower (none are kept, at no cost,
-  when each point is one solver step: a *Step* of 0.01 s or less and
-  *Store every* 1) and its file about 5 times larger, so the runs of a
-  parameter sweep keep their recorded points only. *Roadmap:* RES-17.
+  Keeping them makes a run's file about 2.3 times larger (the same City
+  Cycle), so the runs of a parameter sweep keep their recorded points
+  only. *Roadmap:* RES-17.
 - **The Results page shows at most 3 decimals.** Since 0.3, stored values
   and summary numbers keep full precision (ENG-16): one more kilogram on
   the Battery Electric Car changes its City Cycle's consumption and final
-  SOC, and the energies equal the solver steps' sum to 1e-6; each part's
+  SOC, and the energies are the engine's integrals over the run; each part's
   energy books, the *Energy* tab's numbers and the duty values keep every
   digit too, so a gear shift's few joules show. The *Results*
   page shows a number with at most 3 decimals, so a change smaller than
@@ -1232,11 +1179,11 @@ SUNDIALS' own examples, transcribed from their C code
   and a value whose last digits were 0 reads up to 1000 steps coarser.
 - **Cursor integrals come from the recorded points.** The *Results*
   chart's cursors integrate the stored points with the trapezoid rule, so
-  they differ a little from the summary's energies, which add up every
-  solver step: on the Battery Electric Car's City Cycle (a point every
-  1 s), the battery's power integrates to 0.8145 kWh over the run, and the
-  summary's energy delivered less energy recuperated is 0.811 kWh (0.4 %
-  less). Set the case's *Step* smaller and *Store every* to 1 when the two
+  they differ a little from the summary's energies, which the engine
+  integrates over every step it takes: on the Battery Electric Car's City
+  Cycle (a point every 1 s), the battery's power integrates to 0.8136 kWh
+  over the run, and the summary's energy delivered less energy recuperated
+  is 0.810 kWh (0.4 % less). Set the case's *Step* smaller and *Store every* to 1 when the two
   must agree.
   On the distance axis, the points of a stop share one distance: the up
   and down arrows then step through them while the line stands still, and
@@ -1350,10 +1297,13 @@ SUNDIALS' own examples, transcribed from their C code
   sun's angle, humidity, speed and the number of people inside.
   *Workaround:* fit the demand table to logged heater and
   air-conditioning power for your car. *Roadmap:* MOD-46 (cabin model).
-- **Forward driving only.** No reverse, and no rolling back: a car on a steep
-  hill stays put even with no brakes. (Going forwards, rolling resistance
-  acts in full to the stop and holds a car at rest until its tyres, less the
-  slope, push harder; a car that stops within a solver step stops in it.) *Roadmap:* MOD-21, ENG-21.
+- **Forward driving only.** No reverse. A car can roll back, though: with
+  nothing holding it, a car on a slope steeper than its rolling
+  resistance holds rolls down it (from rest on a 20 % grade with no
+  brakes, 22.7 m in 5 s). Rolling resistance acts in full against the
+  motion, stops a coasting car at the exact instant and holds it at rest
+  until its tyres and the slope together push harder. *Roadmap:* MOD-21,
+  ENG-21.
 - **Drive cycles are longitudinal only.** A drive cycle, performance or
   acceleration case does not corner: weight shifts between the axles but
   not from side to side. Lap cases corner, as a quasi-steady-state
@@ -1557,18 +1507,16 @@ SUNDIALS' own examples, transcribed from their C code
     data into files apply.
 
   Allow FMUs only from people you trust. *Roadmap:* PLT-02.
-- **Runs with Script blocks take longer than in 0.1.0.** Controllers and
-  scripts now run every 10 ms, and every step of a script that runs in
-  Python is a round trip to the script process (one on LightSim's own
-  Script runner needs none: the P2 Hybrid Car's EPA city cycle takes 18.6 s
-  on a test machine, 21.9 s with its script in Python). On a test machine
-  the P2 Hybrid Car's Mixed Cycle took about 11 s with its script in
-  Python, against 7.9 s in 0.1.0; the Battery Electric Car has no Script
-  blocks and takes about as long as before. On computers with 4 or more
-  processor cores, the script process keeps a second core busy while a run
-  goes at full speed, which makes that run about 20 % faster; a paced (live)
-  run hardly uses it. A coarser case step does not make a run faster: the
-  solver steps every 10 ms whatever it is. *Roadmap:* ENG-10.
+- **Runs with Script blocks are slower than runs without.** A Script
+  block runs every 10 ms (or at its *Sample Time*), and at each of its
+  ticks whose output drives the car the engine starts its integration
+  again, so a coarser case step does not make such a run faster. A
+  script that LightSim's own Script runner leaves to Python is also a
+  round trip to the script process at every tick. On a test machine
+  (Linux) the P2 Hybrid Car's EPA city cycle takes 15 s on LightSim's own
+  runner and 19 s with its script in Python, and its Mixed Cycle 3.0 s
+  and 4.8 s; the Battery Electric Car's City Cycle, with no Script block,
+  takes 0.15 s. *Roadmap:* ENG-10.
 - **Part names can overlap when the diagram is zoomed out.** Names keep
   their 11 px on screen however far you zoom out, so neighbours' names run
   into each other: on the Battery Electric Car, with Windows' font, one

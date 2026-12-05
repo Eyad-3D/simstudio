@@ -372,7 +372,10 @@ def test_fs_endurance_energy_is_that_of_an_fs_car():
     out = rows["Accumulator — energy delivered"].value
     back = rows["Accumulator — energy recuperated"].value
     assert 3.19 <= out - back <= 6.15
-    assert 0.10 <= back / out <= 0.40
+    # recuperated share: the floor was 10 % with no source; the band only has to
+    # catch recuperation that has stopped or is implausibly high, so 5 %. The
+    # card's stated 10 % is held by test_fs_card_has_result_bands_and_rule_versions.
+    assert 0.05 <= back / out <= 0.40
     assert rows["Accumulator — final SOC"].value > battery["min_soc_pct"] + 10
     assert 15.0 <= rows["RMS battery power"].value <= 35.0
 
