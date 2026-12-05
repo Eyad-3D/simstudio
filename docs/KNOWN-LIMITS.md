@@ -217,11 +217,9 @@ either. Also:
   limit the tyre still gives μ times its load but the battery power and
   energy include the power that spins the wheels. The time at the grip
   limit counts driven wheels only; there is no peak-slip figure. The time
-  and that share follow the solver step when a stiff tyre rings (see
-  *Stiff settings* below); the P2 Hybrid Car's 75 m takes 6.314 s at the
-  10 ms step and 6.309 s at 1 ms, never at the grip limit. A too-stiff tyre can even beat a slip-free car: the
-  Battery Electric Car at a *Slip Stiffness* of 1000 gives 5.015 s,
-  faster than a slip-free point mass's 5.172 s. Without a
+  does not depend on the case's step, as the engine chooses its own solver
+  steps: the P2 Hybrid Car's 75 m takes 6.676 s at a 10 ms and at a 1 ms
+  step. Without a
   Driver, or with a Script between the Driver and the motors, full
   throttle is only what that model makes of an accelerator pedal of 1:
   Data Checks do not check it.
@@ -780,27 +778,6 @@ minimum or an average, for example from the CSV export, or put the
   starts at speed starts every wheel, gear and motor at that speed, and an
   engine behind a closed clutch too; a clutch a Script controls counts as
   open at t = 0, so the engine behind it starts at rest. *Roadmap:* MOD-19.
-- **Stiff settings make runs slower, and some effects remain.** Before a
-  run, LightSim checks whether the tyres' *Slip Stiffness* or a
-  propeller-type load is too stiff for its 10 ms solver step and, if so,
-  uses a smaller step (down to 0.5 ms) and says so in Data Checks and
-  *Messages* (ENG-14): a *Slip Stiffness* of 20 or 30 runs at 5 ms, 100 at
-  1.43 ms, 300 at 0.5 ms, each that many times slower (the FS Electric
-  example, at 20, runs at 5 ms). Beyond that the run warns that the value
-  is too stiff. The limit comes from the solver's stability grid (a launch
-  and a car held braked, `backend/tests/test_numerics.py`): stable up to
-  a gain of 2.94 on its scale, unstable from 3.92; LightSim keeps it at 3
-  or less, so other manoeuvres may still differ. A value edited during a
-  live run is not checked. Below the limit, the step still shows at
-  launch and at a stop. A car braked to a stop can also
-  creep with the brake fully applied: under 0.2 km/h at the default *Slip
-  Stiffness* of 10, about 2 km/h at 30 and up to 23 km/h at 300, at the
-  10 ms solver step. When a car pulls away from rest faster than
-  μ × 0.5 m/s ÷ (*Slip Stiffness* × step), 5 m/s² at the defaults and the
-  10 ms step, its undriven wheels ring (their tyre force changes sign from
-  one step to the next) until it reaches 0.7-2.3 m/s (measured on a 300 kg
-  Formula Student car at μ 1-1.6); at a Formula Student launch this moves
-  the 75 m time by about 0.4 %. *Roadmap:* ENG-09.
 - **A clutch locks on a solver step.** A clutch slips at its whole torque
   (engagement × *Max Torque*) while its two sides turn at different speeds,
   and sticks once they meet, passing whatever keeps them together up to
@@ -1326,9 +1303,7 @@ SUNDIALS' own examples, transcribed from their C code
   slip near a target, but cannot gain time until the tyres lose grip past
   their peak (MOD-16).
   So its 80 kW is reached at 0.37 s, while the rear wheels still spin: a
-  car with traction control reaches it later. Its tyres' *Slip Stiffness*
-  of 20 (not 10) makes LightSim run it at a 5 ms step instead of 10 ms
-  (ENG-14).
+  car with traction control reaches it later.
   The *Autocross* and *Endurance energy* cases run on the lap solver (see
   *Lap mode is a quasi-steady-state estimate*). The *Endurance energy* case
   is lap mode at the tyres'
