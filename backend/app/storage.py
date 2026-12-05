@@ -72,7 +72,8 @@ class ConflictError(Exception):
 #: and outside the project list, which only reads ``*.json`` at the top).
 KEEP_BACKUPS = 20
 _BACKUPS = ".backups"
-#: A backup's id: when it was taken (epoch ms) and the revision it holds.
+#: A backup's id: when it was taken (epoch ms, or just after the newest
+#: backup's, see :func:`_keep_backup`) and the revision it holds.
 BACKUP_ID = re.compile(r"(\d{13})-([0-9a-f]{16})")
 #: Ignores the folder it is in (runs and backups beside a .lightsim file).
 _GITIGNORE = "# Made by LightSim: run results and backups stay out of git.\n*\n"
@@ -580,7 +581,14 @@ def _keep_backup(loc: Location, path: Path, previous: bytes) -> None:
     if kept and kept[-1].stem.endswith(revision):
         return  # the newest backup holds these bytes already
     saved_ns = path.stat().st_mtime_ns
-    backup = folder / f"{time.time_ns() // 1_000_000:013d}-{revision}.json"
+    # The names are the backups' order, newest last, so a new one goes after
+    # the newest whatever the clock says: saves inside one tick of it (about
+    # 16 ms on Windows) or after it was set back would otherwise sort by
+    # revision, or before older backups, and the oldest be dropped wrongly.
+    taken = time.time_ns() // 1_000_000
+    if kept:
+        taken = max(taken, int(BACKUP_ID.fullmatch(kept[-1].stem).group(1)) + 1)
+    backup = folder / f"{taken:013d}-{revision}.json"
     write_atomic(backup, previous)
     os.utime(backup, ns=(saved_ns, saved_ns))
     for old in kept[: max(0, len(kept) + 1 - KEEP_BACKUPS)]:

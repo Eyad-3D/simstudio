@@ -763,15 +763,15 @@
   },
   {
    "page": "lessons/fs-2-endurance.md",
-   "text": "*RMS battery power* reads 21.476 kW, and the accumulator was held at its limit for 686.88 s, about 40 % of the event",
-   "expr": "(v('fs-endurance', 'RMS battery power'), v('fs-endurance', 'Accumulator — time held at the output power limit'), 0.35 < v('fs-endurance', 'Accumulator — time held at the output power limit') / v('fs-endurance', 'Total time') < 0.45)",
-   "format": "*RMS battery power* reads {0[0]:.3f} kW, and the accumulator was held at its limit for {0[1]:.2f} s, about 40 % of the event"
+   "text": "*RMS battery power* reads 21.476 kW, and the accumulator was held at its limit for 686.88 s, about 48 % of the event",
+   "expr": "(v('fs-endurance', 'RMS battery power'), v('fs-endurance', 'Accumulator — time held at the output power limit'), 100 * v('fs-endurance', 'Accumulator — time held at the output power limit') / v('fs-endurance', 'Total time'))",
+   "format": "*RMS battery power* reads {0[0]:.3f} kW, and the accumulator was held at its limit for {0[1]:.2f} s, about {0[2]:.0f} % of the event"
   },
   {
    "page": "lessons/fs-2-endurance.md",
-   "text": "is 467.22 V",
+   "text": "*Accumulator — minimum pack voltage*, is 467.22 V",
    "expr": "v('fs-endurance', 'Accumulator — minimum pack voltage')",
-   "format": "is {:.2f} V"
+   "format": "*Accumulator — minimum pack voltage*, is {:.2f} V"
   },
   {
    "page": "lessons/fs-2-endurance.md",
