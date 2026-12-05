@@ -158,8 +158,9 @@ export async function logLines(page: Page, text: string | RegExp): Promise<Locat
   return page.getByText(text);
 }
 
-/** Drag a component from the library onto the canvas (the only way to add
- *  one today; UX-01 adds click/keyboard insertion). */
+/** Drag a component from the library onto the canvas, at `at` on the pane.
+ *  (A part can also be added by the keyboard, addComponent, or by a click
+ *  on its row and then on the diagram.) */
 export async function dragComponent(page: Page, name: string, at: { x: number; y: number }) {
   const parts = page.locator(".react-flow__node");
   const before = await parts.count();
