@@ -96,7 +96,7 @@ def test_every_workflow_that_freezes_the_backend_builds_the_module_first(workflo
     build = step(workflow, name, job)
     assert "working-directory: engine" in build  # (rust-toolchain.toml applies there)
     assert "rustup toolchain install" in build
-    assert "maturin build --release -m crates/lsim-py/Cargo.toml --out wheels" in build
+    assert "maturin build --release --locked -m crates/lsim-py/Cargo.toml --out wheels" in build
     assert "pip install --no-index --find-links wheels lightsim-engine" in build
     freezing = step(workflow, freeze_step, job)
     assert 'LIGHTSIM_FREEZE_ENGINE: "1"' in freezing

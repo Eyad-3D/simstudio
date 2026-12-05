@@ -303,7 +303,7 @@ pip install -r requirements.txt
 # the engine that runs every case is a Rust module, built once (Rust:
 # https://rustup.rs; rebuild it after the Rust code changes)
 (cd ../engine && python -m pip install maturin numpy &&
-  python -m maturin build --release -m crates/lsim-py/Cargo.toml --out wheels &&
+  python -m maturin build --release --locked -m crates/lsim-py/Cargo.toml --out wheels &&
   python -m pip install --no-deps --no-index --find-links wheels lightsim-engine)
 python -m uvicorn app.main:app --reload --port 8000
 
@@ -463,7 +463,7 @@ when the dependencies change:
 ```bash
 # the build lock (-windows on Windows): maturin and pip-licenses come with it
 python -m pip install --require-hashes --only-binary :all: -r backend/locks/requirements-build-linux.txt
-(cd engine && python -m maturin build --release -m crates/lsim-py/Cargo.toml --out wheels &&
+(cd engine && python -m maturin build --release --locked -m crates/lsim-py/Cargo.toml --out wheels &&
   python -m pip install --no-deps --no-index --find-links wheels lightsim-engine)
 cd backend
 LIGHTSIM_FREEZE_ENGINE=1 python -m PyInstaller --noconfirm --distpath dist --workpath build lightsim-backend.spec
