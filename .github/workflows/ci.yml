@@ -456,6 +456,18 @@ jobs:
             frontend/test-results/
           retention-days: 14
 
+      # A test that passed only on its retry leaves its first try's trace,
+      # screenshot and page snapshot in test-results/<test>/; keep them, or a
+      # flaky test leaves nothing to find its cause from. (A clean run leaves
+      # no such folder, and nothing is uploaded.)
+      - uses: actions/upload-artifact@v7
+        if: success()
+        with:
+          name: playwright-flaky
+          path: frontend/test-results/*/**
+          if-no-files-found: ignore
+          retention-days: 14
+
   # Regenerates the 18 screenshot baselines (frontend/e2e/visual.spec.ts) on
   # the e2e job's runner image and commits them to the branch. Renders from any
   # other machine differ in anti-aliasing by about 1 % of pixels, so baselines
