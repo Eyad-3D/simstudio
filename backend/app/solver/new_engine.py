@@ -1496,7 +1496,6 @@ def _result(project: Project, case, model, ctx, built, run, plan: _Plan, lanes,
     ev.duty = _duty(ctx, inst, integ)
     ev.lanes = _lanes(lanes, plan, run)
     ev.residual_wh = abs(books.get("closure_J", 0.0)) / 3600.0
-    ev.drift_wh = books.get("drift_J", 0.0) / 3600.0
     ev.throughput_wh = books.get("throughput_J", 0.0) / 3600.0
     ev.vsource_energy_wh = ctx.vsource_energy_wh
     # the engine's own words on its run (its energy books' closure and drift,
@@ -2877,11 +2876,8 @@ def _flows(model, inst: dict, books: dict, integ: dict,
     and stored energy, a brake's from its heat (today's: the braking power
     it takes in), else from the books' net power through its ports; its throughput power's peak, mean
     and RMS from that channel's integrals (a clutch's and the Vehicle's
-    from the trace); the Vehicle's named terms from its road-load channels,
-    their sums its books' loss and stored energy. Its stored energy as the
-    books integrated it (with its jumps at events), so that the parts
-    together close as the books do: what the states hold beyond that, the
-    drift, is the report's own (driftKWh). As today's books
+    from the trace); the Vehicle's named terms from its road-load channels
+    (its acceleration the kinetic energy its books stored). As today's books
     have them: each driveline's spinning parts' kinetic energy is one
     *Rotating parts* row of its own, not the parts' (today's
     RunContext.close_book), and what a rigid engagement took at an event
@@ -2903,7 +2899,7 @@ def _flows(model, inst: dict, books: dict, integ: dict,
         f.in_j += 0.5 * (thr + e_in)
         f.out_j += 0.5 * (thr - e_in)
         f.loss_j += p["lost_J"] + p.get("impulse_lost_J", 0.0)
-        f.stored_j += p["stored_integral_J"] + p["event_change_J"]
+        f.stored_j += p["stored_change_J"]
         if p.get("impulse_lost_J", 0.0) and f.part == "mech.gearbox":
             # what its rigid engagements took at its gear changes: the named
             # term today's books give it
@@ -2945,22 +2941,14 @@ def _flows(model, inst: dict, books: dict, integ: dict,
         elif f.part == "mech.brake":  # the braking power it takes in (its disc spins with the rest)
             f.in_j = f.loss_j
         if f.part == "vehicle.body":
-            # (the channels' line through every step, outside the error
-            # test, splits what the books integrated under it: air drag and
-            # rolling resistance share its loss, climbing and acceleration
-            # its stored energy)
             terms = {t: integ.get(f"{el}:{port}", {}).get("integral", 0.0) * 1000.0
                      for t, port in (("air drag", "sig_p_aero"), ("rolling resistance", "sig_p_roll"),
                                      ("climbing", "sig_p_grade"))}
-            road = terms["air drag"] + terms["rolling resistance"]
-            if road:
-                terms["air drag"] *= f.loss_j / road
-                terms["rolling resistance"] = f.loss_j - terms["air drag"]
-            terms["acceleration"] = f.stored_j - terms["climbing"]
+            terms["acceleration"] = f.stored_j - terms["climbing"]  # (its books: exact)
             f.terms = terms
         # what came out: what went in, less what it lost and stored, so that
-        # its books close exactly as today's do (the books' own closure,
-        # round-off, goes to it)
+        # its books close exactly as today's do (the books' own closure and
+        # drift, round-off to 1e-7 of the run's throughput, go to it)
         f.out_j = f.in_j - f.loss_j - f.stored_j
         port = _THROUGH.get(f.part)
         got = integ.get(f"{el}:{port}") if port else None

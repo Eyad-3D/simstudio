@@ -586,11 +586,6 @@
           ],
           "default": null,
           "title": "Balanceerrorpct"
-        },
-        "driftKWh": {
-          "default": 0.0,
-          "title": "Driftkwh",
-          "type": "number"
         }
       },
       "title": "EnergyReport",

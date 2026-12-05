@@ -571,7 +571,6 @@ def lap_result(project, case, ctx, lm, run, books: dict, lap, messages: list, st
     ev.duty = _duty(ctx, inst, integ)
     ev.lanes = lap_lanes(RunRecorder(ctx).lanes, times, raw.get(f"{model.track}:sig_limit", []))
     ev.residual_wh = abs(books_all.get("closure_J", 0.0)) / 3600.0
-    ev.drift_wh = books_all.get("drift_J", 0.0) / 3600.0
     ev.throughput_wh = books_all.get("throughput_J", 0.0) / 3600.0
     ev.vsource_energy_wh = ctx.vsource_energy_wh
     energy, duty, limits = make_reports(ev)

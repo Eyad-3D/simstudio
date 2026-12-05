@@ -331,8 +331,7 @@ def make_reports(ev) -> tuple[Optional[EnergyReport], list[DutyPart], Optional[L
     if ev.energy_report:
         energy = book_report(ev.flows, fuel_tank=bool(model.fuel_tank),
                              h2_tank=bool(model.h2_tank),
-                             residual_wh=ev.residual_wh, throughput_wh=ev.throughput_wh,
-                             drift_wh=ev.drift_wh)
+                             residual_wh=ev.residual_wh, throughput_wh=ev.throughput_wh)
     return energy, duty_parts(ev), limit_report(ev.lanes, ev.duty_s)
 
 
@@ -425,8 +424,7 @@ def _rank(f) -> int:
 
 
 def book_report(flows, fuel_tank: bool = True, h2_tank: bool = True,
-                residual_wh: float = 0.0, throughput_wh: float = 0.0,
-                drift_wh: float = 0.0) -> EnergyReport:
+                residual_wh: float = 0.0, throughput_wh: float = 0.0) -> EnergyReport:
     """The energy report of a run's energy book (energy.Flow, J): one table
     row per part as it booked itself, and the Sankey chart's sources and
     sinks.
@@ -477,14 +475,13 @@ def book_report(flows, fuel_tank: bool = True, h2_tank: bool = True,
             sinks.append((_LOSS_NAME.get(k, "{}").format(p.label), p.lost_wh, group, el))
             if p.stored_wh:
                 sinks.append((f"{p.label} — stored", p.stored_wh, "stored", el))
-    return energy_report(parts, sources, sinks, residual_wh, throughput_wh, drift_wh)
+    return energy_report(parts, sources, sinks, residual_wh, throughput_wh)
 
 
 def energy_report(parts: list[PartEnergy],
                   sources: list[tuple[str, float, Optional[str]]],
                   sinks: list[tuple[str, float, str, Optional[str]]],
-                  residual_wh: float = 0.0, throughput_wh: float = 0.0,
-                  drift_wh: float = 0.0) -> EnergyReport:
+                  residual_wh: float = 0.0, throughput_wh: float = 0.0) -> EnergyReport:
     """The Energy tab's numbers: the per-part table, and the car's sources
     and sinks for the Sankey chart with what does not add up as its own
     band. A sink below zero (height or speed lost) gives energy, so it is
@@ -520,8 +517,7 @@ def energy_report(parts: list[PartEnergy],
         parts=rows, sources=src, sinks=snk, sourceKWh=total_in,
         remainderKWh=remainder,
         remainderPct=100.0 * remainder / total_in if total_in > 0 else 0.0,
-        balanceErrorPct=(100.0 * residual_wh / throughput_wh if throughput_wh > 0 else None),
-        driftKWh=drift_wh / 1000.0)
+        balanceErrorPct=(100.0 * residual_wh / throughput_wh if throughput_wh > 0 else None))
 
 
 def _given(label: str) -> str:

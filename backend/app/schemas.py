@@ -599,9 +599,6 @@ class EnergyReport(BaseModel):
     remainderPct: float = 0.0  # of the sources' energy
     # the run's electrical energy balance error, %, as its summary row
     balanceErrorPct: Optional[float] = None
-    # the stored energy from the states less what the books integrated (the
-    # integration error of the energies; not a row of the view)
-    driftKWh: float = 0.0
 
 
 class DutyRow(BaseModel):

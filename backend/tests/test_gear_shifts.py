@@ -83,11 +83,9 @@ def test_a_shift_keeps_the_angular_momentum_and_books_the_energy_it_loses(i1, i2
     gb = books["Gearbox"]
     assert gb.terms["gear shifts"] * KWH == pytest.approx(lost, rel=1e-6)
     assert gb.losses * KWH == pytest.approx(lost, rel=1e-6)
-    # the rotating parts' books, with the drift (what the states hold beyond
-    # what the books integrated, the energy report's own), hold what the
-    # speeds hold
+    # the rotating parts' books hold what the speeds hold
     held = 0.5 * J1 * w1[8.0] ** 2 + 0.5 * J2 * w2[8.0] ** 2
-    assert (books["Rotating parts"].stored + r.energy.driftKWh) * KWH == pytest.approx(held, rel=1e-9)
+    assert books["Rotating parts"].stored * KWH == pytest.approx(held, rel=1e-9)
 
 
 def _geared_vehicle(locked_clutch_engine: bool = False):
