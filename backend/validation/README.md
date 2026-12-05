@@ -35,8 +35,11 @@ Each case also runs:
   no brakes, a road-load curve is fitted to how it slows down, and the
   force must match EPA's target coefficients within 2 % from 20 to
   120 km/h;
-- a **step-halving check**: the city cycle at half the solver step (5 ms)
-  must give the same energy within 0.5 %.
+- a **tolerance check**: the city cycle solved again at a tenth of the
+  engine's relative tolerance (1e-6 to 1e-7) must give the same energy at
+  the wall within 0.01 %. The new engine chooses its own solver steps to
+  keep its error within that tolerance, so a tighter tolerance, not a
+  smaller case step, is what makes it solve more finely.
 
 ## The rules (no tuning)
 

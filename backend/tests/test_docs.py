@@ -446,7 +446,7 @@ def test_the_validation_pages_table_is_what_the_suite_measures():
 def test_the_validation_pages_summary_lines_agree_with_its_table():
     """The one-line summary, the one claim the page lets others quote, the
     mean and the largest gap, the tolerance and the figures the suite also
-    checks (coast-down, halving the step, the exact answers) are what the
+    checks (coast-down, a tighter tolerance, the exact answers) are what the
     suite measures."""
     text = re.sub(r"\s+", " ", VALIDATION.read_text(encoding="utf-8"))
     gaps = [abs(r.gap_pct) for _, _, r in _measured()]
@@ -473,14 +473,14 @@ def test_the_validation_pages_summary_lines_agree_with_its_table():
     assert all(c["mode"] == "blind" for c in SUITE_CASES)
 
     coast = _span([suite.measured_coastdown(c["id"])["worst_pct"] for c in SUITE_CASES], 2)
-    halving = _span([abs(100 * (suite.measured(c["id"], "udds").wh_per_km - fine.wh_per_km) / fine.wh_per_km)
-                     for c in SUITE_CASES for fine in [suite.measured(c["id"], "udds", 0.005, 200)]], 2)
+    # (the largest change only: they are about 1e-4 %, so a range would sit on a rounding edge)
+    tighter = f"up to {max(abs(suite.measured_tolerance(c['id'])['change_pct']) for c in SUITE_CASES):.4f}"
     exact = [suite.measured_exact(e["id"]) for e in suite.EXACT["cases"]]
     rows = {
         "A virtual coast-down from 130 km/h gives back EPA's road load, 20-120 km/h":
             (suite.RULES["coastdown_pct"], coast),
-        "Halving the solver step (10 to 5 ms) moves the city energy":
-            (suite.RULES["step_halving_pct"], halving),
+        "A tenth of the solver's relative tolerance (1e-6 to 1e-7) moves the city energy":
+            (suite.RULES["tolerance_check_pct"], tighter),
         f"Exact-answer tier: {NUMBERS[len(exact)]} coast-downs with closed-form answers":
             (suite.EXACT["tolerance_pct"], _span([abs(e["gap_pct"]) for e in exact], 3)),
     }

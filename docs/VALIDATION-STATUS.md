@@ -137,19 +137,24 @@ also checks, for each car:
 | Check | Tolerance | Measured |
 |---|---|---|
 | A virtual coast-down from 130 km/h gives back EPA's road load, 20-120 km/h | 2 % | 0.00-0.01 % |
-| Halving the solver step (10 to 5 ms) moves the city energy | 0.5 % | 0.00 % |
+| A tenth of the solver's relative tolerance (1e-6 to 1e-7) moves the city energy | 0.01 % | up to 0.0001 % |
 | Exact-answer tier: three coast-downs with closed-form answers | 0.5 % | 0.001 % |
 
 The older engine gives 0.01-0.02 % for the coast-down and 0.001-0.003 % for
 the exact answers. The exact-answer tier does run on the new engine: its
 coast-down models carry 1e-5 kg·m² on each rolling part (about 2e-5 of the
 car's mass), because the new engine refuses a shaft with no inertia at all.
-The step-halving check cannot fail on the new engine: it does not use the
-case's solver step but chooses its own steps to keep its error within a
-tolerance of 1e-6 of the value, so a case with a 10 ms step and one with a
-5 ms step give the same energy to the last digit. The check measures
-0.15-0.18 % on the older engine, whose fixed step it was written for. This
-suite has no check of the new engine's step convergence.
+The second check asks whether the new engine's answer has settled. The new
+engine takes no fixed solver step: it chooses its own steps to keep its
+error within a relative tolerance (rtol) of 1e-6, so the suite solves the
+city cycle again at a tenth of it, 1e-7, and the energy at the wall may move
+by at most 0.01 %, a tenth of the 0.1 % step in which the gaps above are
+shown. The check can fail: a first solve at 1e-4 moves by 0.011 to 0.020 %
+against one at 1e-5, and one at 1e-3 by 0.18 to 0.23 % against 1e-4. It replaces a
+step-halving check (the city cycle at a 10 and a 5 ms step, within 0.5 %),
+which the new engine always passed, as it ignores the case's step; on the
+older engine, whose fixed step it was written for, that check gave
+0.15-0.18 %.
 
 What this does and does not show:
 

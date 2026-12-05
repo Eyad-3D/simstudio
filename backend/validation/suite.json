@@ -23,7 +23,8 @@
     "wall_energy": "(net energy at the battery terminals + the battery's internal losses) / charger efficiency, per km of the cycle driven; the charger efficiency is FASTSim's 0.86, uncertain by +/- 0.04",
     "mpge_to_wh_per_km": "33,705 Wh per US gallon equivalent / (mpge x 1.609344 km per mile)",
     "coastdown_pct": 2.0,
-    "step_halving_pct": 0.5
+    "tolerance_check_pct": 0.01,
+    "tolerance_check_note": "the city cycle solved again at a tenth of the engine's relative tolerance (1e-6 to 1e-7; the absolute tolerance, 1e-8, kept) must give the same energy at the wall within 0.01 %, a tenth of the 0.1 % step in which the gaps are shown"
   },
   "sources": {
     "epa-test-car-list-2022": {
