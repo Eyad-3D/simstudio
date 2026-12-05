@@ -4441,7 +4441,37 @@ band from the Limit channel, one state a stretch (`new_lap.CODE_STATE`).
   rtol 10⁻⁴ … 10⁻⁸, larger in 27 of the 50 runs, their geometric mean
   1.05: no growth with the restarts (the city cycle's 6.6·10⁻¹⁰ became
   1.3·10⁻⁹ at 10⁻⁶ and 7.0·10⁻⁸ from 2.4·10⁻⁷ at 10⁻⁴; the WLTC's 2.8·10⁻¹⁰
-  became 4.0·10⁻¹¹). The **drift** — stored energy from the states at
+  became 4.0·10⁻¹¹).
+
+  **Where that closure came from, and the books' point** (December
+  2026). It was not the integration's error but IDA's Newton leftover.
+  The parts that did not close were exactly those whose speed index
+  reduction computes from the states (the BEV's motor, final drive,
+  differential and front brakes): such a part's power balance holds
+  through an algebraic equation, so its books read a residual row times
+  its inertia and speed (`J·w·(acc − der(w))`), and IDA stops its Newton
+  iteration within its tolerance, by an amount that follows the step.
+  IDA's convergence coefficient does not control it (0.33 … 3.3e-4: the
+  heavy WLTC's closure 5.3e-10, 9.9e-11, 9.9e-10, 1.0e-9). The books are
+  now evaluated where the algebraic equations hold: at IDA's states with
+  the iteration variables solved again from `g(t, x, z) = 0`
+  (`init::ZResolve`: simplified Newton on a kept factorisation of `g_z`,
+  from IDA's last Jacobian or at the point itself when the iteration
+  contracts too slowly, stopped when the update is below 1e-12 of
+  `|z| + nominal`), and `x' = f(t, x, z)` there. The solution is not
+  touched, only the point the books read. A part whose declared loss or
+  stored energy disagrees with its equations still shows, by exactly that
+  (`tests/books.rs`: a final drive passing on 1 % more torque than its
+  ratio closes to −1 % of what it takes in, at rtol 1e-6 and 1e-4): the
+  re-solve removes the residual's share of a part's imbalance, never the
+  part's own. The cars now close to 1e-15 … 2e-12 of the throughput at
+  rtol 1e-6 and 1e-15 … 8e-13 at 1e-4 (BEV City 1.5e-9 and 5.3e-7
+  before), so the closure no longer follows the step. A point whose
+  iteration variables were not solved to the tolerance keeps the best
+  point found and is counted (`EnergyBooks::points_not_resolved`, shown
+  with the closure). Cost: −2 … +12 % on the examples' runs (the hybrid's
+  UDDS 15.6 → 17.5 s). CVODE has no iteration variables; diffsol keeps
+  its own point. The **drift** — stored energy from the states at
   the end minus the books' — is the integration error of the energies, of
   the order of rtol; it is reported, with a warning when it exceeds
   100·rtol. The integrands are compiled by the model where it can

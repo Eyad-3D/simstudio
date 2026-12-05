@@ -5,7 +5,11 @@
 //! its ports (∫ Σ across × through dt), the energy it turned into heat
 //! (∫ loss dt) and the change of the energy it stores (∫ dE/dt dt, the rate
 //! along the solution, `y'` the model's own `x' = f(t, x, z)` for the states
-//! and the integrator's rate for the iteration variables). The rate is
+//! and the integrator's rate for the iteration variables), all at the
+//! point where the algebraic equations hold: the integrator's states with
+//! the iteration variables solved again (`init::ZResolve`), so a part whose
+//! balance holds through an algebraic equation does not book what the
+//! integrator's Newton iteration leaves of it. The rate is
 //! exact: forward-mode differentiation of the declared stored energy in the
 //! direction (1, y') through the assignments ([`crate::StoredRates`]), the
 //! model's tables with their interpolants' exact derivatives; a stored
@@ -479,6 +483,13 @@ pub struct EnergyBooks {
     /// far), while the closure, which compares them with each other, can
     /// still be zero
     pub error_controlled: bool,
+    /// the points the books were evaluated at (one per step), and of them
+    /// those whose iteration variables were not solved again to the
+    /// tolerance ([`crate::SolverStats::books_not_resolved`]): there the
+    /// books integrate what is left of the integrator's Newton iteration
+    pub points: u64,
+    /// (see `points`)
+    pub points_not_resolved: u64,
 }
 
 impl EnergyBooks {
@@ -497,9 +508,17 @@ impl EnergyBooks {
         } else {
             " (integrals without error control: they ride on the states' steps, the drift says how far off they are)"
         };
+        let unsolved = if self.points_not_resolved > 0 {
+            format!(
+                " ({} of the books' {} points not solved again to the tolerance)",
+                self.points_not_resolved, self.points
+            )
+        } else {
+            String::new()
+        };
         format!(
             "energy books: supplied {:.6e} J = lost {:.6e} J + lost at events {:.6e} J (at gear shifts and other engagements {:.6e} J, {:.6e} J of it in the couplings that passed the impulse on) + stored {:+.6e} J; \
-             closure {:.1e} of the throughput {:.6e} J; integration drift {:.1e}{control}",
+             closure {:.1e} of the throughput {:.6e} J{unsolved}; integration drift {:.1e}{control}",
             self.supplied,
             self.lost,
             self.event_loss,

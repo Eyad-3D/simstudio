@@ -65,6 +65,12 @@ struct Problem {
     zero: crate::run::ZeroSides,
     /// table guards watched after the model's own root functions
     n_guards: usize,
+    /// the energy books' point: the iteration variables solved again
+    resolve: crate::init::ZResolve,
+    /// (its y)
+    books_y: Vec<f64>,
+    /// each entry of y's nominal scale
+    nominal: Vec<f64>,
 }
 
 impl Problem {
@@ -269,6 +275,8 @@ unsafe extern "C" fn ida_jac(
                 if i < nx { -a + if i == j { cj } else { 0.0 } } else { a }
             },
         );
+        // newer values than the books' factorisation of g_z
+        pr.resolve.stale = true;
     }
     0
 }
@@ -297,16 +305,34 @@ unsafe extern "C" fn ida_quad(
         let n = pr.layout.n_y();
         let nx = pr.layout.n_x;
         let m = pr.model();
+        if pr.quad.is_none() {
+            return 0;
+        }
+        // the books' point: IDA's states, its iteration variables solved
+        // again (`ZResolve`), and there the states' rates from the model
+        // itself, x' = f(t, x, z): IDA's own y' differs from them by the
+        // residual its Newton iteration leaves, which the books would
+        // integrate (times each stored energy's weight: a full fuel tank's
+        // heating value); the iteration variables' rates have no formula
+        // but IDA's
+        pr.books_y.copy_from_slice(slice(yy, n));
+        pr.resolve.resolve(
+            m,
+            &pr.jac,
+            &pr.jvals,
+            &pr.nominal,
+            t,
+            &mut pr.books_y,
+            &pr.p,
+            &pr.d,
+            &pr.u,
+            &mut pr.work,
+            &mut pr.out,
+        );
+        pr.out[nx..n].copy_from_slice(&slice(yp, n)[nx..n]);
         let Some(q) = pr.quad.as_mut() else { return 0 };
         let out = slice(yq, q.len());
-        let inp = EvalInput { t, y: slice(yy, n), p: &pr.p, d: &pr.d, u: &pr.u };
-        // the states' rates from the model itself, x' = f(t, x, z): IDA's
-        // own y' differs from them by the residual its Newton iteration
-        // leaves, which the books would integrate (times each stored
-        // energy's weight: a full fuel tank's heating value); the
-        // iteration variables' rates have no formula but IDA's
-        m.residual(&inp, &mut pr.work, &mut pr.out);
-        pr.out[nx..n].copy_from_slice(&slice(yp, n)[nx..n]);
+        let inp = EvalInput { t, y: &pr.books_y, p: &pr.p, d: &pr.d, u: &pr.u };
         q.eval(m, &inp, &pr.out, &mut pr.work, out);
     }
     0
@@ -702,6 +728,9 @@ impl<'m> Sundials<'m> {
             quad,
             zero: crate::run::ZeroSides::new(layout.n_roots + model.table_guard_list().len()),
             n_guards: model.table_guard_list().len(),
+            resolve: Default::default(),
+            books_y: vec![0.0; n],
+            nominal: info.y_nominal.clone(),
         });
         // SAFETY: plain SUNDIALS set-up; every object is freed in `Drop`.
         unsafe {
@@ -1724,6 +1753,11 @@ impl Integrator for Sundials<'_> {
     fn stats(&self) -> SolverStats {
         let mut s = self.done;
         s += self.counters();
+        let r = &self.prob.resolve;
+        s.books_points += r.points;
+        s.books_not_resolved += r.not_resolved;
+        s.books_updates += r.updates;
+        s.books_factorisations += r.factorisations;
         s
     }
 

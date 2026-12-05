@@ -522,6 +522,207 @@ fn worst(f: &[f64], name: impl Fn(usize) -> String) -> String {
         .join("; ")
 }
 
+/// A factorisation of `g_z` (the algebraic equations' Jacobian in the
+/// iteration variables) kept from one solve to the next.
+enum ZLu {
+    Dense(faer::linalg::solvers::PartialPivLu<f64>),
+    Sparse(faer::sparse::linalg::solvers::Lu<usize, f64>),
+}
+
+/// The point the energy books are evaluated at (DESIGN.md §11): the
+/// iteration variables of the integrator's `y` solved again from `g(t, x, z)
+/// = 0` with the states held. The integrator stops its Newton iteration
+/// within its tolerance, and the books of a part whose balance holds only
+/// through an algebraic equation (a speed index reduction computes from
+/// the states: `J·w·(acc − der(w))`, the residual row times `J·w`) would
+/// integrate that leftover; at the point solved again it is gone, and what
+/// remains of a part's books is its own: a declared loss or stored energy
+/// that disagrees with its equations shows as before. The integrator's
+/// solution is not touched.
+///
+/// Simplified Newton with a kept factorisation of `g_z`: from the values the
+/// integrator's last Jacobian left when they are newer, at the point itself
+/// when the iteration contracts too slowly. It stops when the update's
+/// largest share of `|z| + nominal` is below 1e-12 (the point is then
+/// solved to that, without the update applied), and gives up after 8
+/// updates or when even a factorisation at the point does not contract:
+/// the point whose update was smallest is used then, and counted.
+#[derive(Default)]
+pub(crate) struct ZResolve {
+    lu: Option<ZLu>,
+    /// the integrator's Jacobian values are newer than the factorisation
+    pub stale: bool,
+    jvals: Vec<f64>,
+    seed: Vec<f64>,
+    jout: Vec<f64>,
+    trip: Vec<(usize, usize, f64)>,
+    dz: Vec<f64>,
+    best: Vec<f64>,
+    /// the books' points
+    pub points: u64,
+    /// of them, those not solved to the tolerance
+    pub not_resolved: u64,
+    /// Newton updates taken
+    pub updates: u64,
+    /// factorisations of `g_z`
+    pub factorisations: u64,
+}
+
+/// The largest share of `|z_k| + nominal_k` an update moves.
+const RESOLVED: f64 = 1e-12;
+
+impl ZResolve {
+    /// Factors `g_z` from `vals` (values over the Jacobian's structure).
+    fn factor(&mut self, jac: &JacStructure, vals: &[f64], n_x: usize, n_z: usize) -> bool {
+        self.factorisations += 1;
+        self.trip.clear();
+        for j in n_x..n_x + n_z {
+            let col = jac.col_ptr[j]..jac.col_ptr[j + 1];
+            for (&i, &v) in jac.row_idx[col.clone()].iter().zip(&vals[col]) {
+                if i >= n_x {
+                    self.trip.push((i - n_x, j - n_x, v));
+                }
+            }
+        }
+        self.lu = if n_z <= 100 {
+            let mut a = faer::Mat::<f64>::zeros(n_z, n_z);
+            for &(i, j, v) in &self.trip {
+                a[(i, j)] += v;
+            }
+            Some(ZLu::Dense(a.partial_piv_lu()))
+        } else {
+            let t: Vec<faer::sparse::Triplet<usize, usize, f64>> =
+                self.trip.iter().map(|&(i, j, v)| faer::sparse::Triplet::new(i, j, v)).collect();
+            faer::sparse::SparseColMat::<usize, f64>::try_new_from_triplets(n_z, n_z, &t)
+                .ok()
+                .and_then(|a| a.sp_lu().ok())
+                .map(ZLu::Sparse)
+        };
+        self.lu.is_some()
+    }
+
+    /// `dz = −g_z⁻¹ g`; false when not finite.
+    fn step(&mut self, g: &[f64]) -> bool {
+        use faer::linalg::solvers::SolveCore;
+        let Some(lu) = &self.lu else { return false };
+        let n = g.len();
+        let mut x = faer::Mat::<f64>::zeros(n, 1);
+        for i in 0..n {
+            x[(i, 0)] = -g[i];
+        }
+        match lu {
+            ZLu::Dense(f) => f.solve_in_place_with_conj(faer::Conj::No, x.as_mut()),
+            ZLu::Sparse(f) => f.solve_in_place_with_conj(faer::Conj::No, x.as_mut()),
+        }
+        self.dz.clear();
+        self.dz.extend((0..n).map(|i| x[(i, 0)]));
+        self.dz.iter().all(|v| v.is_finite())
+    }
+
+    /// Solves `y`'s iteration variables again, its states held; `out` is
+    /// then the model's residual at `y` (`[x'; g]`). `ida_jvals`: the
+    /// integrator's last Jacobian values, used when [`Self::stale`].
+    /// Returns whether the point was solved to the tolerance.
+    #[allow(clippy::too_many_arguments)]
+    pub fn resolve(
+        &mut self,
+        m: &dyn ModelFunctions,
+        jac: &JacStructure,
+        ida_jvals: &[f64],
+        nominal: &[f64],
+        t: f64,
+        y: &mut [f64],
+        p: &[f64],
+        d: &[f64],
+        u: &[f64],
+        work: &mut [f64],
+        out: &mut [f64],
+    ) -> bool {
+        let l = *m.layout();
+        let (n_x, n_z) = (l.n_x, l.n_z);
+        self.points += 1;
+        m.residual(&EvalInput { t, y, p, d, u }, work, out);
+        if n_z == 0 {
+            return true;
+        }
+        // the factorisation at the point itself, into our own values
+        let at_point = |s: &mut Self, y: &[f64], work: &mut [f64]| {
+            let n = y.len();
+            s.jvals.resize(jac.nnz(), 0.0);
+            s.seed.resize(n, 0.0);
+            s.jout.resize(n, 0.0);
+            let inp = EvalInput { t, y, p, d, u };
+            jac.eval(m, &inp, work, &mut s.seed, &mut s.jout, &mut s.jvals);
+            let vals = std::mem::take(&mut s.jvals);
+            let ok = s.factor(jac, &vals, n_x, n_z);
+            s.jvals = vals;
+            ok
+        };
+        let mut fresh = false;
+        if self.stale || self.lu.is_none() {
+            let ok = if self.stale && ida_jvals.len() == jac.nnz() {
+                self.factor(jac, ida_jvals, n_x, n_z)
+            } else {
+                fresh = true;
+                at_point(self, y, work)
+            };
+            self.stale = false;
+            if !ok {
+                self.lu = None;
+                self.not_resolved += 1;
+                return false;
+            }
+        }
+        let share = |dz: &[f64], y: &[f64]| {
+            dz.iter()
+                .enumerate()
+                .map(|(k, v)| v.abs() / (y[n_x + k].abs() + nominal[n_x + k]))
+                .fold(0.0f64, f64::max)
+        };
+        self.best.clear();
+        let mut best_share = f64::INFINITY;
+        let mut prev = f64::INFINITY;
+        let mut updates = 0;
+        while updates < 8 {
+            if !self.step(&out[n_x..]) {
+                break;
+            }
+            let s = share(&self.dz, y);
+            if s <= RESOLVED {
+                return true;
+            }
+            if s < best_share {
+                best_share = s;
+                self.best.clear();
+                self.best.extend_from_slice(&y[n_x..]);
+            }
+            if s > 0.2 * prev {
+                // contracting too slowly: once, a factorisation at the point
+                if fresh || !at_point(self, y, work) {
+                    break;
+                }
+                fresh = true;
+                prev = f64::INFINITY;
+                continue;
+            }
+            prev = s;
+            for k in 0..n_z {
+                y[n_x + k] += self.dz[k];
+            }
+            updates += 1;
+            self.updates += 1;
+            m.residual(&EvalInput { t, y, p, d, u }, work, out);
+        }
+        // not solved: the point whose update was the smallest
+        if !self.best.is_empty() {
+            y[n_x..].copy_from_slice(&self.best);
+            m.residual(&EvalInput { t, y, p, d, u }, work, out);
+        }
+        self.not_resolved += 1;
+        false
+    }
+}
+
 /// Makes the iteration variables of `y` consistent with its states at `t`.
 #[allow(clippy::too_many_arguments)]
 pub fn consistent_z(

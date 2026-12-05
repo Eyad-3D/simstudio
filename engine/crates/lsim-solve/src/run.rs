@@ -5704,7 +5704,7 @@ fn run_watched<'a>(
             w.channel = r[w.channel];
         }
     }
-    let energy = match ledger {
+    let mut energy = match ledger {
         Some(mut lg) => {
             integ.quadrature(t_end, &mut lg.q)?;
             let ye = integ.y().to_vec();
@@ -5755,6 +5755,10 @@ fn run_watched<'a>(
     report.notes.append(&mut lp.notes.borrow_mut());
     report.stats = integ.stats();
     report.stats += stats_left;
+    if let Some(e) = &mut energy {
+        e.points = report.stats.books_points;
+        e.points_not_resolved = report.stats.books_not_resolved;
+    }
     report.events = lp.events.len();
     // time spent outside tables' data (told once: the guards of a table's
     // reads at the same argument, one per read, say the same)

@@ -555,6 +555,16 @@ pub struct SolverStats {
     pub restarts: u64,
     /// Newton-matrix factorisations
     pub lin_setups: u64,
+    /// the energy books' points (DESIGN.md §11: the iteration variables
+    /// solved again there, the states held)
+    pub books_points: u64,
+    /// of them, those whose iteration variables were not solved to the
+    /// tolerance (the books then read the best point found)
+    pub books_not_resolved: u64,
+    /// the Newton updates that took
+    pub books_updates: u64,
+    /// and the factorisations of `g_z`
+    pub books_factorisations: u64,
 }
 
 impl std::ops::AddAssign for SolverStats {
@@ -566,6 +576,10 @@ impl std::ops::AddAssign for SolverStats {
         self.nonlin_fails += o.nonlin_fails;
         self.restarts += o.restarts;
         self.lin_setups += o.lin_setups;
+        self.books_points += o.books_points;
+        self.books_not_resolved += o.books_not_resolved;
+        self.books_updates += o.books_updates;
+        self.books_factorisations += o.books_factorisations;
     }
 }
 

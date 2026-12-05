@@ -664,6 +664,7 @@ where
             nonlin_fails: s.number_of_nonlinear_solver_fails as u64,
             restarts: self.restarts,
             lin_setups: s.number_of_linear_solver_setups as u64,
+            ..Default::default()
         }
     }
 
