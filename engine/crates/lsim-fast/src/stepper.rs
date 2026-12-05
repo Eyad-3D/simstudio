@@ -80,7 +80,7 @@ use crate::{
     FixedMethod, Trace, WhenInfo,
 };
 use lsim_ir::prepared::Direction;
-use lsim_ir::runtime::{EvalInput, ModelFunctions};
+use lsim_ir::runtime::{BooksKernel, BooksPart, BooksSpec, EvalInput, ModelFunctions, RateSource};
 use std::time::Instant;
 
 const MAX_NEWTON: usize = 30;
@@ -1112,14 +1112,70 @@ struct Quantities<'t> {
     /// the line integrals' pairs and their sums
     pairs: &'t [(usize, usize)],
     line: Vec<f64>,
+    /// the quantities compiled ([`compiled_quantities`]): the kernel and
+    /// which quantities it covers, its scratch, its outputs (each
+    /// quantity's value, then its magnitude) and the rates it is given
+    /// (none read)
+    kernel: Option<(std::sync::Arc<dyn BooksKernel>, Vec<bool>)>,
+    kwork: Vec<f64>,
+    kout: Vec<f64>,
+    rates: Vec<f64>,
+}
+
+/// The run's integrated quantities compiled as the energy books' integrands
+/// are ([`ModelFunctions::books_kernel`]): each quantity a part's power in,
+/// the kernel bitwise what `lsim_ir::eval` computes for those it covers (its
+/// variables, parameters, time and tables read as [`limits::Point`] reads
+/// them; a rate, which neither has here, is not covered). `None` where the
+/// model compiles none.
+fn compiled_quantities(
+    m: &dyn ModelFunctions,
+    exprs: &[lsim_ir::expr::Expr],
+) -> Option<(std::sync::Arc<dyn BooksKernel>, Vec<bool>)> {
+    if exprs.is_empty() {
+        return None;
+    }
+    let spec = BooksSpec {
+        parts: exprs
+            .iter()
+            .enumerate()
+            .map(|(i, e)| BooksPart {
+                power: e.clone(),
+                loss: None,
+                stored: None,
+                exact: false,
+                power_at: 2 * i,
+                abs_at: 2 * i + 1,
+                loss_at: None,
+                stored_at: None,
+            })
+            .collect(),
+        chain: vec![],
+        rates: vec![RateSource::Zero; m.layout().n_vars],
+        n_out: 2 * exprs.len(),
+    };
+    let k = m.books_kernel(&spec)?;
+    let covered: Vec<bool> = (0..exprs.len()).map(|j| k.cover(j).power).collect();
+    covered.iter().any(|c| *c).then_some((k, covered))
 }
 
 impl Quantities<'_> {
-    /// Each quantity at a point (its variables `vars`) into `out`.
-    fn eval_into(&self, st: &Stepper<'_>, t: f64, vars: &[f64], xdot: &[f64], out: &mut [f64]) {
+    /// Each quantity at a point (its variables `vars`) into `out`: those the
+    /// kernel covers from it, the others interpreted.
+    fn eval_into(&mut self, st: &Stepper<'_>, t: f64, vars: &[f64], xdot: &[f64], out: &mut [f64]) {
         let pt = limits::Point { t, vars, p: st.p, y: &st.y, xdot, ders: &[], model: st.m };
-        for (o, e) in out.iter_mut().zip(self.exprs) {
-            *o = lsim_ir::eval::eval(e, &pt);
+        let Some((k, covered)) = &self.kernel else {
+            for (o, e) in out.iter_mut().zip(self.exprs) {
+                *o = lsim_ir::eval::eval(e, &pt);
+            }
+            return;
+        };
+        if self.kwork.len() < k.scratch() {
+            self.kwork.resize(k.scratch(), 0.0);
+        }
+        k.eval(t, vars, &self.rates, st.p, &mut self.kwork, &mut self.kout);
+        for (i, (o, e)) in out.iter_mut().zip(self.exprs).enumerate() {
+            *o = if covered[i] { self.kout[2 * i] } else { lsim_ir::eval::eval(e, &pt) };
         }
     }
 }
@@ -1499,6 +1555,10 @@ pub fn run(prob: &FastProblem<'_>, blocks: &mut [BoundBlock]) -> Result<FastResu
         ders: prob.ders,
         lim: vec![[0.0; 3]; prob.limits.len()],
         quant: Quantities {
+            kernel: compiled_quantities(prob.model, prob.integrate),
+            kwork: vec![],
+            kout: vec![0.0; 2 * nq],
+            rates: vec![0.0; prob.model.layout().n_y()],
             exprs: prob.integrate,
             at_start: vec![0.0; nq],
             mid: vec![0.0; nq],

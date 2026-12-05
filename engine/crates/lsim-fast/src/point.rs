@@ -79,6 +79,9 @@ pub struct PointSolver<'a> {
     read: bool,
     jv: Vec<f64>,
     jo: Vec<f64>,
+    /// the model's Jacobian values, in its sparsity's order (empty: it has
+    /// none, and `jv`, `jo` take the directional derivatives instead)
+    jac: Vec<f64>,
     dz: Vec<f64>,
     sz: Vec<f64>,
     g_old: Vec<f64>,
@@ -164,6 +167,7 @@ impl<'a> PointSolver<'a> {
             read: false,
             jv: vec![0.0; ny],
             jo: vec![0.0; ny],
+            jac: vec![0.0; m.sparsity().map_or(0, |s| s.row_idx.len())],
             dz: vec![0.0; nz],
             sz: vec![0.0; nz],
             g_old: vec![0.0; nz],
@@ -436,12 +440,29 @@ impl<'a> PointSolver<'a> {
 
     fn refresh(&mut self) -> Result<(), String> {
         let (nx, nz) = (self.nx, self.nz);
-        for k in 0..nz {
-            self.jv.iter_mut().for_each(|v| *v = 0.0);
-            self.jv[nx + k] = 1.0;
-            let inp = EvalInput { t: 0.0, y: &self.y, p: &self.p, d: &self.d, u: &self.u };
-            self.m.jvp(&inp, &self.jv, &mut self.work, &mut self.jo);
-            self.block[k * nz..(k + 1) * nz].copy_from_slice(&self.jo[nx..]);
+        let inp = EvalInput { t: 0.0, y: &self.y, p: &self.p, d: &self.d, u: &self.u };
+        if let Some(pat) = self.m.sparsity().filter(|_| !self.jac.is_empty()) {
+            // its columns of the iteration variables, from one coloured
+            // sweep of the model's Jacobian: each entry the same exact
+            // derivative a directional product along its column gives, the
+            // sweep taking every column at once (six products before, 20 %
+            // of an FS endurance's instructions)
+            self.m.jacobian_sparse(&inp, &mut self.work, &mut self.jac);
+            self.block.iter_mut().for_each(|v| *v = 0.0);
+            for k in 0..nz {
+                for q in pat.col_ptr[nx + k]..pat.col_ptr[nx + k + 1] {
+                    if let Some(r) = pat.row_idx[q].checked_sub(nx) {
+                        self.block[k * nz + r] = self.jac[q];
+                    }
+                }
+            }
+        } else {
+            for k in 0..nz {
+                self.jv.iter_mut().for_each(|v| *v = 0.0);
+                self.jv[nx + k] = 1.0;
+                self.m.jvp(&inp, &self.jv, &mut self.work, &mut self.jo);
+                self.block[k * nz..(k + 1) * nz].copy_from_slice(&self.jo[nx..]);
+            }
         }
         self.stats.refreshes += 1;
         if self.lu.factor(&self.block).is_err() {

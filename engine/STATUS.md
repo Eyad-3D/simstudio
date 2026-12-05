@@ -2130,6 +2130,59 @@ fade's top moves the torque by the difference); one recuperating more weakly
 than its drag as it passes the top (the event moves its electrical power by
 what it fed back). Neither is in the examples.
 
+## A braking search stops at no deceleration (4 December 2026)
+
+A lap's braking search stepped toward less braking by doubling to -A_MAX
+and, at a corner's entry, stepped over the band the corner leaves for
+braking (no deceleration to about 1 m/s², the tyres' grip mostly used
+sideways), found nothing and let the lap coast there. Below no deceleration
+no braking search answers (the study in the lap speed report: not one on the
+FS laps), so the search stops there (`Car::root`'s `low`; the acceleration
+and coasting searches keep -A_MAX) and finds the band's edge, a tyre at its
+grip (`a_braking_search_finds_the_band_a_corner_entry_leaves`: 0.96 m/s² at
+10.97 m/s on 0.125 1/m, the rear axle's; nothing before). The FS laps 1.2e-4
+to 1.6e-4 faster, the energy per lap up to 8.1e-4 higher with them; stored
+results and the Help's quoted figures re-recorded (tests/golden/CHANGES.md).
+The FS endurance 5.56 s against 6.79 s (least of five, each side its own
+module): the failed probes toward -A_MAX are gone.
+
+Known and open, not built:
+
+- **A search unanswered at no deceleration** still coasts: on the autocross
+  24 of the 268 braking searches that find nothing have no answer at d = 0
+  itself (the point solver fails there); a walk to it might answer them.
+- **A band wholly above zero** between two probes with negative margins
+  could still be stepped over: the other 244 of the 268 found a negative
+  margin at d = 0, and their smallest braking probe was 0.62 m/s² (median),
+  so such a band is unlikely there but not excluded.
+
+## The laps' speed: the same results, less work (4 December 2026)
+
+From the lap speed plan (lap-speed-plan.md: where an FS endurance's 10 s
+go, measured). Built, the results the same to the last digit (golden 0
+differences, update_stored no row, every value of every example's whole
+result the same):
+
+- **The point solver refreshes ∂g/∂z from one coloured Jacobian sweep**
+  (e09bc878) instead of one directional product per iteration variable: a
+  fifth of an endurance's instructions; about 1.5 s.
+- **A lap's channels are thinned to its stored points all at once**
+  (8bd86880, new_lap.thin with NumPy, each channel's operations in the
+  original's order; a channel with a NaN the original way; a test compares
+  the two to the bit); about 0.5 s.
+- **The energy pass's integrated quantities are compiled** (54221d6f) as the
+  time-domain books are; about 0.35 s.
+
+Measured and dropped: the pass's recording loop without its bounds checks
+(a fifth of its own instructions, not measurable on the endurance: 6.844 s
+against 6.874 s). Not built: the braking search's stepping (variant B moves
+stored figures in their last digits; variant A, which stops it at no
+deceleration, finds braking at corner entries that today's search jumps
+over, and moves the laps' times: a decision of its own, after its study in
+the lane's report). The 1.5 s mark needs a lap's profile reused where the
+battery cannot change it and books that close independently of the energy
+pass's step, both design items.
+
 ## The hybrid's speed: table reads and restarts (3 December 2026)
 
 From the diagnosis of the same day (the hybrid's UDDS at 62 times real time:
