@@ -248,7 +248,7 @@ export function EnergyView({ run }: { run: SimRun }) {
           </tbody>
         </table>
         <p className="mt-1 text-meta text-[color:var(--ss-text-dim)]">
-          Each part books itself every solver step, and its In − Out − Lost − Stored change is 0. In and Out count both ways: a
+          Each part books its energy over the whole run, and its In − Out − Lost − Stored change is 0. In and Out count both ways: a
           wheel's In is what its axle gave it when driving and what the car gave it when braking, and its Lost is the tyre's slip.
           In a lap case the gears and friction brakes are in the Vehicle's row, from the lap's own books.
         </p>

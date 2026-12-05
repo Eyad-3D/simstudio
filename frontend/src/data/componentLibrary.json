@@ -4144,7 +4144,7 @@
           "type": "number",
           "minimum": 0,
           "description": "How often the block reads its table; its output holds in between, as in a real controller. 0, or any time up to 10 ms, reads it continuously; a longer time reads it at the first 10 ms mark at or after each multiple of it (0.025 s: at 0, 0.03, 0.05, 0.08, 0.10 s …).",
-          "typical": "0 for most models; 0.01–0.1 s to copy a real controller's cycle time (above 0.1 s Data Checks warn).",
+          "typical": "0 for most models; 0.02–0.1 s to copy a real controller's cycle time (above 0.1 s Data Checks warn).",
           "whereToFind": "The real controller's cycle time."
         }
       ]

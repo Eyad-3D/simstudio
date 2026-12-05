@@ -440,8 +440,8 @@ export interface Channel {
   /**
    * The lowest, highest and time-averaged value over the output interval that
    * ends at each point, taken at every solver step (ENG-16), so a peak between
-   * two recorded points is kept; aligned with timeSeries. Absent when every
-   * point is one solver step, and in runs from before 0.3.
+   * two recorded points is kept; aligned with timeSeries. Absent on the older
+   * engine when every point is one of its steps, and in runs from before 0.3.
    */
   min?: (number | null)[];
   max?: (number | null)[];
@@ -525,7 +525,7 @@ export interface EnergyReport {
   balanceErrorPct?: number | null;
 }
 
-/** A part's duty for one quantity (RES-39), over the run's solver steps. */
+/** A part's duty for one quantity (RES-39), over every step the engine took. */
 export interface DutyRow {
   quantity: string;
   unit: string;

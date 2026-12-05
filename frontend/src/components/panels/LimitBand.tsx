@@ -87,7 +87,7 @@ export function LimitLegend({ run, onTime }: { run: SimRun; onTime: boolean }) {
         className="flex items-center gap-1.5 self-start rounded px-0.5 text-[color:var(--ss-text-dim)] hover:bg-[color:var(--ss-hover)]"
         aria-pressed={show}
         onClick={() => setShow(!show)}
-        title="A band along the bottom of the chart says, at every moment, what held the car back: the tyres' grip, the motor or engine, the battery or a set power limit. Each solver step counts as the first of these that applies (braking, grip, set limit, supply, motor or engine), else coasting or the driver's demand met. Click to show or hide the band."
+        title="A band along the bottom of the chart says, at every moment, what held the car back: the tyres' grip, the motor or engine, the battery or a set power limit. Each point of the run's trace counts as the first of these that applies (braking, grip, set limit, supply, motor or engine), else coasting or the driver's demand met. Click to show or hide the band."
       >
         <span
           aria-hidden="true"

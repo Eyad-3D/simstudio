@@ -4,9 +4,9 @@ The Driver holds full throttle for the whole run without a target, the run
 ends where the vehicle has driven startLine + endDistance (an event the
 engine finds), and the time from the start line to that line and the speed
 there are read from the run's 0.01 s trace, whose last point is at the
-line, so they do not depend on the output step. The case duration is the time limit. FS Rules
-2026 v1.1 (FSG): 75 m from the start line (D 5.1.1), the car staged 0.30 m
-behind it (D 5.2.3)."""
+line, so they do not depend on the output step. The case duration is the
+time limit. FS Rules 2026 v1.1 (FSG): 75 m from the start line (D 5.1.1),
+the car staged 0.30 m behind it (D 5.2.3)."""
 import bisect
 
 import pytest
