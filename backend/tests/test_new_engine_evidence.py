@@ -109,8 +109,9 @@ def test_mapped_energy_rows_sum_to_the_books(name, case_id):
     """The part energies' losses and stored energies sum to the engine's own
     totals of the run, to round-off (the ENERGY line's E1): the heat its
     parts' books lost, with what a rigid engagement took at the part its
-    books name (a gear shift), and their stored energies' change; the hybrid
-    shifts gears."""
+    books name (a gear shift), and their stored energies' change; and what
+    the Energy view leaves over is what the books say it is made of; the
+    hybrid shifts gears."""
     proj = load_example(name)
     case = next(c for c in proj.cases if c.id == case_id)
     if name == "hybrid-car":  # a single run of its first 200 s, which shift gears
@@ -142,6 +143,16 @@ def test_mapped_energy_rows_sum_to_the_books(name, case_id):
     assert sum(p.losses for p in result.partEnergy) == pytest.approx(lost * kwh, abs=1e-12 * through)
     assert sum(p.stored for p in result.partEnergy) == pytest.approx(
         books["stored_change_J"] * kwh, abs=1e-12 * through)
+    # what the Energy view leaves over: the books' closure, less their drift
+    # (the states' stored energy at the end against the integrated flows)
+    # and what the events took (a gear shift's jump of the stored energy and
+    # the impulse loss booked for it), plus the Vehicle's loss as the books
+    # have it less its road terms summed from the recorded steps
+    veh = next(p for p in result.partEnergy if p.part == "vehicle.body")
+    events = sum(p["event_change_J"] + p["impulse_lost_J"] for p in books["parts"])
+    left = (books["closure_J"] - books["drift_J"] - events
+            + (veh.losses - veh.terms["air drag"] - veh.terms["rolling resistance"]) / kwh)
+    assert result.energy.remainderKWh == pytest.approx(left * kwh, abs=1e-12 * through)
 
 
 def _sine_project(p0=5.0, amp=3.0, period=1.0, n=40, periods=4) -> Project:
