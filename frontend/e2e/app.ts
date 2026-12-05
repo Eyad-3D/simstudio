@@ -158,17 +158,38 @@ export async function logLines(page: Page, text: string | RegExp): Promise<Locat
   return page.getByText(text);
 }
 
-/** Drag a component from the library onto the canvas (the only way to add
- *  one today; UX-01 adds click/keyboard insertion). */
+/** Drag a component from the library onto the canvas, at `at` on the pane.
+ *  (A part can also be added by the keyboard, addComponent, or by a click
+ *  on its row and then on the diagram.) */
 export async function dragComponent(page: Page, name: string, at: { x: number; y: number }) {
+  const parts = page.locator(".react-flow__node");
+  const before = await parts.count();
+  await (await row(page, name)).dragTo(page.locator(".react-flow__pane").first(), { targetPosition: at });
+  // Playwright drops a drag it decides never started (it decides on the
+  // first mouse move after the press), and the drop is then lost without a
+  // word: say so here rather than at a later check
+  await expect(parts, `the drag of '${name}' added no part to the diagram`).toHaveCount(before + 1);
+  await page.getByPlaceholder("Search components…").fill("");
+}
+
+/** Add a library part the keyboard way (Enter on its row in Components): it
+ *  lands in the middle of the diagram, without a drag. */
+export async function addComponent(page: Page, name: string) {
+  const parts = page.locator(".react-flow__node");
+  const before = await parts.count();
+  await (await row(page, name)).press("Enter");
+  await expect(parts).toHaveCount(before + 1);
+  await page.getByPlaceholder("Search components…").fill("");
+}
+
+/** The part's row in Components, found by searching for it. */
+async function row(page: Page, name: string): Promise<Locator> {
   await showPanel(page, "Components");
   await page.getByPlaceholder("Search components…").fill(name);
-  const row = page
+  return page
     .locator("[draggable=true]")
     .filter({ has: page.getByText(name, { exact: true }) })
     .first();
-  await row.dragTo(page.locator(".react-flow__pane").first(), { targetPosition: at });
-  await page.getByPlaceholder("Search components…").fill("");
 }
 
 /** Pick a project from the ribbon's Open menu by its exact name (an entry

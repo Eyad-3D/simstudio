@@ -42,6 +42,14 @@ export default defineConfig(
     },
   },
   {
+    // The browser tests: a promise a step does not await may not have
+    // happened when the next step runs, and nothing else catches it here
+    // (the build's type check leaves e2e/ out).
+    files: ["e2e/**/*.ts"],
+    languageOptions: { parserOptions: { projectService: true, tsconfigRootDir: import.meta.dirname } },
+    rules: { "@typescript-eslint/no-floating-promises": "error" },
+  },
+  {
     // GUI-14: colours come from the theme's tokens in index.css (written
     // var(--ss-…) in a class or a style), which have a light and a dark value
     // and are checked for contrast in contrast.test.ts. A hex colour in a
