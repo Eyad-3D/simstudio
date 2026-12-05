@@ -51,12 +51,14 @@ than it started or lower than it began, is drawn on the left as a source.
 
 Above the chart, **Not accounted for (energy balance residual)** says how
 much of the sources' energy the books cannot place, and the table's last
-row repeats it. Each part's own books close, and the engine integrates
-each part's power and loss over the run within its tolerance, so the
-energy out of one part is the energy into the next and what is left is
-that integration's own error: about 1e-5 to 1e-4 % of the sources on the
-examples. Anything much larger means the books missed something: report
-it. Beside it is the run's **Electrical energy balance error**.
+row repeats it. Each part's own books close, and the energy out of one
+part is the energy into the next, so what is left is small: from about
+1e-5 % to 1e-3 % of the sources on the examples. Part of it is the
+integration's own error in the stored energy (the speed and charge the
+run ends with against the flows added up over the run, within the run's
+tolerance); the rest is the car's air drag, rolling resistance and
+climbing, added up from the recorded steps. Anything much larger means
+the books missed something: report it. Beside it is the run's **Electrical energy balance error**.
 Above 1 % the number turns orange: check the run's messages, and see
 [Known issues](../../KNOWN-LIMITS.md).
 
