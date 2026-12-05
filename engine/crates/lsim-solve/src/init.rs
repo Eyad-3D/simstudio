@@ -696,7 +696,7 @@ impl ZResolve {
                 self.best.clear();
                 self.best.extend_from_slice(&y[n_x..]);
             }
-            if s > 0.2 * prev {
+            if s > 0.05 * prev {
                 // contracting too slowly: once, a factorisation at the point
                 if fresh || !at_point(self, y, work) {
                     break;
