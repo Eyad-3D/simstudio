@@ -6,7 +6,7 @@
 // its fix.
 import { expect, test, type Page } from "@playwright/test";
 import {
-  dragComponent,
+  addComponent,
   drawnLines,
   expectProject,
   openApp,
@@ -142,7 +142,10 @@ test("GUI-03: node names are at least 11 px on screen, fitted and zoomed out", a
 test.describe("UX-02: replacing a project with unsaved changes asks first", () => {
   test.beforeEach(async ({ page }) => {
     await openApp(page);
-    await dragComponent(page, "Constant", { x: 60, y: 60 });
+    // the edit by the keyboard: a drag made at once after loading was lost on
+    // GitHub's runners now and then (see dragComponent), and these tests are
+    // about the prompts, not the drag
+    await addComponent(page, "Constant");
     await expectProject(page, "Battery Electric Car", { unsaved: true });
   });
 

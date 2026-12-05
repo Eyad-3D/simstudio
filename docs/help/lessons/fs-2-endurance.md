@@ -53,7 +53,8 @@ numbers tell you how hard the event works them:
   ran at its 30 kW limit.
 
 **Check:** *RMS battery power* reads 21.476 kW, and the accumulator was
-held at its limit for 686.88 s, about 40 % of the event. is 467.22 V.
+held at its limit for 686.88 s, about 48 % of the event. Its lowest
+voltage, *Accumulator — minimum pack voltage*, is 467.22 V.
 
 Tick *Accumulator · Discharge Power* and *Accumulator · Terminal Voltage*
 to see it over the event: the voltage falls as the charge goes down and

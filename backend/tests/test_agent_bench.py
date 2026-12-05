@@ -26,6 +26,7 @@ if str(ROOT) not in sys.path:  # the benchmarks package lives at the repository 
 
 from benchmarks import agent  # noqa: E402
 from benchmarks.agent import run  # noqa: E402
+from helpers import child_engine_problem  # noqa: E402
 
 from app.ai.edits import apply_operations  # noqa: E402
 from app.library import unit_groups  # noqa: E402
@@ -431,6 +432,8 @@ def test_a_cli_agent_runs_the_script_it_wrote_with_no_approval(tmp_path):
         return subprocess.run([lightsim, *args], cwd=work, env=env, capture_output=True, text=True,
                               timeout=600)
 
+    # (its lightsim runs `python -I` with env -i: the venv's own engine)
+    assert (why := child_engine_problem({"PATH": "/usr/bin:/bin"}, "-I")) is None, why
     assert call("edit", "car.json", "--ops", json.dumps(task.reference["ops"])).returncode == 0
     done = call("run", "car.json", "--case", "case-motorway")
     assert "has not been approved" not in done.stdout + done.stderr

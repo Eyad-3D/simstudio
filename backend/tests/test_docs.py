@@ -205,6 +205,11 @@ def test_the_help_quotes_what_the_app_gives(fact):
     assert fact["text"] in _text(fact["page"]), f"{fact['page']} no longer says {fact['text']!r}"
     got = eval(fact["expr"], dict(FUNCTIONS))  # noqa: S307 - our own file
     if "format" in fact:
+        if isinstance(got, tuple):  # a value the format does not show is never checked
+            parts = {int(i) for i in re.findall(r"\{0\[(\d+)\]", fact["format"])}
+            assert parts == set(range(len(got))), (
+                f"{fact['page']}: {fact['text']!r} shows parts {sorted(parts)} of the "
+                f"{len(got)} its expression gives ({fact['expr']})")
         shown = fact["format"].format(got)
         assert shown in fact["text"], (
             f"{fact['page']} says {fact['text']!r}; the app gives {shown!r} ({fact['expr']})")

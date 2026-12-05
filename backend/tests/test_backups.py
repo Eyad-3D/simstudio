@@ -114,3 +114,24 @@ def test_unknown_backup_is_404_and_a_corrupt_one_400(projects):
     (projects / ".backups" / "bev-car" / f"{backup['id']}.json").write_text("{not json")
     assert client.get(f"/api/projects/bev-car/backups/{backup['id']}").status_code == 400
     assert _backups()[0]["name"] is None, "an unreadable backup is still listed"
+
+
+@pytest.mark.parametrize("clock", ["still", "back"])
+def test_backups_keep_their_order_whatever_the_clock_does(projects, monkeypatch, clock):
+    """The newest backup is the last one taken, even when saves fall in one
+    tick of the clock (on Windows it can move in steps of about 16 ms) or the
+    clock is set back between them (a time sync)."""
+    now = [1_800_000_000_000_000_000]
+
+    def time_ns():
+        if clock == "back":
+            now[0] -= 60_000_000_000  # a minute back at every save
+        return now[0]
+
+    monkeypatch.setattr(storage.time, "time_ns", time_ns)
+    for i in range(1, 26):
+        _save_as(f"Version {i}")
+    listed = _backups()
+    assert [b["name"] for b in listed] == [f"Version {i}" for i in range(24, 4, -1)]
+    for b in listed:
+        assert client.get(f"/api/projects/bev-car/backups/{b['id']}").json()["name"] == b["name"]
