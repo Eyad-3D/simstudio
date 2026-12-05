@@ -1220,9 +1220,9 @@ pandas==3.1.2 \
     --hash=sha256:fd9db4e343bdea7949c1daa8c532839ebf3ab00176b435b51cd8528af1e3d045 \
     --hash=sha256:fdfc776463ab8c597cc918e4a194489a9b1572228c7d6ef0c7e3f2d7c63e966d
     # via -r requirements-dev.txt
-pip-licenses==5.5.5 \
-    --hash=sha256:60750c006adf7a0910347b726e8ee9fee3bc8d2e7c8307a5c4ec0776c8e2a276 \
-    --hash=sha256:f4c4c6d9e6a03612cf59f29f19dc8ab54904d82e055b8e191498f2279a224e14
+pip-licenses==6.0.0 \
+    --hash=sha256:b0598c91fb26f76a4c3258152f67104936a608636c80f67d1b1992724d293ba9 \
+    --hash=sha256:f47aec87e9d336d7f69f152afe85e0d14783ac99dcd62408ccb1d631b25b8b30
     # via
     #   -c locks/requirements-build-linux.txt
     #   -r requirements-build.txt
