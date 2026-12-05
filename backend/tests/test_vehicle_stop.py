@@ -48,7 +48,8 @@ def test_a_coasting_car_stops_where_the_closed_form_says_and_stays_stopped():
     # its kinetic energy went into the air and the tyres, and the books say so
     veh = next(f for f in r.partEnergy if f.label == "Vehicle")
     terms = {k: e * 3.6e6 for k, e in veh.terms.items()}
-    assert terms["acceleration"] == pytest.approx(-0.5 * M * V0 * V0, rel=1e-12)
+    # (with the drift: what the states hold beyond what the books integrated)
+    assert terms["acceleration"] + r.energy.driftKWh * 3.6e6 == pytest.approx(-0.5 * M * V0 * V0, rel=1e-12)
     assert terms["rolling resistance"] == pytest.approx(A * x[220.0], rel=1e-6)  # (7e-8)
     assert terms["air drag"] + terms["rolling resistance"] == pytest.approx(
         0.5 * M * V0 * V0, rel=1e-6)  # (3.4e-8)

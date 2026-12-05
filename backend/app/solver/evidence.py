@@ -59,6 +59,7 @@ class Evidence:
     energy_report: bool = True  # the case asks for the energy report
     residual_wh: float = 0.0  # energy the books do not account for, Wh
     throughput_wh: float = 0.0  # ... against the energy that went through, Wh
+    drift_wh: float = 0.0  # the stored energy from the states less the books', Wh
 
     @classmethod
     def of_context(cls, ctx, **more) -> Evidence:

@@ -114,6 +114,7 @@ What the *Energy* view draws (null when the case's `energyReport` is off).
 | `sourceKWh` | number, kWh | The sources' energy together |
 | `remainderKWh`, `remainderPct` | number | What the books do not explain: the sources less the sinks, in kWh and as a % of the sources |
 | `balanceErrorPct` | number or null | The run's electrical energy balance error, % |
+| `driftKWh` | number | The stored energy the states hold at the end less what the books integrated, kWh: the integration's own error, not a row of the view |
 
 ### Duty
 

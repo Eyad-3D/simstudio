@@ -754,9 +754,12 @@ unchanged example gives the same figures.
   a cycle case every part keeps its own energy books and the *Energy* view
   shows them part by part, each gear, clutch, brake and wheel included; its
   *Not accounted for* is only where the books together do not close: the
-  engine integrates each part's power and loss over the run within its
-  tolerance, which leaves about 1e-5 to 1e-4 % of the sources on the
-  examples. A lap case's mechanics come from the lap's own energy pass,
+  engine integrates each part's power, loss and stored energy over the run
+  together, which leaves round-off, under 2e-7 % of the sources on the
+  examples at the default tolerance. The integration's own error, within
+  the tolerance, is in the stored energy instead: a car that ends at rest
+  can show some joules of speed at the end (the energy report's drift,
+  driftKWh, not a row of the view). A lap case's mechanics come from the lap's own energy pass,
   which gives one figure for all the gears and one for all the friction
   brakes: they are in the Vehicle's row and named in the chart, not shared
   out part by part. A driveline's spinning parts (motor rotors, gears,
