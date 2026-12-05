@@ -43,11 +43,13 @@ def _time(r):
 
 
 def test_slip_holds_its_target_after_the_launch_ramp():
-    """The item's metric, at a 2 ms step (case Step 0.002 s): after the ramp
-    and while the block holds the motor back, the slip stays within ±0.02
-    of the 0.1 target (measured 0.095-0.100 from 0.4 s to 60 km/h), with no spike above
-    0.3 once the car moves; without it the slip reaches 7. The 75 m time
-    does not improve (3.756 against 3.754 s) because LightSim's tyres keep
+    """The item's metric: after the ramp and while the block holds the motor
+    back, the slip stays within ±0.02 of the 0.1 target (measured
+    0.095-0.099 from 0.4 s to 60 km/h), with no spike above 0.3 once the car
+    moves; without it the slip reaches 7. The block ticks every 10 ms (its
+    Sample Time 0); the case Step 0.002 s only stores a point every 2 ms
+    (the run is the same at 0.01 s), which the count of held points needs.
+    The 75 m time does not improve (3.757 against 3.754 s) because LightSim's tyres keep
     their grip past the peak (MOD-16), so wheelspin costs no time."""
     tc = _slips(_accel({"kp": 1, "ki": 20}, step=0.002))
     # (above about 63 km/h the 80 kW limit, not the tyres, holds the car

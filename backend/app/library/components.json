@@ -706,7 +706,7 @@
           "type": "number",
           "minimum": 0,
           "maximum": 60,
-          "description": "The run checks the terminal power, averaged over this many seconds, against the Output Power Limit, as a competition's energy meter judges it. 0 checks each solver step's power. The limit itself holds every step.",
+          "description": "The run checks the terminal power, averaged over this many seconds, against the Output Power Limit, as a competition's energy meter judges it. 0 checks the power at every instant. The limit itself holds at every instant.",
           "typical": "Formula Student 0.5 s (FS Rules 2026 v1.1 (FSG) D 10.4.1, a 500 ms moving average; the preset sets it) · 0 for the strictest check.",
           "whereToFind": "The competition's rules or event handbook, where they say how the power limit is judged."
         },
@@ -2888,7 +2888,7 @@
           "unit": "-",
           "type": "code",
           "default": "def step(t, dt, inputs, state, params):\n    # inputs: dict of input-port values (by port id)\n    # state:  dict persisting across steps\n    # return: dict of output-port values (by port id)\n    return {}\n",
-          "description": "The Python step() function the block runs every solver step, or at its Sample Time: it gets the time, the step dt, its inputs, a state dict it keeps and its parameters, and returns a dict of its outputs.",
+          "description": "The Python step() function the block runs every 10 ms, or at its Sample Time: it gets the time, its period dt, its inputs, a state dict it keeps and its parameters, and returns a dict of its outputs.",
           "typical": "A few lines for signal maths; up to a few hundred for a hybrid control strategy (the hybrid example's Hybrid Control Unit).",
           "whereToFind": "Write it yourself; the help's Script API page lists what step() gets and what it may use."
         },
@@ -3946,7 +3946,7 @@
       "name": "PID Controller",
       "icon": "activity",
       "domain": "signal",
-      "description": "Generic PID feedback controller with output clamping and anti-windup, evaluated every solver step (≤ 10 ms), or at its Sample Time if that is longer. Use it for custom control loops without writing a script.",
+      "description": "Generic PID feedback controller with output clamping and anti-windup, evaluated every 10 ms, or at its Sample Time if that is longer. Use it for custom control loops without writing a script.",
       "ports": [
         {
           "id": "sig_setpoint_in",
@@ -4034,12 +4034,12 @@
         },
         {
           "key": "sample_time_s",
-          "label": "Sample Time (0 = solver step)",
+          "label": "Sample Time (0 = every 10 ms)",
           "unit": "s",
           "default": 0,
           "type": "number",
           "minimum": 0,
-          "description": "How often the controller runs; its output holds in between, as in a real controller. 0, or any time shorter than the solver step (at most 10 ms), runs it every solver step.",
+          "description": "How often the controller runs; its output holds in between, as in a real controller. 0, or any time up to 10 ms, runs it every 10 ms; a longer time runs it at the first 10 ms mark at or after each multiple of it (0.025 s: at 0, 0.03, 0.05, 0.08, 0.10 s …).",
           "typical": "0 for most models; 0.01–0.1 s to copy a real controller's cycle time (above 0.1 s Data Checks warn).",
           "whereToFind": "The real controller's cycle time."
         }
@@ -4138,12 +4138,12 @@
         },
         {
           "key": "sample_time_s",
-          "label": "Sample Time (0 = solver step)",
+          "label": "Sample Time (0 = continuous)",
           "unit": "s",
           "default": 0,
           "type": "number",
           "minimum": 0,
-          "description": "How often the block reads its table; its output holds in between, as in a real controller. 0, or any time shorter than the solver step (at most 10 ms), reads it every solver step.",
+          "description": "How often the block reads its table; its output holds in between, as in a real controller. 0, or any time up to 10 ms, reads it continuously; a longer time reads it at the first 10 ms mark at or after each multiple of it (0.025 s: at 0, 0.03, 0.05, 0.08, 0.10 s …).",
           "typical": "0 for most models; 0.01–0.1 s to copy a real controller's cycle time (above 0.1 s Data Checks warn).",
           "whereToFind": "The real controller's cycle time."
         }

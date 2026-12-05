@@ -74,7 +74,7 @@ WHEEL_SHARE_TOL_PCT = 1.0  # wheel load shares within 100 ± this are left unrem
 
 Add = Callable[..., None]
 
-# Script / PID / Lookup blocks may run slower than the solver step; above
+# Script / PID / Lookup blocks may run less often than every 10 ms; above
 # this their sampling starts to shape the results (real vehicle controllers
 # run every 10-100 ms).
 COARSE_SAMPLE_TIME_S = 0.1

@@ -4,7 +4,7 @@ The block's parameters:
 
 * ``fmu_sha256`` — which FMU (see ``store``); ``fmu_path`` and ``fmu_name``
   only say where it was kept and what it is called;
-* ``sample_time_s`` — how often the FMU steps (0: every solver step);
+* ``sample_time_s`` — how often the FMU steps (0: every 10 ms);
 * ``start:<variable>`` — a start value the user set for an FMU parameter or
   input, applied before the FMU initialises (the FMU's own start value
   otherwise). Being ordinary parameter values, they can be changed per case.

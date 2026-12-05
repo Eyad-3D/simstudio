@@ -2,7 +2,7 @@
 
 A :class:`ScriptSandbox` owns one worker process for a whole simulation run (see
 ``sandbox_worker.py`` for the worker and what it locks down). The engine sends
-each solver step's inputs and gets the block's outputs back; the block's
+each tick's inputs and gets the block's outputs back; the block's
 ``state`` lives in the worker. The worker is reused for every step of every
 Script block in the run — never started per call — so the only per-step cost is
 one small round trip over a socket.

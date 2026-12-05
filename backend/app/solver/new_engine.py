@@ -110,7 +110,7 @@ CODES = {
     "QUICK-NOT-FOUND": "quick mode: the case is not in the project",
     "QUICK-KIND": "quick mode: a case that drives no drive cycle",
     "QUICK-SAMPLED": "quick mode: a project with a sampled part (a Script, an FMU, a Traction Control, a "
-                     "PID, a Lookup with a Sample Time longer than today's solver step)",
+                     "PID, a Lookup with a Sample Time longer than 10 ms)",
     "QUICK-LIMITS": "quick mode: a value outside its parameter's limits",
     "QUICK-MISSING": "quick mode: the module lightsim_engine is not installed",
     "QUICK-BALANCE": "quick mode: a hybrid's charge-balanced case",
@@ -374,7 +374,7 @@ def held_block(project: Project, case) -> Optional[str]:
         ts = _sample_time(project, case, el.id)
         if _sampling(el.componentDefId, ts):
             return (f"the Lookup {el.label!r} holds its output between its samples (its Sample Time "
-                    f"{ts:g} s, today's solver step {TODAY_STEP * 1000:g} ms)")
+                    f"{ts:g} s, longer than {TODAY_STEP * 1000:g} ms)")
     return None
 
 

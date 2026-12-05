@@ -68,7 +68,7 @@ A result (`SimResult`, [`schemas/result.schema.json`](schemas/result.schema.json
 | `label` | text | "part label · port name", as the app shows it |
 | `unit` | text | Its unit |
 | `timeSeries` | list of `{t, value}` | `t` in s; `value` is null where the channel has no data yet (a gap, not a zero) |
-| `min`, `max`, `mean` | list of numbers or null, or absent | For each point, the lowest, highest and time-averaged value since the point before, taken at every solver step; absent when each point is one solver step, and on a parameter sweep's runs |
+| `min`, `max`, `mean` | list of numbers or null, or absent | For each point, the lowest, highest and time-averaged value since the point before, taken at every solver step; absent on a parameter sweep's runs (and on the older engine when each point is one of its steps) |
 
 Every channel of a run has the same times. Point 0 is the state at t = 0,
 each later point the state at its own time, and the last point is at the

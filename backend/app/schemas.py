@@ -284,7 +284,8 @@ class SimCase(BaseModel):
     name: str
     duration: float = 600.0
     # output step: results are stored and live edits applied at this interval;
-    # controllers, signal blocks and physics all run at the solver step (≤ 10 ms)
+    # controllers and scripts tick every 10 ms (or at their Sample Time) and the
+    # engine chooses its own solver steps, whatever this step
     timeStep: float = 1.0
     # record a data point every N output steps (further decimation); 1 = every step
     outputEvery: int = 1
@@ -515,7 +516,8 @@ class Channel(BaseModel):
     # the lowest, highest and time-averaged value over the output interval
     # that ends at each point, taken at every solver step (ENG-16), so a peak
     # between two recorded points is kept; aligned with timeSeries (null
-    # where it has no data). Absent when each interval is one solver step
+    # where it has no data). Absent on the older engine when each interval is
+    # one of its steps
     min: Optional[list[Optional[float]]] = None
     max: Optional[list[Optional[float]]] = None
     mean: Optional[list[Optional[float]]] = None

@@ -143,7 +143,8 @@ from the library's defaults, in `parameterOverrides`.
 - **boolean**, **enum** (one of the library's `options`), **string**:
   as JSON.
 - **code** (a Script block's `code`): Python source text. The function
-  `step(t, dt, inputs, state, params)` is called every solver step; the
+  `step(t, dt, inputs, state, params)` is called at the start and then
+  every 10 ms, or at the block's Sample Time; the
   [Script API](../help/reference/script-api.md) describes it.
 - **table1d**: an object keyed by the axis value as text:
   `{"0": 300, "4000": 300, "12000": 95}`. The library's `axes` gives the

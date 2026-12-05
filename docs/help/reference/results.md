@@ -84,7 +84,7 @@ Whether the model matches a real car is a separate question:
 
 | Row | Unit | What it is |
 |---|---|---|
-| **Time to *N* km/h** | s | From t = 0 to the moment the car's speed first reaches *N* km/h, read between the two solver steps around it. A performance case reports its target; an acceleration test reports *Time to 100 km/h* |
+| **Time to *N* km/h** | s | From t = 0 to the moment the car's speed first reaches *N* km/h, read on a straight line between the two points around it of the run's speed trace, which has a point every 0.01 s. A performance case reports its target; an acceleration test reports *Time to 100 km/h* |
 | **Maximum speed** | km/h | The highest speed in a performance case |
 | **Time to *N* m** | s | In an acceleration test: from the moment the car crosses the start line (the case's *Start line*, such as 0.3 m) to the moment it crosses the line *N* m past it (the case's *Distance*). Checked against the case's *Duration* |
 | **Speed at *N* m** | km/h | The car's speed as it crosses that line |

@@ -55,7 +55,7 @@ changes to values while it runs. Every message is a JSON object with a
 | `type` | Fields | When |
 |---|---|---|
 | `start` | `project` (a [project](project.md)), `caseId` | First, once |
-| `set_param` | `elementId`, `key`, `value` (a number, true/false or text) | Any time during the run: change a part's value from the next solver step. Values marked `"variability": "fixed"` in the library apply only to the next run |
+| `set_param` | `elementId`, `key`, `value` (a number, true/false or text) | Any time during the run: change a part's value from the run's next output time. Values marked `"variability": "fixed"` in the library apply only to the next run |
 | `cancel` | — | Stop the run; it ends *cancelled* |
 
 Closing the connection also stops the run.

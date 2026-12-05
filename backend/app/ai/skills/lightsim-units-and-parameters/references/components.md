@@ -632,7 +632,7 @@ Parameters:
 
 Category: Driver & Signals. Domain: signal.
 
-Generic PID feedback controller with output clamping and anti-windup, evaluated every solver step (≤ 10 ms), or at its Sample Time if that is longer. Use it for custom control loops without writing a script.
+Generic PID feedback controller with output clamping and anti-windup, evaluated every 10 ms, or at its Sample Time if that is longer. Use it for custom control loops without writing a script.
 
 Ports:
 - `sig_setpoint_in`: Setpoint (signal input, -)
@@ -646,7 +646,7 @@ Parameters:
 - `out_min`: Output Minimum, default -1
 - `out_max`: Output Maximum, default 1
 - `signal_unit`: Setpoint & Feedback Unit, default `Not set`; one of Not set, Power, Voltage, Current, Velocity, Temperature, Torque, Rotational Speed, Force, Distance, Mass, Mass Flow, Percent, Acceleration, Curvature, Fraction
-- `sample_time_s`: Sample Time (0 = solver step) [s], default 0 s; ≥ 0
+- `sample_time_s`: Sample Time (0 = every 10 ms) [s], default 0 s; ≥ 0
 
 ## Lookup Table (`signal.lookup`)
 
@@ -665,7 +665,7 @@ Parameters:
 - `table_2d`: 2D Table, default table
 - `x_unit`: Input X Unit, default `Not set`; one of Not set, Power, Voltage, Current, Velocity, Temperature, Torque, Rotational Speed, Force, Distance, Mass, Mass Flow, Percent, Acceleration, Curvature, Fraction
 - `y_unit`: Input Y Unit, default `Not set`; one of Not set, Power, Voltage, Current, Velocity, Temperature, Torque, Rotational Speed, Force, Distance, Mass, Mass Flow, Percent, Acceleration, Curvature, Fraction
-- `sample_time_s`: Sample Time (0 = solver step) [s], default 0 s; ≥ 0
+- `sample_time_s`: Sample Time (0 = continuous) [s], default 0 s; ≥ 0
 
 ## Road Profile (`signal.road_profile`)
 

@@ -34,10 +34,10 @@ than 5 % of the cycle's distance, or produces non-finite values, "failed".
 A performance-test case (SimCase.kind "performance": a step in the target
 speed, driven at full throttle until the car gets there) is not judged on
 the band: it reports its maximum speed and the time from t = 0 to the
-target's highest value, or says that it never got there. Its trace is
-sampled at every solver step, so that time is read where the speed crosses
-the target, not on a line to a 0.1 s sample taken after the Driver lifted
-off.
+target's highest value, or says that it never got there. Its trace has a
+point every 0.01 s (on the older engine, every solver step), so that time is
+read where the speed crosses the target, not on a line to a 0.1 s sample
+taken after the Driver lifted off.
 
 The verdict reads the run only through an engine-neutral evidence object
 (evidence.Evidence, the trace's ``ctx``), which today's engine fills from
@@ -630,8 +630,8 @@ def _acceleration(trace: Trace, case, stopped: bool,
                   messages: list[tuple[str, str]]) -> list[CheckRow]:
     """The rows of an acceleration test (SimCase.kind "acceleration"): the
     time from the start line to the line ``endDistance`` past it, with the
-    case duration as its limit, and the speed there, each read inside the
-    solver step that crossed the line; the time to 100 km/h from t = 0; each
+    case duration as its limit, and the speed there, each read where the
+    trace crosses the line; the time to 100 km/h from t = 0; each
     battery's peak terminal power (when its power check does not give it)
     and mean terminal power; and the share of the run a driven wheel spent
     at the tyres' grip limit."""
@@ -680,7 +680,7 @@ def _acceleration(trace: Trace, case, stopped: bool,
                                  "season's rules): apply the battery's 'Formula Student "
                                  "Electric' preset."))
     h = float(ctx.params(ctx.veh_id).get("cg_height_m", 0) or 0) if ctx.veh_id else 0.0
-    load = ("load transfer is included, one solver step (up to 10 ms) behind" if h > 0 else
+    load = ("load transfer is included" if h > 0 else
             "the wheel loads do not shift as the car accelerates (the Vehicle's Centre of "
             "Gravity Height is 0), so a rear-driven car's launch grip is pessimistic and a "
             "front-driven car's optimistic")
