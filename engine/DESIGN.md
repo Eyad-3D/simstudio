@@ -3503,6 +3503,25 @@ round).**
   final drive passing on 1 % too much torque closes to −1 % of what it
   takes in within 1e-6 at rtol 1e-6 and 1e-4, named in the run's warning
   (`lsim-project/tests/books.rs`).
+
+  *The Energy view keeps each part's stored energy from the states.* Its
+  *Not accounted for* is, to round-off (`test_new_engine_evidence.py`):
+  the books' closure, less their drift, less what the events took (a gear
+  shift's jump of the stored energy and the impulse loss booked for it),
+  plus the Vehicle's loss as the books have it less its air drag and
+  rolling resistance summed from the recorded steps (the recorder's line,
+  `backend/app/solver/new_engine.py` `_flows`). On the examples at the
+  default tolerance that is 1e-5 to 1e-3 % of the sources, the drift and
+  the summed road terms by far its largest parts, the closure 1e-7 % or
+  less. Taking the stored energy from the books' integral instead (built
+  and not landed, `work/energy-view-books` 507fd4e2, reverted) makes it
+  the closure, but the drift then lands in the stored rows: the hybrid's
+  Mixed cycle ends at rest and showed 9 J of speed kept and 2 J in its
+  rotating parts. A resting car must show no speed, so the integration's
+  error stays in the leftover, where it is honestly what it is. Not
+  taken either: the Vehicle's loss from the books, split between air drag
+  and rolling resistance by the channels; it removes only the road-term
+  part (3.5 J on the BEV City), not worth its code now.
 * *Rigid engagements: the impulse projection* (`lsim-solve/src/run/
   impulse.rs`). Only a part's declared engagement starts one
   (`EngagementDecl { changes }`: the library's gearbox and a gear whose
