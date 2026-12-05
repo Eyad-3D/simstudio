@@ -78,7 +78,8 @@ def test_a_tenth_of_the_tolerance_moves_the_city_energy_by_less_than_its_bound(c
 
 
 def test_the_tolerance_check_fails_a_solve_that_is_not_converged():
-    """The check can fail: a first solve at rtol 1e-4 moves the city energy
-    by about 0.02 % against one at 1e-5, twice the bound."""
-    r = suite.tolerance_check(CASES["epa-2022-tesla-model3-rwd"], rtol=1e-4)
+    """The check can fail: a first solve at rtol 1e-3 moves the city energy
+    by about 0.2 % against one at 1e-4, twenty times the bound (at 1e-4
+    against 1e-5 it is only twice the bound, too thin a margin for a test)."""
+    r = suite.tolerance_check(CASES["epa-2022-tesla-model3-rwd"], rtol=1e-3)
     assert abs(r["change_pct"]) > suite.RULES["tolerance_check_pct"], r
