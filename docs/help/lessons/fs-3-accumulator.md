@@ -21,8 +21,8 @@ uses. Sweep it on the endurance:
 
 The swept value takes the place of the case's own 30 kW for each run.
 
-**Check:** the *Total time* is 1,466.792 s at 25 kW, 1,442.20 s at 30 kW
-and 1,422.374 s at 35 kW; the final SOC 29.57 %, 19.66 % and 10.30 %.
+**Check:** the *Total time* is 1,466.616 s at 25 kW, 1,442.03 s at 30 kW
+and 1,422.189 s at 35 kW; the final SOC 29.54 %, 19.59 % and 10.22 %.
 
 saves 20 to 25 s over the event and uses about 10 points. Where the time is worth more points than the energy depends
 on your event's scoring formulas.
@@ -40,9 +40,9 @@ the 30 kW limit:
    page, or in the study's table under *Saved studies*.
 
 **Check:** with 3 in parallel the run fails: *Messages* says the
-accumulator reached its minimum SOC (5 %) at t = 1256 s, and the car
-stops 291 m into lap 22. With 4 the car finishes with 19.66 % SOC and
-0.97 kWh usable energy left; with 5, 36.88 % and 2.708 kWh.
+accumulator reached its minimum SOC (5 %) at t = 1255 s, and the car
+stops 291 m into lap 22. With 4 the car finishes with 19.59 % SOC and
+0.97 kWh usable energy left; with 5, 36.83 % and 2.703 kWh.
 
 So 3p is too small at 30 kW, and 4p finishes with a margin of 0.97 kWh.
 Fewer cells in parallel would also make the car lighter and raise the
