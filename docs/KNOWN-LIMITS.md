@@ -753,10 +753,15 @@ unchanged example gives the same figures.
 - **A lap case books its gears and friction brakes as the Vehicle's.** In
   a cycle case every part keeps its own energy books and the *Energy* view
   shows them part by part, each gear, clutch, brake and wheel included; its
-  *Not accounted for* is only where the books together do not close: the
-  engine integrates each part's power and loss over the run within its
-  tolerance, which leaves about 1e-5 to 1e-4 % of the sources on the
-  examples. A lap case's mechanics come from the lap's own energy pass,
+  *Not accounted for* is what is left over: on the examples at the default
+  tolerance, from about 1e-5 % of the sources (the BEV's WLTC) to 1e-3 %
+  (the hybrid's UDDS, 144 J of 1.4e7 J). One part of it is the
+  integration's own error in the stored energy: the energy the states hold
+  at the end against the flows integrated over the run, within the
+  tolerance. The other is the Vehicle's air drag, rolling resistance and
+  climbing, summed from the recorded steps rather than integrated with the
+  books. The books' own closure is far below both, about 1e-7 % of the
+  sources or less. A lap case's mechanics come from the lap's own energy pass,
   which gives one figure for all the gears and one for all the friction
   brakes: they are in the Vehicle's row and named in the chart, not shared
   out part by part. A driveline's spinning parts (motor rotors, gears,

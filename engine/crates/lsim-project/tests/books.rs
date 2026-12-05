@@ -5,6 +5,9 @@
 //! an engine and its tank, a clutch, a transfer case, a fuel cell and its
 //! hydrogen tank, a voltage source) and in the examples themselves.
 
+use lsim_ir::component::Library;
+use lsim_ir::component::build::eq;
+use lsim_ir::expr::{c, der, name as n};
 use lsim_project::model::Model;
 use lsim_project::{ImportOptions, import_case, standard_registry};
 use lsim_solve::{OutputGrid, SimResult, SolverOptions};
@@ -20,6 +23,29 @@ fn run(project: &Value, case: &str, t_end: f64) -> SimResult {
         panic!("{}", e.iter().map(|d| d.to_string()).collect::<Vec<_>>().join("\n"))
     });
     let opts = SolverOptions { rtol: 1e-8, atol: 1e-10, ..Default::default() };
+    model
+        .run(&opts, OutputGrid { t0: 0.0, t_end, dt: 1.0 }, &mut [])
+        .unwrap_or_else(|e| panic!("{e}"))
+}
+
+/// As [`run`], at `rtol` (atol 1e-2 of it, as the app's), on the library
+/// as `edit` leaves it.
+fn run_at(
+    project: &Value,
+    case: &str,
+    t_end: f64,
+    rtol: f64,
+    edit: impl FnOnce(&mut Library),
+) -> SimResult {
+    let (top, rep) =
+        import_case(project, Some(case), &standard_registry(), &ImportOptions::default())
+            .unwrap_or_else(|e| panic!("{e:?}"));
+    let mut lib = rep.library();
+    edit(&mut lib);
+    let model = Model::build(&lib, &top).unwrap_or_else(|e| {
+        panic!("{}", e.iter().map(|d| d.to_string()).collect::<Vec<_>>().join("\n"))
+    });
+    let opts = SolverOptions { rtol, atol: 1e-2 * rtol, ..Default::default() };
     model
         .run(&opts, OutputGrid { t0: 0.0, t_end, dt: 1.0 }, &mut [])
         .unwrap_or_else(|e| panic!("{e}"))
@@ -142,6 +168,83 @@ fn a_fuel_rig_closes_its_books() {
     }
     assert!(res.channel("eng.fuel_used").unwrap()[60] > 0.0);
     assert!(res.channel("h2.m").unwrap()[60] < res.channel("h2.m").unwrap()[0]);
+}
+
+/// A part whose equations create energy does not close, by what it
+/// creates, at either tolerance, and the run names it: a final drive whose
+/// output torque is 1 % more than its ratio passes on (no loss declared, the
+/// gear 100 % efficient, no inertia on its input side), so it delivers 1.01
+/// times the energy its input takes, A. Its books then close to −1 % of A:
+/// A from what it delivered to the propeller and its output side's stored
+/// energy (`(D + ΔE) / 1.01`).
+#[test]
+fn a_part_whose_equations_create_energy_does_not_close() {
+    let p = project(
+        vec![
+            el("src", "electric.voltage_source", json!({"voltage_V": 400})),
+            el("mot", "motor.emotor", json!({})),
+            el("cmd", "signal.constant", json!({"value": 0.6})),
+            el(
+                "fd",
+                "mech.final_drive",
+                json!({
+                "ratio": 3, "efficiency_pct": 100, "inertia_in_kgm2": 0}),
+            ),
+            el("prop", "propulsion.propeller", json!({})),
+        ],
+        vec![
+            wire("src", "pos", "mot", "pos"),
+            wire("mot", "shaft", "fd", "flange_in"),
+            wire("fd", "flange_out", "prop", "shaft"),
+        ],
+        vec![link("cmd", "sig_out", "mot", "sig_demand_in")],
+    );
+    let wrong = |lib: &mut Library| {
+        let fd = lib.components.get_mut("Blocks.FinalDrive").expect("the final drive");
+        let k = fd
+            .equations
+            .iter()
+            .position(|e| e.label.as_deref().is_some_and(|l| l.starts_with("the output side")))
+            .expect("its output side's balance");
+        fd.equations[k] = eq(
+            n("inertia_out_kgm2") * der("w_out"),
+            n("flange_out.tau") + c(1.01) * n("i") * n("eta_d") * n("tau_x"),
+            "the output side, 1 % too much torque",
+        );
+    };
+    for rtol in [1e-6, 1e-4] {
+        let res = run_at(&p, "c", 60.0, rtol, wrong);
+        let e = res.energy.as_ref().expect("books");
+        let part = |id: &str| e.parts.iter().find(|x| x.path == id).expect(id);
+        let (fd, prop) = (part("fd"), part("prop"));
+        let a = (prop.energy_in + fd.stored_integral) / 1.01;
+        assert!(a > 1e5, "it drove the propeller: {a:e} J");
+        println!(
+            "at rtol {rtol:e}: the gear closes to {:+.9e} J, {:+.10} of what it took in \
+             ({a:.9e} J); the model to {:.3e} of its throughput",
+            fd.closure,
+            fd.closure / a,
+            e.relative_closure
+        );
+        assert!(
+            (fd.closure / a + 0.01).abs() <= 1e-6,
+            "at rtol {rtol:e}: the gear closes to {:+.6e} J, {:+.8} of what it took in ({a:.6e} J)",
+            fd.closure,
+            fd.closure / a
+        );
+        // every other part closes, within the books' bound
+        for x in e.parts.iter().filter(|x| x.declared && x.path != "fd") {
+            let own = x.throughput.max(x.stored_change.abs()).max(1.0);
+            assert!(x.closure.abs() <= TOL * own, "{}: {:+e} J of {own:e} J", x.path, x.closure);
+        }
+        // and the run says which part
+        let said = res.report.warnings.iter().find(|w| w.contains("energy books close"));
+        assert!(
+            said.is_some_and(|w| w.contains(&fd.name)),
+            "at rtol {rtol:e}: {:?}",
+            res.report.warnings
+        );
+    }
 }
 
 /// The example cars' parts over the first two minutes of their cycles.
