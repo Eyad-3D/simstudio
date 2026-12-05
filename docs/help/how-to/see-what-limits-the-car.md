@@ -20,7 +20,8 @@ adds up to the run's 3.97 s.
 
 ## The states
 
-Each solver step is named by the first of these that applies:
+Each point of the run's trace (every 0.1 s, 0.01 s in an acceleration
+test) is named by the first of these that applies:
 
 | State | What it means |
 |---|---|

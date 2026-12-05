@@ -230,10 +230,11 @@ carry. The *Energy* view in *Results* draws one from the battery or the
 fuel to where the energy went
 ([See where the energy went](how-to/see-where-the-energy-went.md)).
 
-**Sample Time**: how often a Script, PID or Lookup block runs, in s. At 0 it
-runs at every solver step.
+**Sample Time**: how often a Script, PID or Lookup block runs, in s. At 0 a
+Script or PID runs every 10 ms, and a Lookup reads its table continuously.
 
-**Script**: a part that runs a Python function of your own at every step
+**Script**: a part that runs a Python function of your own every 10 ms, or
+at its *Sample Time*
 (see the [Script API](reference/script-api.md)).
 
 **Slip**: how much faster or slower a tyre turns than the road passes
@@ -242,7 +243,8 @@ means it spins or locks.
 
 **SOC**: state of charge, how full a battery is, from 0 to 100 %.
 
-**Solver step**: the time step the physics is worked out at, at most 10 ms.
+**Solver step**: a time step the physics is worked out at. The engine
+chooses its own steps, to keep its error within its tolerance.
 The case's *Step* is how often results are stored, not the solver step.
 
 **Start page**: the page LightSim opens on, and that **New** shows: go on

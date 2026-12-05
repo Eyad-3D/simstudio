@@ -84,29 +84,21 @@ A part's parameters, tables, help card and limit messages show the unit chosen f
 
 An example opened from **Open** or the *Start* page shows its stored results (CON-15), named *Stored result*: the summary, the expected values and seven comparison signals (vehicle speed and target, battery SOC and power, motor speed and torque, engine fuel rate) every second.
 
-### Computed values read 0 in the first result point
-
-Point 0 of every run is the initial state at t = 0.
-
 ### Component models with known errors
 
 - **A declutched engine with any throttle runs to its rev limiter.** The engine has no speed governor above idle: with the clutch open, any throttle above 0 revs it up to the last speed of its full-load curve, where it runs on the rev limiter at high fuel flow.
 - **A gear shift takes no time.** A Gearbox changes its ratio at the instant its gear number crosses halfway between two listed gears, as a rigid engagement with no slip: the speeds of everything the gears tie rigidly together jump to the new ratio keeping their angular momentum, and the kine…
-- **Gear losses leave out inertia.** Each gear's loss now acts on the net power through it, in both directions, but the torque that accelerates the driveline's own inertia is not part of that net, and a locked clutch's torque is taken from the previous 10 ms step.
-- **The energy breakdown leaves out inertia in the gears.** Each run lists every part's energy in, out, lost and stored (*energy* in the run result; the parts' *Losses*, *Input Power*, *Braking Power* and *Slip Losses* channels).
 - **Resized machines follow simple scaling rules.** An E-Motor's *Speed Scale* treats the machine as rewound, with each point's loss that of the matching point of the original, as if through an ideal gear: a real faster-running rewind loses more in its iron at the higher frequency.
 - **A tyre code gives estimates, not the tyre's data.** The tyre estimates a Tyre Code fills in are the same for every size: Rill's guess for a passenger-car tyre on a dry road, scaled by its load index, with no speed rating, pressure, compound or wear.
 - **The air is dry, still and the same along the road.** Air drag uses the density the Ambient block's temperature and pressure give (1.204 kg/m³, 20 °C and 101.325 kPa, without an Ambient), but not the road's altitude (a 30 m climb makes it 0.35 % thinner), humidity (damp air is up to about 1.6 % thinner at 30 °C)…
 - **Road-load coefficients: the driveline's share is all or nothing.** With *Coefficients Include Driveline Losses* ticked, the final drives, differentials and transfer cases run lossless, as if the coefficients held their whole loss; a coast-down holds only their spin losses, so this leaves out a little.
 - **Wheel loads shift only between the axles.** With a Vehicle *Centre of Gravity Height* and each Wheel's *Axle* set, load moves between the axles by m·(a + g·sin θ)·h/L when the car accelerates, brakes or stands on a slope, and a *Downforce Area* adds ½·ρ·CzA·v² split by the *Front Aero Balance*.
 - **An engine behind a script-controlled clutch starts at rest.** A run that starts at speed starts every wheel, gear and motor at that speed, and an engine behind a closed clutch too; a clutch a Script controls counts as open at t = 0, so the engine behind it starts at rest.
-- **A clutch locks on a solver step.** A clutch slips at its whole torque (engagement × *Max Torque*) while its two sides turn at different speeds, and sticks once they meet, passing whatever keeps them together up to that torque.
-- **The P2 Hybrid Car's engine starts can follow the step.** Its control script starts the engine when that is asked for 0.2 s in a row, and near its thresholds a step can tip one start: on EPA city the older engine started the engine 31 times at the 10 ms step and 30 times at 2.5 ms (once more at 1,299 s), 2.827 again…
 - **Fuel-cell hydrogen use is a fixed figure per kWh** (*Specific H₂ Consumption*, 55 g/kWh by default), which overstates it at part load by up to about a third and understates it at full load.
 
 ### Energy, duty and limit reports
 
-- **A lap case books its gears and friction brakes as the Vehicle's.** In a cycle case every part keeps its own energy books and the *Energy* view shows them part by part, each gear, clutch, brake and wheel included; its *Not accounted for* is only where the books together do not close, the summary's *Energy balance residual*: r…
+- **A lap case books its gears and friction brakes as the Vehicle's.** In a cycle case every part keeps its own energy books and the *Energy* view shows them part by part, each gear, clutch, brake and wheel included; its *Not accounted for* is only where the books together do not close: the engine integrates each part's power an…
 - **The duty and the limit band come from the engine's integrals and a
   0.1 s trace.** The duty is taken from the engine's integrals over every step it takes, so its totals cover the whole run; the limit band is read from a 0.1 s trace of the run, each change at the run's own event inside it where there is one, so a state shorter than 0.1 s can…
 - **The new engine judges a few checks its own way.** A battery's averaged power peak is over every step the engine took; a motor's or engine's time above its maximum speed is that of a 0.1 s trace of its speed (0.01 s in an acceleration test); which supply limit held the car back, or cut a consumer back, is rea…
@@ -124,7 +116,7 @@ Point 0 of every run is the initial state at t = 0.
 - **Fuel energy is a heating value you set.** The fuel's energy is the fuel burnt × the Fuel Tank's *Fuel Heating Value* (42.9 MJ/kg, petrol, by default; background knowledge, not checked against a source; a model without a Fuel Tank uses that default), and hydrogen's is 119.96 MJ/kg (33.3 kWh/kg).
 - **A wheel's In and Out count both ways.** A wheel's *In* is what its axle gave it while driving and what the car gave it while braking, its *Out* the same the other way, so a wheel that drove and braked shows more than either; its *Lost* (the tyre's slip) is what it lost in both.
 - **A motor's current is its DC current.** The *Duty* view's *DC current* is the motor's electrical power over its bus voltage; the current in the motor's windings (phase current), which sets the inverter's sizing, is not modelled.
-- **The limit band is a rule of thumb.** Each step is named by the first state that applies, in a fixed order: braking, tyre grip, set power limit, battery or supply, motor or engine, coasting, demand met.
+- **The limit band is a rule of thumb.** Each point of the run's trace (every 0.1 s, 0.01 s in an acceleration test) is named by the first state that applies, in a fixed order: braking, tyre grip, set power limit, battery or supply, motor or engine, coasting, demand met.
 - **Change marks compare with the run's stored model.** The dots and the *These results are from before …* note compare the model on screen with the copy the run kept: a run stored before 0.2.0 kept none and gets no marks, edits made while a run was going are not counted, and a part or wire you removed is counted …
 
 ### The new engine on published hard problems
@@ -148,9 +140,9 @@ Point 0 of every run is the initial state at t = 0.
 - **Sweeps run side by side, but single runs do not.** A sweep's runs go in worker processes, one per processor core less one (ENG-05; LightSim counts logical processors, so on a computer with hyper-threading it may start more than its physical cores less one), and fewer when half the computer's memory would not …
 - **A sweep's time left is an estimate.** It is worked out from the pace of the points that have ended so far, which run side by side; it shows only once a point has ended, and it grows when later points take longer (a heavier car or a slower lap runs longer).
 - **The Study view charts results against one swept value.** Each chart has the first swept parameter on its x axis; the endurance energy study's power limit is a line each, and a study of more parameters cannot be made from the app yet.
-- **Peaks between recorded points are stored but not drawn.** Since 0.3 every stored point also keeps each channel's lowest, highest and time-averaged value since the point before it, taken at every solver step (ENG-16), so a regeneration burst between two points is in the run: with *Store every* 10 on the Battery Elect…
-- **The Results page shows at most 3 decimals.** Since 0.3, stored values and summary numbers keep full precision (ENG-16): one more kilogram on the Battery Electric Car changes its City Cycle's consumption and final SOC, and the energies equal the solver steps' sum to 1e-6; each part's energy books, the *E…
-- **Cursor integrals come from the recorded points.** The *Results* chart's cursors integrate the stored points with the trapezoid rule, so they differ a little from the summary's energies, which add up every solver step: on the Battery Electric Car's City Cycle (a point every 1 s), the battery's power integrate…
+- **Peaks between recorded points are stored but not drawn.** Since 0.3 every stored point also keeps each channel's lowest, highest and time-averaged value since the point before it, taken at every step the engine's integrator takes (ENG-16), so a regeneration burst between two points is in the run: with *Store every* …
+- **The Results page shows at most 3 decimals.** Since 0.3, stored values and summary numbers keep full precision (ENG-16): one more kilogram on the Battery Electric Car changes its City Cycle's consumption and final SOC, and the energies are the engine's integrals over the run; each part's energy books, th…
+- **Cursor integrals come from the recorded points.** The *Results* chart's cursors integrate the stored points with the trapezoid rule, so they differ a little from the summary's energies, which the engine integrates over every step it takes: on the Battery Electric Car's City Cycle (a point every 1 s), the bat…
 - **Long runs with many lines zoom less smoothly.** On a 1-hour run (36,001 points) with 7 channels ticked and the baseline drawn faint as well (14 lines), the mouse wheel zooms at 60 frames a second most of the time, but about one step in 20 takes two frames (30-40 ms).
 
 ## The examples
@@ -165,7 +157,7 @@ Point 0 of every run is the initial state at t = 0.
 
 - **No heat or cooling.** There is no thermal solver: temperatures do not change and do not affect motors or engines.
 - **Heating and air-conditioning are a steady-state estimate.** The Climate Control draws the power its demand table gives at the outside temperature from the first second: there is no cabin that warms up or cools down, so a cold start's first minutes (when a heater runs at 5-7 kW) are missing and short trips use too litt…
-- **Forward driving only.** No reverse, and no rolling back: a car on a steep hill stays put even with no brakes.
+- **Forward driving only.** No reverse.
 - **Drive cycles are longitudinal only.** A drive cycle, performance or acceleration case does not corner: weight shifts between the axles but not from side to side.
 - **Charge balancing repeats the whole run.** A hybrid's cycle case is run again from the charge its battery ended with until the battery's stored energy changes by less than 1 % of the fuel's energy (ENG-33): started at 30, 50 or 70 %, the P2 Hybrid Car's Mixed Cycle gives 2.872 l/100 km in 2 runs, agai…
 - **A simple driver.** The Driver is a PI speed follower: it does not look ahead along the cycle or shift gears; gear and clutch logic comes from Script blocks.
@@ -191,7 +183,7 @@ Point 0 of every run is the initial state at t = 0.
 - **FMU support is a pack the installers carry.** It needs FMPy (BSD-2-Clause) and its NumPy, lxml, attrs and lark; the desktop build freezes it into the engine (`LIGHTSIM_FREEZE_FMU_PACK=1`).
 - **FMUs run in a separate, locked-down process, but how locked-down
   depends on your system.** An FMU is compiled code from another company or tool.
-- **Runs with Script blocks take longer than in 0.1.0.** Controllers and scripts now run every 10 ms, and every step of a script that runs in Python is a round trip to the script process (one on LightSim's own Script runner needs none: the P2 Hybrid Car's EPA city cycle takes 18.6 s on a test machine, 21.9 s with i…
+- **Runs with Script blocks are slower than runs without.** A Script block runs every 10 ms (or at its *Sample Time*), and at each of its ticks whose output drives the car the engine starts its integration again, so a coarser case step does not make such a run faster.
 - **Part names can overlap when the diagram is zoomed out.** Names keep their 11 px on screen however far you zoom out, so neighbours' names run into each other: on the Battery Electric Car, with Windows' font, one pair at 53 %, seven at 39 % and all of them at the 15 % minimum; a wider font, as on Linux, overlaps soon…
 - **The Help window has no buttons of its own.** Help opened from a part's parameter window shows in a window with the page and nothing else: no Back button, no way to the Help panel.
 - **Run warnings find their part by its name.** The Problems list shows the latest run's warnings and errors, and a row selects the part whose name the message quotes.

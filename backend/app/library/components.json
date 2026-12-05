@@ -3879,7 +3879,7 @@
           "type": "number",
           "minimum": 0,
           "description": "How much the limit drops for each unit of slip above the target, at once.",
-          "typical": "0.5 at the 10 ms solver step (more makes the limit swing); 1-2 at a 1-2 ms step (case Step 0.002 s), which holds the slip closer to the target.",
+          "typical": "0.5; up to about 2 at the default 10 ms Sample Time (4 makes the limit swing there); 4 at a Sample Time of 0.002 s, which holds the slip closer to the target.",
           "whereToFind": "Tune it on the model's acceleration case: watch the Slip channel settle."
         },
         {
@@ -3890,7 +3890,7 @@
           "type": "number",
           "minimum": 0,
           "description": "How fast the limit follows a lasting slip error (the part that holds the slip at the target). It stops growing at 0 and 1 (anti-windup).",
-          "typical": "10 1/s at the 10 ms solver step; 20-40 1/s at a 1-2 ms step.",
+          "typical": "10 1/s; up to about 40 1/s at the default 10 ms Sample Time; 80 1/s at a Sample Time of 0.002 s.",
           "whereToFind": "Tune it on the model's acceleration case."
         },
         {

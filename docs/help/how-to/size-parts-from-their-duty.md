@@ -21,9 +21,8 @@ at 21.89 kW with an RMS of 6.88 kW, and the battery's current peaks at
 
 ## What the numbers come from
 
-- **Highest**, **Lowest**, **Mean** and **RMS** come from the solver's own
-  steps (every fourth one, 40 ms at the usual 10 ms step), not from the
-  stored points, so a short peak between two stored points still counts.
+- **Highest**, **Lowest**, **Mean** and **RMS** come from every step the
+  engine's integrator takes, not from the stored points, so a short peak between two stored points still counts.
 - **Time above** comes from the stored points: set the case's **Store
   every** to 1 and a small **Step** when it must be exact.
 - An E-Motor's **DC current** is its electrical power over its bus voltage.
