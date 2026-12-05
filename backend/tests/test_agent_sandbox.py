@@ -15,7 +15,7 @@ import sys
 import tempfile
 
 import pytest
-from helpers import bev_axle, sig_port
+from helpers import bev_axle, child_engine_problem, sig_port
 
 from app.schemas import ElementInstance
 from app.solver import ScriptError, simulate
@@ -756,6 +756,7 @@ def test_lightsim_run_from_the_wheel_runs_a_new_script_in_the_strict_sandbox(whe
            "sys.exit(main(sys.argv[1:]))")
     command = [sys.executable, "-c", run, str(wheel_site), "run", str(proj), "--json"]
     env = _no_path_env(tmp_path)
+    assert (why := child_engine_problem(env)) is None, why
     done = subprocess.run(command, cwd=tmp_path, env=env, capture_output=True, text=True,
                           encoding="utf-8", timeout=900)
     assert done.returncode == 0 and json.loads(done.stdout)["status"] == "success", done.stdout + done.stderr

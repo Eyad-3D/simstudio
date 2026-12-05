@@ -261,3 +261,31 @@ def paced_edit(project, case_id: str, edits: list[dict], at_t: float, factor: fl
 
     return simulate(project, case_id, emit, control)
 
+
+def child_engine_problem(env: dict, *flags: str) -> str | None:
+    """Why a fresh Python process started with `env` (and the interpreter's
+    `flags`) would load another compiled engine than this test process, or
+    None. A test that starts `lightsim` without PYTHONPATH gets the engine
+    installed in the interpreter's environment, which can be an older build
+    than the one under test; it then fails far from the cause."""
+    import hashlib
+    import subprocess
+    import sys
+    from pathlib import Path
+
+    try:
+        import lightsim_engine.lightsim_engine as here
+    except ImportError:
+        return None  # no engine here: the test says so on its own
+    ask = "import lightsim_engine.lightsim_engine as m; print(m.__file__)"
+    done = subprocess.run([sys.executable, *flags, "-c", ask], env=env, capture_output=True,
+                          text=True, timeout=120)
+    if done.returncode != 0:
+        return f"a fresh process cannot import lightsim_engine: {done.stderr.strip()}"
+    there = done.stdout.strip()
+    if hashlib.sha256(Path(there).read_bytes()).digest() != hashlib.sha256(
+            Path(here.__file__).read_bytes()).digest():
+        return (f"a fresh process loads lightsim_engine from {there}, not the engine under test "
+                f"({here.__file__}); install this checkout's engine into {sys.prefix} "
+                "(python -m pip install --no-deps --force-reinstall <its wheel>)")
+    return None
