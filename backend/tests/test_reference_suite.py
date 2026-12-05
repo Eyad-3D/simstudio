@@ -4,9 +4,9 @@ Each case of backend/validation/ runs the EPA city (UDDS) and highway
 (HWFET) cycles and must land within its tolerance (15 %, blind) of EPA's
 unadjusted energy at the wall; a virtual coast-down must give back EPA's
 road load within 2 %; the exact-answer tier must be within 0.5 %; and
-halving the solver step must move the city energy by less than 0.5 %
-(checked on one car here, on all four by test_docs.py, which also checks
-that the numbers in docs/VALIDATION-STATUS.md are the ones measured here)."""
+solving the city cycle again at a tenth of the engine's relative tolerance
+must move its energy by less than 0.01 % (test_docs.py checks that the
+numbers in docs/VALIDATION-STATUS.md are the ones measured here)."""
 from __future__ import annotations
 
 import pytest
@@ -66,9 +66,20 @@ def test_exact_answer_tier(ex):
     assert abs(r["gap_pct"]) <= suite.EXACT["tolerance_pct"], r
 
 
-def test_halving_the_solver_step_moves_the_city_energy_by_less_than_half_a_percent():
-    case = CASES["epa-2022-tesla-model3-rwd"]
-    fine = suite.measured(case["id"], "udds", 0.005, 200)
-    coarse = _run(case["id"], "udds")
-    change = 100 * (coarse.wh_per_km - fine.wh_per_km) / fine.wh_per_km
-    assert abs(change) <= suite.RULES["step_halving_pct"]
+@pytest.mark.parametrize("case_id", CASES)
+def test_a_tenth_of_the_tolerance_moves_the_city_energy_by_less_than_its_bound(case_id):
+    """The new engine's convergence: its first solve is the one the suite
+    reports (the app's own run, at the engine's default tolerance), and a
+    solve at a tenth of that relative tolerance agrees within the bound."""
+    r = suite.measured_tolerance(case_id)
+    assert r["status"] == ("success", "success"), r
+    assert r["first"] == _run(case_id, "udds").wh_per_km, "the first solve is not the app's run"
+    assert abs(r["change_pct"]) <= suite.RULES["tolerance_check_pct"], r
+
+
+def test_the_tolerance_check_fails_a_solve_that_is_not_converged():
+    """The check can fail: a first solve at rtol 1e-3 moves the city energy
+    by about 0.2 % against one at 1e-4, twenty times the bound (at 1e-4
+    against 1e-5 it is only twice the bound, too thin a margin for a test)."""
+    r = suite.tolerance_check(CASES["epa-2022-tesla-model3-rwd"], rtol=1e-3)
+    assert abs(r["change_pct"]) > suite.RULES["tolerance_check_pct"], r

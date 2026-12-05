@@ -81,9 +81,10 @@ def _todays_logged(track: dict, grip=0.9, cza=2.5, seed=1) -> str:
 
 
 def _todays_lap(p, case_id):
-    """A lap case on today's engine's lap mode: the "logged" laps are input
-    data, as a team's logger gives them (the new engine runs no lap case
-    yet, NEW-LAP); what the tests check runs on the new engine."""
+    """A lap case on today's engine's lap mode, for the log reader's test
+    (_todays_logged): its laps are input data, as a team's logger gives them,
+    with the pack power that lap mode records. What the calibration tests
+    check runs on the new engine (_logged)."""
     os.environ["LIGHTSIM_ENGINE"] = "today"
     try:
         return simulate(p, case_id)

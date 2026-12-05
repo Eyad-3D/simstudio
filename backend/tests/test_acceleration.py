@@ -132,8 +132,8 @@ def _fs_car(mu=1.5, target=False, step=0.01):
 def test_a_75_m_run_without_slip_matches_a_point_mass():
     """The item's metric: with the tyres' grip made unlimited (μ 100, slip
     stiffness 100, at a 1 ms step) the timed 75 m matches a hand-integrated
-    point mass within 1 % (measured +0.10 %), and so does the speed at the
-    line (−0.18 %). At 100 % SOC the terminal voltage stays at or above
+    point mass within 1 % (measured +0.07 %), and so does the speed at the
+    line (−0.16 %). At 100 % SOC the terminal voltage stays at or above
     330 V, where the motor's full-load rows are the same."""
     ov = {w: {"mu": 100.0, "slip_stiffness": 100.0} for w in WHEELS}
     ov["el-battery"] = {"initial_soc_pct": 100.0}

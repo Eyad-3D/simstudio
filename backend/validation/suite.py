@@ -22,7 +22,7 @@ from pathlib import Path
 
 from app import cycles
 from app.schemas import Project, SimCase
-from app.solver import simulate
+from app.solver import new_engine, simulate
 from app.storage import load_example
 
 DIR = Path(__file__).parent
@@ -39,6 +39,10 @@ WH_PER_GALLON_EQ = 33705.0
 TOP_MPH = 110.0
 OCV_V = 350.0
 INERTIA_SHARE = RULES["rotating_inertia_pct"] / 100.0
+# the new engine's tolerances (new_engine.py's defaults: a run records them in
+# its solverOptions) and the tolerance check's tighter solve (rules: tolerance_check)
+RTOL, ATOL = 1e-6, 1e-8
+TIGHTER = 10.0
 CHARGER_SPREAD = 0.04  # rules: wall_energy
 
 
@@ -188,9 +192,15 @@ class CycleResult:
         return 100.0 * (self.wh_per_km - self.target) / self.target
 
 
-def run_cycle(case: dict, cycle_id: str, step: float = 1.0, every: int = 1) -> CycleResult:
+def run_cycle(case: dict, cycle_id: str, step: float = 1.0, every: int = 1,
+              rtol: float | None = None) -> CycleResult:
+    """The cycle at the wall. With ``rtol``, solved on the new engine at that
+    relative tolerance (the absolute one kept at ATOL), as a replay with
+    those solver options; else run as the app runs it (simulate)."""
     i = inputs_of(case)
-    result = simulate(build_project(case, cycle_id, step, every), "case")
+    proj = build_project(case, cycle_id, step, every)
+    result = (simulate(proj, "case") if rtol is None else
+              new_engine.replay(proj, "case", {"rtol": rtol, "atol": ATOL, "outputStep": step * every}, []))
     s = _summary(result)
     km = s["Distance driven"]
     battery = next(k.split(" — ")[0] for k in s if k.endswith(" — energy delivered"))
@@ -214,6 +224,31 @@ def measured(case_id: str, cycle_id: str, step: float = 1.0, every: int = 1) -> 
 @lru_cache(maxsize=None)
 def _measured(case_id: str, cycle_id: str, step: float = 1.0, every: int = 1, engine: str | None = None) -> CycleResult:
     return run_cycle(next(c for c in load_cases() if c["id"] == case_id), cycle_id, step, every)
+
+
+def measured_tolerance(case_id: str) -> dict:
+    """:func:`tolerance_check` for a case by its id, once for each process."""
+    return _measured_tolerance(case_id)
+
+
+@lru_cache(maxsize=None)
+def _measured_tolerance(case_id: str) -> dict:
+    return tolerance_check(next(c for c in load_cases() if c["id"] == case_id))
+
+
+def tolerance_check(case: dict, rtol: float = RTOL) -> dict:
+    """The new engine's convergence (rules: tolerance_check): the city cycle
+    solved at ``rtol`` and again at a tenth of it; the change in the energy at
+    the wall, in % of the tighter solve. The new engine chooses its own steps
+    to keep its error within its tolerance and takes no fixed step from the
+    case, so a smaller case step would change nothing; a tighter tolerance
+    makes it take smaller steps. Both solves run on the new engine, whatever
+    LIGHTSIM_ENGINE says."""
+    first = run_cycle(case, "udds", rtol=rtol)
+    tight = run_cycle(case, "udds", rtol=rtol / TIGHTER)
+    return {"rtol": rtol, "first": first.wh_per_km, "tight": tight.wh_per_km,
+            "status": (first.status, tight.status),
+            "change_pct": 100.0 * (first.wh_per_km - tight.wh_per_km) / tight.wh_per_km}
 
 
 def measured_coastdown(case_id: str) -> dict:
@@ -362,6 +397,9 @@ def report() -> str:
     lines += ["", "| Case | Coast-down: worst force gap 20-120 km/h |", "|---|---|"]
     for case in load_cases():
         lines.append(f"| {case['name']} | {coastdown(case)['worst_pct']:.2f} % |")
+    lines += ["", f"| Case | City energy, rtol {RTOL:g} against {RTOL / TIGHTER:g} |", "|---|---|"]
+    for case in load_cases():
+        lines.append(f"| {case['name']} | {tolerance_check(case)['change_pct']:+.5f} % |")
     lines += ["", "| Exact case | Exact | LightSim | Gap |", "|---|---|---|---|"]
     for ex in EXACT["cases"]:
         r = run_exact(ex)

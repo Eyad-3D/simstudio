@@ -3,12 +3,13 @@ place that says so (conftest.py applies it at collection).
 
 TODAY: tests that run today's engine (LIGHTSIM_ENGINE=today, the marker
 ``todays_engine``), each with its reason:
-  (i) a feature the new engine does not run yet and refuses with its code
-      (lap cases NEW-LAP, the Formula Student events scored from a lap NEW-FS-EVENT): their tests
-      are the oracle for the port (a battery built from cells, ported, runs
-      its tests on the new engine);
+  (i) a feature the new engine does not run yet and refuses with its code:
+      none now (every case kind runs on it, lap cases and the Formula Student
+      events scored from a lap included; test_new_engine_flag.py checks that
+      their codes are gone);
   (ii) today's engine's own workings (its fixed-step integrator, its
-      checks of it, its recorder, its records).
+      checks of it, its recorder, its records, its lap energy pass, its copy
+      of a battery's weakest group).
 XFAIL: tests the new engine fails today, each an open defect of its path
 with its code (``xfail(strict=True)``: a test that starts passing fails, so
 its entry is taken out). A key is a test's node id from tests/ ("file.py::
@@ -16,9 +17,6 @@ name" for every parameter of a test, or with "[parameter]" for one); a key
 that matches no collected test of a collected file fails the run.
 """
 
-LAP = "(i) a lap case (NEW-LAP): not ported yet, today's engine is the oracle"
-FS_LAP = ("(i) a Formula Student event scored from a lap case (NEW-FS-EVENT, NEW-LAP): not ported yet, today's "
-          "engine is the oracle (the acceleration and an endurance from a speed trace run on the new engine)")
 INTEGRATOR = ("(ii) today's engine's own integrator check (its Energy balance residual and Electrical energy "
               "balance error rows; the new engine closes its energy books instead: classes.toml "
               "today-integrator-checks)")
