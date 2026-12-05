@@ -6,7 +6,7 @@
 # so install it without its declared dependencies, after these:
 #
 #   pip install -r requirements-fmu.txt
-#   pip install --no-deps "fmpy==0.3.32"
+#   pip install --no-deps -r requirements-fmpy.txt
 #
 # Licences: FMPy BSD-2-Clause; attrs and lark MIT; NumPy and lxml BSD-3-Clause
 # for their own code, but their binary wheels also carry other code: GNU

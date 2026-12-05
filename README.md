@@ -461,11 +461,11 @@ and every push to `main`. To regenerate them by hand, and commit the result
 when the dependencies change:
 
 ```bash
-(cd engine && python -m pip install maturin numpy &&
-  python -m maturin build --release -m crates/lsim-py/Cargo.toml --out wheels &&
+# the build lock (-windows on Windows): maturin and pip-licenses come with it
+python -m pip install --require-hashes --only-binary :all: -r backend/locks/requirements-build-linux.txt
+(cd engine && python -m maturin build --release -m crates/lsim-py/Cargo.toml --out wheels &&
   python -m pip install --no-deps --no-index --find-links wheels lightsim-engine)
 cd backend
-pip install -r requirements-build.txt   # includes pip-licenses
 LIGHTSIM_FREEZE_ENGINE=1 python -m PyInstaller --noconfirm --distpath dist --workpath build lightsim-backend.spec
 cd ..
 npm ci --prefix frontend && npm ci --prefix desktop   # desktop/ pins the npm licence reader
@@ -479,6 +479,47 @@ choice), check its licence file and record it in
 `scripts/licenses/clarifications.json`. A native library it does not know
 goes in `scripts/licenses/bundled-runtime.json`. Adding a licence to
 `allowed.txt` is a licensing decision for the owner, not a build fix.
+
+### Python dependencies
+
+The `requirements*.txt` files in `backend/` give ranges: the versions
+LightSim works with. What CI and the desktop build install is fixed in
+`backend/locks/`: each package at one exact version, with the hashes of its
+files, for Linux and Windows on Python 3.11. pip installs them with
+`--require-hashes`, so a new release of a package, or of a package it needs,
+reaches a build only through a commit that changes a lock. The PyPI package
+(`engine/crates/lsim-py`) keeps its ranges: a library does not pin the
+packages of the people who use it.
+
+| Lock in `backend/locks/` | Holds | Installed by |
+|---|---|---|
+| `requirements-<platform>.txt` | what the app runs on, with the FMU pack | none: the licence check reads it |
+| `requirements-build-<platform>.txt` | that, with PyInstaller, pip-licenses and maturin | the desktop build, the licence check, the browser tests |
+| `requirements-dev-<platform>.txt` | that, with the test tools | the backend and engine test jobs |
+| `requirements-fmpy.txt` | FMPy alone, installed with `--no-deps` | every job with the FMU pack |
+
+`scripts/lock-python.py` writes the locks with uv (MIT or Apache-2.0;
+`python -m pip install uv`), which resolves for both platforms from either
+one. Only that script uses uv: CI and the app do not.
+
+```bash
+python scripts/lock-python.py                            # after you change a requirements file
+python scripts/lock-python.py --upgrade-package fastapi  # move one package to its newest version
+python scripts/lock-python.py --upgrade                  # move every package
+```
+
+Packages you do not name keep their locked versions. Commit the requirements
+files and the locks together: CI fails when a lock no longer meets a range in
+a requirements file, or lacks a package that another one needs.
+
+Dependabot opens a monthly pull request that moves locked versions, with
+their hashes, in every lock that has the package. When an update needs a
+package the locks do not hold yet, CI's install fails on that pull request:
+run `python scripts/lock-python.py --upgrade-package <name>` on its branch
+and push the result. The licence check reads every package in the app's
+lock (`scripts/third-party-notices.py --locked`, on Linux in the licences
+job and on Windows in the Windows backend job), so a new dependency's
+licence is checked in the pull request that brings it in.
 
 ### Continuous integration
 

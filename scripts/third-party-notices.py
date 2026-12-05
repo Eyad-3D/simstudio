@@ -30,11 +30,18 @@ under a licence that is not on scripts/licenses/allowed.txt, or under a
 licence it cannot determine.
 
 Run it with the Python that froze the engine, after freezing it and after
-`npm ci` in frontend/ and desktop/ (pip-licenses comes with
-backend/requirements-build.txt):
+`npm ci` in frontend/ and desktop/ (pip-licenses comes with the build lock,
+backend/locks/requirements-build-<platform>.txt):
 
     python scripts/third-party-notices.py          # check, then write both files
     python scripts/third-party-notices.py --check  # check only (CI)
+
+And, with no freeze needed, the licences of every package the app's lock
+for this platform pins (backend/locks/requirements-<platform>.txt and
+FMPy's), installed into this Python from those locks: a new dependency is
+checked when the lock changes, not when a build happens to freeze it.
+
+    python scripts/third-party-notices.py --locked
 """
 from __future__ import annotations
 
@@ -58,6 +65,7 @@ POLICY = ROOT / "scripts" / "licenses"
 NOTICES = ROOT / "THIRD-PARTY-NOTICES.txt"
 SBOM = ROOT / "sbom.cdx.json"
 WORK = ROOT / "backend" / "build" / "lightsim-backend"
+LOCKS = ROOT / "backend" / "locks"
 
 # A dev dependency of desktop/, so desktop/package-lock.json pins it and all
 # of its dependencies, and `npm ci` there installs it.
@@ -678,7 +686,7 @@ def pip_licenses(names: list[str]) -> dict[str, dict]:
                           "--with-urls", "--with-system", "--packages", *names],
                          capture_output=True, text=True, encoding="utf-8", check=False)
     if run.returncode != 0:
-        sys.exit("pip-licenses failed (install backend/requirements-build.txt into this "
+        sys.exit("pip-licenses failed (install backend/locks/requirements-build-<platform>.txt into this "
                  f"Python):\n{run.stderr}")
     return {canonical(p["Name"]): p for p in json.loads(run.stdout)}
 
@@ -779,6 +787,33 @@ def engine_components(work: Path, runtime: dict, problems: list[str]) -> list[Co
                                     note=f"{entry['copyright']} Files: "
                                          f"{', '.join(sorted(n for n, _ in files))}.",
                                     native=True))
+    return components
+
+
+def locked_components(problems: list[str]) -> list[Component]:
+    """Every package the app's locks for this platform pin, read from its
+    installed copy (a pin that is not installed here is a problem)."""
+    system = "windows" if sys.platform == "win32" else "linux"
+    pins: dict[str, str] = {}
+    for lock in (LOCKS / f"requirements-{system}.txt", LOCKS / "requirements-fmpy.txt"):
+        pins.update(re.findall(r"^([A-Za-z0-9][A-Za-z0-9._-]*)==([^\s;\\]+)",
+                               lock.read_text(encoding="utf-8"), re.MULTILINE))
+    found = pip_licenses(sorted(pins))
+    components = []
+    for name, version in sorted(pins.items()):
+        try:
+            dist = metadata.distribution(name)
+        except metadata.PackageNotFoundError:
+            dist = None
+        if dist is None or dist.version != version:
+            problems.append(f"{name} {version}, which the lock pins, is not installed here "
+                            f"({dist.version if dist else 'none'}): install the locks first")
+            continue
+        info = found[canonical(name)]
+        license_ = identify(info["License-Expression"], info["License-Classifier"],
+                            info["License-Metadata"])
+        components.append(Component(ENGINE, dist.metadata["Name"], version, license_,
+                                    texts=dist_texts(dist)))
     return components
 
 
@@ -950,9 +985,18 @@ def main() -> int:
                         help="check the policy without writing the notices or the SBOM")
     parser.add_argument("--work", type=Path, default=WORK,
                         help="PyInstaller work folder of the engine build (default: %(default)s)")
+    parser.add_argument("--locked", action="store_true",
+                        help="check only the packages the app's locks pin for this platform")
     args = parser.parse_args()
 
     allowed, clarified, runtime, problems = load_policy()
+    if args.locked:
+        components = locked_components(problems)
+        problems += check(components, allowed, clarified["python"])
+        print(f"{len(components)} locked packages")
+        for problem in problems:
+            print(f"  - {problem}", file=sys.stderr)
+        return 1 if problems else 0
     components = (npm_components() + engine_components(args.work, runtime, problems)
                   + data_components())
     problems += check([c for c in components if c.part in (UI, SHELL)], allowed, clarified["npm"])
@@ -983,8 +1027,8 @@ def main() -> int:
     committed = contents(NOTICES.read_text(encoding="utf-8")) if NOTICES.is_file() else set()
     added, gone = contents(text) - committed, committed - contents(text)
     if added or gone:
-        # A warning, not a failure: the Python requirements are not pinned, and
-        # the desktop build writes the file afresh before packaging anyway.
+        # A warning, not a failure: the desktop build writes the file afresh
+        # before packaging anyway.
         def some(names: set[str]) -> str:
             names = sorted(names, key=str.lower)
             more = f" and {len(names) - 8} more" if len(names) > 8 else ""

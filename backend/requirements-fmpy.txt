@@ -1,0 +1,5 @@
+# FMPy, installed without its declared dependencies (requirements-fmu.txt
+# says why), after the FMU pack:
+#
+#   python -m pip install --no-deps -r requirements-fmpy.txt
+fmpy==0.3.32

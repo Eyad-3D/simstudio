@@ -20,10 +20,20 @@ updates:
       minor-and-patch:
         update-types: [minor, patch]
 
+  # backend/locks/*.txt pin every Python package with its hashes
+  # (scripts/lock-python.py writes them). Dependabot moves a pin and its
+  # hashes in every lock that has the package; a range in a requirements file
+  # it leaves alone while the range allows the new version. An update that
+  # needs a package the locks do not have yet fails CI's install: run
+  # scripts/lock-python.py --upgrade-package <name> on the PR's branch.
   - package-ecosystem: pip
     directory: /backend
     schedule: { interval: monthly }
     open-pull-requests-limit: 5
+    versioning-strategy: increase-if-necessary
+    groups:
+      minor-and-patch:
+        update-types: [minor, patch]
 
   - package-ecosystem: github-actions
     directory: /

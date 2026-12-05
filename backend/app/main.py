@@ -167,8 +167,12 @@ from .validation import run_blockers, validate_project
 from .version import VERSION
 
 # FastAPI's own /docs and /redoc load their scripts from a CDN; ours is
-# served from here so it works offline (AI-07)
-app = FastAPI(title="LightSim API", version=VERSION, docs_url=None, redoc_url=None)
+# served from here so it works offline (AI-07). FastAPI's OpenTelemetry
+# support is off, all of it: nothing to any provider, and no exporter set up
+# from the environment (FASTAPI_OTEL_AUTO_CONFIGURE); tests/test_no_telemetry.py
+app = FastAPI(title="LightSim API", version=VERSION, docs_url=None, redoc_url=None,
+              telemetry={"tracing": False, "metrics": False, "logs": False,
+                         "operation_spans": False, "auto_configure": False})
 
 class ErrorBody(BaseModel):
     detail: str
