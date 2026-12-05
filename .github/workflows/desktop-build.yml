@@ -125,7 +125,7 @@ jobs:
         run: |
           rustup toolchain install --no-self-update
           rustc --version
-          maturin build --release -m crates/lsim-py/Cargo.toml --out wheels
+          maturin build --release --locked -m crates/lsim-py/Cargo.toml --out wheels
           python -m pip install --no-index --find-links wheels lightsim-engine
 
       # with the module, and with the FMU pack (STD-01; the owner, 20 October

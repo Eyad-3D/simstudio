@@ -36,13 +36,15 @@ jobs:
       # The locked set (backend/locks, written by scripts/lock-python.py): exact
       # versions with their hashes, wheels only, so nothing new comes in
       # without a commit; then the check that the locks still meet every range
-      # in the requirements files.
+      # in the requirements files (twine's too, which only the PyPI upload in
+      # python-package.yml uses).
       - name: Install
         working-directory: backend
         run: |
           python -m pip install --require-hashes --only-binary :all: -r locks/requirements-dev-linux.txt
           python -m pip install --require-hashes --only-binary :all: --no-deps -r locks/requirements-fmpy.txt
-          python -m pip install -q --no-index --no-deps --dry-run -r requirements-dev.txt -r requirements-build.txt -r requirements-fmu.txt -r requirements-fmpy.txt
+          python -m pip install --require-hashes --only-binary :all: -r locks/requirements-twine-linux.txt
+          python -m pip install -q --no-index --no-deps --dry-run -r requirements-dev.txt -r requirements-build.txt -r requirements-fmu.txt -r requirements-fmpy.txt -r requirements-twine.txt
 
       # The Modelica Association's Reference FMUs (BSD-2-Clause), which
       # tests/test_fmu.py runs against FMPy's own results (the optional FMU
@@ -75,7 +77,7 @@ jobs:
         run: |
           rustup toolchain install --no-self-update
           rustc --version
-          maturin build --release -m crates/lsim-py/Cargo.toml --out wheels
+          maturin build --release --locked -m crates/lsim-py/Cargo.toml --out wheels
           python -m pip install --no-index --find-links wheels lightsim-engine
 
       - name: Tests
@@ -160,7 +162,7 @@ jobs:
         run: |
           rustup toolchain install --no-self-update
           rustc --version
-          maturin build --release -m crates/lsim-py/Cargo.toml --out wheels
+          maturin build --release --locked -m crates/lsim-py/Cargo.toml --out wheels
           python -m pip install --no-index --find-links wheels lightsim-engine
 
       - name: Tests
@@ -269,7 +271,7 @@ jobs:
       # installed above).
       - name: Python module (build the wheel)
         run: |
-          maturin build --release -m crates/lsim-py/Cargo.toml --out wheels
+          maturin build --release --locked -m crates/lsim-py/Cargo.toml --out wheels
           python -m pip install --no-index --find-links wheels lightsim-engine
 
       - name: Python module (tests)
@@ -348,7 +350,7 @@ jobs:
           CARGO_INCREMENTAL: "0"
         run: |
           rustup toolchain install --no-self-update
-          maturin build --release -m crates/lsim-py/Cargo.toml --out wheels
+          maturin build --release --locked -m crates/lsim-py/Cargo.toml --out wheels
           python -m pip install --no-index --find-links wheels lightsim-engine
 
       # After a force push the previous tip may not exist any more: then the
@@ -436,7 +438,7 @@ jobs:
           CARGO_INCREMENTAL: "0"
         run: |
           rustup toolchain install --no-self-update
-          maturin build --release -m crates/lsim-py/Cargo.toml --out wheels
+          maturin build --release --locked -m crates/lsim-py/Cargo.toml --out wheels
           python -m pip install --no-index --find-links wheels lightsim-engine
 
       - name: Install and build the UI
@@ -516,7 +518,7 @@ jobs:
           CARGO_INCREMENTAL: "0"
         run: |
           rustup toolchain install --no-self-update
-          maturin build --release -m crates/lsim-py/Cargo.toml --out wheels
+          maturin build --release --locked -m crates/lsim-py/Cargo.toml --out wheels
           python -m pip install --no-index --find-links wheels lightsim-engine
 
       - name: Install and build the UI
@@ -612,7 +614,7 @@ jobs:
         run: |
           rustup toolchain install --no-self-update
           rustc --version
-          maturin build --release -m crates/lsim-py/Cargo.toml --out wheels
+          maturin build --release --locked -m crates/lsim-py/Cargo.toml --out wheels
           python -m pip install --no-index --find-links wheels lightsim-engine
 
       - name: Freeze the engine

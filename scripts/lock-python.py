@@ -45,6 +45,10 @@ def main() -> None:
     # FMPy alone: it is installed without its declared dependencies
     # (requirements-fmu.txt says why), and its wheel is the same everywhere
     compile_(uv, ["requirements-fmpy.txt"], "locks/requirements-fmpy.txt", "--no-deps")
+    # twine, for the upload to PyPI (python-package.yml, on Linux); held to the
+    # dev lock, so that CI's backend job can install it beside it to check it
+    compile_(uv, ["requirements-twine.txt"], "locks/requirements-twine-linux.txt",
+             "--python-platform", PLATFORMS["linux"], "-c", "locks/requirements-dev-linux.txt")
 
 
 if __name__ == "__main__":

@@ -497,6 +497,7 @@ packages of the people who use it.
 | `requirements-build-<platform>.txt` | that, with PyInstaller, pip-licenses and maturin | the desktop build, the licence check, the browser tests |
 | `requirements-dev-<platform>.txt` | that, with the test tools | the backend and engine test jobs |
 | `requirements-fmpy.txt` | FMPy alone, installed with `--no-deps` | every job with the FMU pack |
+| `requirements-twine-linux.txt` | twine, which uploads the wheel to PyPI | the PyPI upload (`python-package.yml`) |
 
 `scripts/lock-python.py` writes the locks with uv (MIT or Apache-2.0;
 `python -m pip install uv`), which resolves for both platforms from either

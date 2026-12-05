@@ -25,7 +25,7 @@ if ($LASTEXITCODE -ne 0) { Pop-Location; exit $LASTEXITCODE }
 & $python -m pip install --require-hashes --only-binary :all: -r ..\backend\locks\requirements-build-windows.txt
 if ($LASTEXITCODE -ne 0) { Pop-Location; exit $LASTEXITCODE }
 Remove-Item -Recurse -Force wheels -ErrorAction SilentlyContinue
-& $python -m maturin build --release -m crates/lsim-py/Cargo.toml --out wheels
+& $python -m maturin build --release --locked -m crates/lsim-py/Cargo.toml --out wheels
 if ($LASTEXITCODE -ne 0) { Pop-Location; exit $LASTEXITCODE }
 & $python -m pip install --force-reinstall --no-deps --no-index --find-links wheels lightsim-engine
 if ($LASTEXITCODE -ne 0) { Pop-Location; exit $LASTEXITCODE }

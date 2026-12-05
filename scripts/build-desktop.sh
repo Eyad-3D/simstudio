@@ -27,7 +27,7 @@ rustup toolchain install --no-self-update
 # the locked set (backend/locks): exact versions with their hashes
 "$PYTHON" -m pip install --require-hashes --only-binary :all: -r ../backend/locks/requirements-build-linux.txt
 rm -rf wheels
-"$PYTHON" -m maturin build --release -m crates/lsim-py/Cargo.toml --out wheels
+"$PYTHON" -m maturin build --release --locked -m crates/lsim-py/Cargo.toml --out wheels
 "$PYTHON" -m pip install --force-reinstall --no-deps --no-index --find-links wheels lightsim-engine
 
 echo "==> 3/4  Freezing the backend"
