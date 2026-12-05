@@ -4594,7 +4594,7 @@ against exact answers from `benchmarks/`.
   evidence (`evidence.Evidence`, the one object today's engine also fills
   from its `RunContext`) today's own code makes the rest: the run verdict
   (`verdict.judge` on the Driver's trace from the dense output, every
-  0.1 s whatever the output step, 0.01 s in an acceleration test; the
+  0.1 s whatever the output step, 0.01 s in a case that is not a drive cycle; the
   battery checks, the averaged peak from the run's window
   (`SimResult::windows`) and the row showing the number its flag is
   judged on, an enforced cap the engine holds to its tolerance (within
@@ -4632,7 +4632,7 @@ against exact answers from `benchmarks/`.
   never (an engine's full-load curve, read between its own first and last
   speed); a record is judged for the time today's read is past the data
   on the run's trace (the rule's variables, `Reads.uses`, traced at 0.1 s,
-  0.01 s in an acceleration test, each point to the next), its furthest
+  0.01 s in a case that is not a drive cycle, each point to the next), its furthest
   point and first time today's, and is that note when there is none; in
   fast mode, which has no trace, for the share of its points where the
   engine read past its data, at any of its reads (`run.table_reads`, each
