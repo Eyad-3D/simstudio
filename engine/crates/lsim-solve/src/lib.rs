@@ -324,7 +324,10 @@ pub struct SolverOptions {
     /// hybrid's UDDS: 3.02 million steps and 26.9 s, 1.65 million and
     /// 18.5 s without; SUNDIALS' IDAS guide encourages leaving such
     /// higher-index components out; DESIGN.md §8.2, *The error test leaves
-    /// out the dummy derivatives*). Off, with
+    /// out the dummy derivatives*). With them, by the same rule, an
+    /// iteration variable a state's rate is assigned from alone (`der(x)
+    /// := z`, a declared acceleration `a = der(v)`: since 3 December 2026,
+    /// *A state's rate itself leaves the test with them*). Off, with
     /// [`SolverOptions::suppress_algebraic_error`] off: every iteration
     /// variable is tested (the default before 19 November 2026). CVODE has
     /// no iteration variables; diffsol has its own error control and reads

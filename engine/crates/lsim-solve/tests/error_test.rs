@@ -221,6 +221,61 @@ fn the_dummy_derivatives_are_left_out_of_the_error_test_by_default() {
     assert_ne!(default, tested);
 }
 
+/// An iteration variable that a state's rate is assigned from alone
+/// (`der(v) := a`, a declared acceleration `a = der(v)` solved from a
+/// nonlinear force balance) is the derivative of what IDA integrates, as a
+/// dummy derivative is: the default leaves it out of the error test with
+/// them, by the same rule (DESIGN.md §8.2), and keeps the states' and the
+/// other iteration variables' test.
+#[test]
+fn an_iteration_variable_that_is_a_states_rate_is_left_out_with_the_dummy_derivatives() {
+    use lsim_ir::component::build::{state, var};
+    use lsim_ir::expr::der;
+    let body = ComponentDef {
+        name: "Test.Body".into(),
+        params: vec![
+            param("k", "s4/m2", 0.5, "how the drag grows with the acceleration"),
+            param("r", "1/s", 1.0, "how fast it nears its top speed"),
+            param("v_top", "m/s", 1.0, "its top speed"),
+        ],
+        vars: vec![
+            state("v", "m/s", 0.0, "the speed"),
+            state("x", "m", 0.0, "the distance"),
+            var("a", "m/s2", "its acceleration"),
+        ],
+        equations: vec![
+            eq(n("a"), der("v"), "its acceleration"),
+            eq(der("x"), n("v"), "it moves with v"),
+            eq(
+                n("a") + n("k") * n("a") * n("a") * n("a"),
+                n("r") * (n("v_top") - n("v")),
+                "a force balance that does not solve for a",
+            ),
+        ],
+        ..Default::default()
+    };
+    let built = common::build(&common::library(), &body, false);
+    let n_x = lsim_ir::runtime::ModelFunctions::layout(&built.jit).n_x;
+    let info = &built.info;
+    let left_out: Vec<&String> =
+        info.y_names.iter().zip(&info.y_dummy).filter(|(_, d)| **d).map(|(n, _)| n).collect();
+    println!("iteration variables {:?}, left out {left_out:?}", &info.y_names[n_x..]);
+    assert_eq!(left_out, ["a"], "{:?}", info.y_names);
+    let grid = OutputGrid { t0: 0.0, t_end: 5.0, dt: 0.5 };
+    let run =
+        |o: &SolverOptions| simulate(&built.jit, &built.info, o, grid, &mut []).expect("runs");
+    let rtol = 1e-8;
+    let base = SolverOptions { rtol, atol: rtol * 1e-2, ..Default::default() };
+    let default = run(&base);
+    let tested = run(&SolverOptions { suppress_dummy_derivative_error: false, ..base.clone() });
+    let (s_default, s_tested) = (default.stats.steps, tested.stats.steps);
+    println!("steps: default {s_default}, a tested {s_tested}");
+    assert!(s_default < s_tested, "{s_default} {s_tested}");
+    let (va, vb) = (default.channel("v").unwrap(), tested.channel("v").unwrap());
+    let worst = va.iter().zip(vb).map(|(a, b)| (a - b).abs()).fold(0.0, f64::max);
+    assert!(worst < 1e-6, "{worst:e}");
+}
+
 /// An iteration variable whose equation loses its solution: `z² = 1 − t`
 /// has two roots that meet at t = 1 s and none after. IDA's corrector
 /// fails there; before, the run ended on SUNDIALS' message alone ("IDA

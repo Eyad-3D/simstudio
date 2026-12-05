@@ -571,7 +571,10 @@ pub struct RunInfo {
     pub y_names: Vec<String>,
     /// each entry of y: whether it is a dummy derivative (an iteration
     /// variable index reduction made, [`lsim_ir::PreparedModel::
-    /// dummy_derivatives`]), which the error test leaves out by default
+    /// dummy_derivatives`]) or an iteration variable that is a state's
+    /// derivative itself (the state's rate assigned from it alone, `der(x)
+    /// := z`: a declared acceleration `a = der(v)`), which the error test
+    /// leaves out by default
     /// ([`crate::SolverOptions::suppress_dummy_derivative_error`])
     pub y_dummy: Vec<bool>,
     /// for each residual g: the equation it is, naming the part
@@ -1385,6 +1388,16 @@ impl RunInfo {
                     .collect(),
             })
             .collect();
+        // the iteration variables a state's rate is assigned from alone: the
+        // derivative of what is integrated, as a dummy derivative is
+        let rate_of_state: BTreeSet<VarId> = m
+            .assignments
+            .iter()
+            .filter_map(|a| match (&a.target, &a.expr) {
+                (Slot::Der(_), Expr::Var(v)) => Some(*v),
+                _ => None,
+            })
+            .collect();
         RunInfo {
             var_names: flat.vars.iter().map(|v| v.name.clone()).collect(),
             y_nominal,
@@ -1398,11 +1411,10 @@ impl RunInfo {
                 .states
                 .iter()
                 .map(|_| false)
-                .chain(
-                    m.algebraics
-                        .iter()
-                        .map(|s| matches!(s, Slot::Var(v) if m.dummy_derivatives.contains(v))),
-                )
+                .chain(m.algebraics.iter().map(|s| {
+                    matches!(s, Slot::Var(v) if m.dummy_derivatives.contains(v)
+                        || rate_of_state.contains(v))
+                }))
                 .collect(),
             residual_labels: m.residuals.iter().map(|r| equation(&r.origin)).collect(),
             modes: m
