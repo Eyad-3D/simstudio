@@ -31,20 +31,27 @@ jobs:
         with:
           python-version: "3.11"
           cache: pip
-          cache-dependency-path: backend/requirements-dev.txt
+          cache-dependency-path: backend/locks/requirements-dev-linux.txt
 
+      # The locked set (backend/locks, written by scripts/lock-python.py): exact
+      # versions with their hashes, wheels only, so nothing new comes in
+      # without a commit; then the check that the locks still meet every range
+      # in the requirements files (twine's too, which only the PyPI upload in
+      # python-package.yml uses).
       - name: Install
         working-directory: backend
-        run: python -m pip install -r requirements-dev.txt ruff
+        run: |
+          python -m pip install --require-hashes --only-binary :all: -r locks/requirements-dev-linux.txt
+          python -m pip install --require-hashes --only-binary :all: --no-deps -r locks/requirements-fmpy.txt
+          python -m pip install --require-hashes --only-binary :all: -r locks/requirements-twine-linux.txt
+          python -m pip install -q --no-index --no-deps --dry-run -r requirements-dev.txt -r requirements-build.txt -r requirements-fmu.txt -r requirements-fmpy.txt -r requirements-twine.txt
 
-      # The optional FMU pack (STD-01) and the Modelica Association's
-      # Reference FMUs (BSD-2-Clause), which tests/test_fmu.py runs against
-      # FMPy's own results.
-      - name: Install the FMU pack and the Reference FMUs
+      # The Modelica Association's Reference FMUs (BSD-2-Clause), which
+      # tests/test_fmu.py runs against FMPy's own results (the optional FMU
+      # pack, STD-01, is in the locks)
+      - name: The Reference FMUs
         working-directory: backend
         run: |
-          python -m pip install -r requirements-fmu.txt
-          python -m pip install --no-deps "fmpy==0.3.32"
           curl -fsSL -o "$RUNNER_TEMP/reference-fmus.zip" \
             https://github.com/modelica/Reference-FMUs/releases/download/v0.0.39/Reference-FMUs-0.0.39.zip
           python -m zipfile -e "$RUNNER_TEMP/reference-fmus.zip" "$RUNNER_TEMP/reference-fmus"
@@ -70,8 +77,7 @@ jobs:
         run: |
           rustup toolchain install --no-self-update
           rustc --version
-          python -m pip install "maturin>=1.7,<2" numpy
-          maturin build --release -m crates/lsim-py/Cargo.toml --out wheels
+          maturin build --release --locked -m crates/lsim-py/Cargo.toml --out wheels
           python -m pip install --no-index --find-links wheels lightsim-engine
 
       - name: Tests
@@ -116,20 +122,29 @@ jobs:
         with:
           python-version: "3.11"
           cache: pip
-          cache-dependency-path: backend/requirements-dev.txt
+          cache-dependency-path: backend/locks/requirements-dev-windows.txt
 
+      # The locked set (backend/locks, written by scripts/lock-python.py): exact
+      # versions with their hashes, wheels only, so nothing new comes in
+      # without a commit; then the check that the locks still meet every range
+      # in the requirements files; and the licences of the app's locked
+      # packages, as the licences job checks Linux's. bash, so that a failing
+      # command fails the step.
       - name: Install
-        working-directory: backend
-        run: python -m pip install -r requirements-dev.txt
-
-      # FMUs run in a worker process too (STD-01): the Reference FMUs' Windows
-      # code through that worker, against FMPy's own results.
-      - name: Install the FMU pack and the Reference FMUs
         working-directory: backend
         shell: bash
         run: |
-          python -m pip install -r requirements-fmu.txt
-          python -m pip install --no-deps "fmpy==0.3.32"
+          python -m pip install --require-hashes --only-binary :all: -r locks/requirements-dev-windows.txt
+          python -m pip install --require-hashes --only-binary :all: --no-deps -r locks/requirements-fmpy.txt
+          python -m pip install -q --no-index --no-deps --dry-run -r requirements-dev.txt -r requirements-build.txt -r requirements-fmu.txt -r requirements-fmpy.txt
+          python ../scripts/third-party-notices.py --locked
+
+      # FMUs run in a worker process too (STD-01): the Reference FMUs' Windows
+      # code through that worker, against FMPy's own results.
+      - name: The Reference FMUs
+        working-directory: backend
+        shell: bash
+        run: |
           curl -fsSL -o "$RUNNER_TEMP/reference-fmus.zip" \
             https://github.com/modelica/Reference-FMUs/releases/download/v0.0.39/Reference-FMUs-0.0.39.zip
           python -m zipfile -e "$RUNNER_TEMP/reference-fmus.zip" "$RUNNER_TEMP/reference-fmus"
@@ -147,8 +162,7 @@ jobs:
         run: |
           rustup toolchain install --no-self-update
           rustc --version
-          python -m pip install "maturin>=1.7,<2" numpy
-          maturin build --release -m crates/lsim-py/Cargo.toml --out wheels
+          maturin build --release --locked -m crates/lsim-py/Cargo.toml --out wheels
           python -m pip install --no-index --find-links wheels lightsim-engine
 
       - name: Tests
@@ -160,7 +174,8 @@ jobs:
       # AppContainer (app/solver/win_sandbox.py). The tests above run from
       # source and cannot see that: freeze the engine, with the module, and
       # run a script nobody approved through its command line, which allows
-      # it only in that sandbox.
+      # it only in that sandbox. And it holds no OpenTelemetry exporter and
+      # sends nothing when told to (tests/test_no_telemetry.py).
       - name: The frozen engine's sandbox
         working-directory: backend
         shell: bash
@@ -168,9 +183,8 @@ jobs:
           LIGHTSIM_FROZEN_ENGINE: dist/lightsim-backend/lightsim-backend.exe
           LIGHTSIM_FREEZE_ENGINE: "1"
         run: |
-          python -m pip install -r requirements-build.txt
           python -m PyInstaller --noconfirm --distpath dist --workpath build lightsim-backend.spec
-          python -m pytest tests/test_agent_sandbox.py -q -k frozen_engine_runs
+          python -m pytest tests/test_agent_sandbox.py tests/test_no_telemetry.py -q -k "frozen_engine_runs or frozen_engine_holds"
 
   # The new engine (engine/, Rust) on Windows, the only target: SUNDIALS
   # built with MSVC by the cc crate, the generated code called through the
@@ -225,9 +239,15 @@ jobs:
         run: cargo fmt --all --check
 
       # the Script parity test (lsim-script) runs the app's own Script
-      # runner, which types a Script's parameters with pydantic
+      # runner, which types a Script's parameters with pydantic; the module's
+      # build and the tests below take maturin, pytest and the FMU pack from
+      # the same locked set (backend/locks)
       - name: The backend's requirements
-        run: python -m pip install -r ../backend/requirements.txt
+        working-directory: backend
+        shell: bash
+        run: |
+          python -m pip install --require-hashes --only-binary :all: -r locks/requirements-dev-windows.txt
+          python -m pip install --require-hashes --only-binary :all: --no-deps -r locks/requirements-fmpy.txt
 
       - name: Lints (warnings are errors)
         run: cargo clippy --workspace --all-targets --locked -- -D warnings
@@ -251,8 +271,7 @@ jobs:
       # installed above).
       - name: Python module (build the wheel)
         run: |
-          python -m pip install maturin numpy pytest
-          maturin build --release -m crates/lsim-py/Cargo.toml --out wheels
+          maturin build --release --locked -m crates/lsim-py/Cargo.toml --out wheels
           python -m pip install --no-index --find-links wheels lightsim-engine
 
       - name: Python module (tests)
@@ -271,8 +290,6 @@ jobs:
         working-directory: backend
         shell: bash
         run: |
-          python -m pip install -r requirements-fmu.txt
-          python -m pip install --no-deps "fmpy==0.3.32"
           get() {
             curl -fsSL -o "$RUNNER_TEMP/$1" "$2"
             echo "$3  $RUNNER_TEMP/$1" | sha256sum -c -
@@ -292,7 +309,6 @@ jobs:
         env:
           LIGHTSIM_REQUIRE_NEW_ENGINE: "1"
         run: |
-          python -m pip install -r requirements-dev.txt
           # -rP prints what a passing test printed: the stop probes' result lines (p95, shown) are in the log on a pass too
           python -m pytest tests/test_new_engine_flag.py tests/test_new_engine_live.py tests/test_stop_latency.py tests/test_new_engine_fmu.py tests/test_new_engine_quick.py tests/test_new_engine_text.py -v -rsxP
 
@@ -319,11 +335,12 @@ jobs:
         with:
           python-version: "3.11"
           cache: pip
-          cache-dependency-path: backend/requirements-dev.txt
+          cache-dependency-path: backend/locks/requirements-dev-linux.txt
 
       - name: Install
         working-directory: backend
-        run: python -m pip install -r requirements-dev.txt
+        run: |
+          python -m pip install --require-hashes --only-binary :all: -r locks/requirements-dev-linux.txt
 
       # The new engine's module: the app's engine (no fall-back)
       - name: The new engine's module (Rust build)
@@ -333,8 +350,7 @@ jobs:
           CARGO_INCREMENTAL: "0"
         run: |
           rustup toolchain install --no-self-update
-          python -m pip install "maturin>=1.7,<2" numpy
-          maturin build --release -m crates/lsim-py/Cargo.toml --out wheels
+          maturin build --release --locked -m crates/lsim-py/Cargo.toml --out wheels
           python -m pip install --no-index --find-links wheels lightsim-engine
 
       # After a force push the previous tip may not exist any more: then the
@@ -401,7 +417,7 @@ jobs:
         with:
           python-version: "3.11"
           cache: pip
-          cache-dependency-path: backend/requirements.txt
+          cache-dependency-path: backend/locks/requirements-build-linux.txt
       - uses: actions/setup-node@v7
         with:
           node-version: "22"
@@ -410,7 +426,9 @@ jobs:
 
       - name: Install the engine
         working-directory: backend
-        run: python -m pip install -r requirements.txt
+        run: |
+          python -m pip install --require-hashes --only-binary :all: -r locks/requirements-build-linux.txt
+          python -m pip install --require-hashes --only-binary :all: --no-deps -r locks/requirements-fmpy.txt
 
       # The new engine's module: the app's engine (no fall-back)
       - name: The new engine's module (Rust build)
@@ -420,16 +438,8 @@ jobs:
           CARGO_INCREMENTAL: "0"
         run: |
           rustup toolchain install --no-self-update
-          python -m pip install "maturin>=1.7,<2" numpy
-          maturin build --release -m crates/lsim-py/Cargo.toml --out wheels
+          maturin build --release --locked -m crates/lsim-py/Cargo.toml --out wheels
           python -m pip install --no-index --find-links wheels lightsim-engine
-
-      # So e2e/std01-fmu.spec.ts can drop an FMU (it skips without the pack)
-      - name: Install the FMU pack
-        working-directory: backend
-        run: |
-          python -m pip install -r requirements-fmu.txt
-          python -m pip install --no-deps "fmpy==0.3.32"
 
       - name: Install and build the UI
         working-directory: frontend
@@ -487,7 +497,7 @@ jobs:
         with:
           python-version: "3.11"
           cache: pip
-          cache-dependency-path: backend/requirements.txt
+          cache-dependency-path: backend/locks/requirements-build-linux.txt
       - uses: actions/setup-node@v7
         with:
           node-version: "22"
@@ -496,7 +506,9 @@ jobs:
 
       - name: Install the engine
         working-directory: backend
-        run: python -m pip install -r requirements.txt
+        run: |
+          python -m pip install --require-hashes --only-binary :all: -r locks/requirements-build-linux.txt
+          python -m pip install --require-hashes --only-binary :all: --no-deps -r locks/requirements-fmpy.txt
 
       # The new engine's module: the app's engine (no fall-back)
       - name: The new engine's module (Rust build)
@@ -506,8 +518,7 @@ jobs:
           CARGO_INCREMENTAL: "0"
         run: |
           rustup toolchain install --no-self-update
-          python -m pip install "maturin>=1.7,<2" numpy
-          maturin build --release -m crates/lsim-py/Cargo.toml --out wheels
+          maturin build --release --locked -m crates/lsim-py/Cargo.toml --out wheels
           python -m pip install --no-index --find-links wheels lightsim-engine
 
       - name: Install and build the UI
@@ -575,7 +586,7 @@ jobs:
         with:
           python-version: "3.11"
           cache: pip
-          cache-dependency-path: backend/requirements-build.txt
+          cache-dependency-path: backend/locks/requirements-build-linux.txt
       - uses: actions/setup-node@v7
         with:
           node-version: "22"
@@ -586,7 +597,8 @@ jobs:
 
       - name: Install
         run: |
-          python -m pip install -r backend/requirements-build.txt
+          python -m pip install --require-hashes --only-binary :all: -r backend/locks/requirements-build-linux.txt
+          python -m pip install --require-hashes --only-binary :all: --no-deps -r backend/locks/requirements-fmpy.txt
           npm ci --prefix frontend
           npm ci --prefix desktop
 
@@ -602,8 +614,7 @@ jobs:
         run: |
           rustup toolchain install --no-self-update
           rustc --version
-          python -m pip install "maturin>=1.7,<2" numpy
-          maturin build --release -m crates/lsim-py/Cargo.toml --out wheels
+          maturin build --release --locked -m crates/lsim-py/Cargo.toml --out wheels
           python -m pip install --no-index --find-links wheels lightsim-engine
 
       - name: Freeze the engine
@@ -611,12 +622,15 @@ jobs:
         env:
           LIGHTSIM_FREEZE_ENGINE: "1"
           LIGHTSIM_FREEZE_FMU_PACK: "1"
-        run: |
-          python -m pip install -r requirements-fmu.txt
-          python -m pip install --no-deps "fmpy==0.3.32"
-          python -m PyInstaller --noconfirm --distpath dist --workpath build lightsim-backend.spec
+        run: python -m PyInstaller --noconfirm --distpath dist --workpath build lightsim-backend.spec
 
       # Fails on any shipped component whose licence is unknown or not in
       # scripts/licenses/allowed.txt (GPL, AGPL, SSPL and EUPL never are).
       - name: Check licences
         run: python scripts/third-party-notices.py --check
+
+      # Every package the app's lock pins (backend/locks/requirements-linux.txt
+      # and FMPy's), frozen or not: a new dependency is checked when the lock
+      # changes. The Windows lock is checked in "Backend on Windows".
+      - name: Check the locked packages' licences
+        run: python scripts/third-party-notices.py --locked

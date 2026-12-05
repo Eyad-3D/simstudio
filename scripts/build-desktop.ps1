@@ -21,9 +21,11 @@ Write-Host "==> 2/4  Building the new engine's module"
 Push-Location "$root\engine"
 rustup toolchain install --no-self-update
 if ($LASTEXITCODE -ne 0) { Pop-Location; exit $LASTEXITCODE }
-& $python -m pip install "maturin>=1.7,<2" numpy
+# the locked set (backend\locks): exact versions with their hashes
+& $python -m pip install --require-hashes --only-binary :all: -r ..\backend\locks\requirements-build-windows.txt
+if ($LASTEXITCODE -ne 0) { Pop-Location; exit $LASTEXITCODE }
 Remove-Item -Recurse -Force wheels -ErrorAction SilentlyContinue
-& $python -m maturin build --release -m crates/lsim-py/Cargo.toml --out wheels
+& $python -m maturin build --release --locked -m crates/lsim-py/Cargo.toml --out wheels
 if ($LASTEXITCODE -ne 0) { Pop-Location; exit $LASTEXITCODE }
 & $python -m pip install --force-reinstall --no-deps --no-index --find-links wheels lightsim-engine
 if ($LASTEXITCODE -ne 0) { Pop-Location; exit $LASTEXITCODE }
@@ -32,7 +34,6 @@ Pop-Location
 # LIGHTSIM_FREEZE_ENGINE=1 stops the freeze when the module is not installed
 Write-Host "==> 3/4  Freezing the backend"
 Push-Location "$root\backend"
-& $python -m pip install -r requirements-build.txt
 Remove-Item -Recurse -Force build, dist -ErrorAction SilentlyContinue
 $env:LIGHTSIM_FREEZE_ENGINE = "1"
 & $python -m PyInstaller --noconfirm --distpath dist --workpath build lightsim-backend.spec

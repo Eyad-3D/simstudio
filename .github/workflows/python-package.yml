@@ -32,8 +32,8 @@ jobs:
           python-version: "3.11"
 
       # The engine module's wheel, built as ci.yml and desktop-build.yml do
-      # (the Rust release engine/rust-toolchain.toml pins), next to the
-      # lightsim wheel
+      # (the Rust release engine/rust-toolchain.toml pins, maturin from this
+      # platform's build lock in backend/locks), next to the lightsim wheel
       - name: Build the engine module
         working-directory: engine
         shell: bash
@@ -42,8 +42,8 @@ jobs:
         run: |
           rustup toolchain install --no-self-update
           rustc --version
-          python -m pip install "maturin>=1.7,<2"
-          maturin build --release -m crates/lsim-py/Cargo.toml --out ../dist-wheel
+          python -m pip install --require-hashes --only-binary :all: -r "../backend/locks/requirements-build-${RUNNER_OS,,}.txt"
+          maturin build --release --locked -m crates/lsim-py/Cargo.toml --out ../dist-wheel
 
       - name: Build
         run: python scripts/build-wheel.py --out dist-wheel
@@ -85,11 +85,18 @@ jobs:
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     steps:
+      # for twine's lock (backend/locks/requirements-twine-linux.txt, Python 3.11)
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.11"
       - uses: actions/download-artifact@v4
         with:
           pattern: "*wheel*"
           merge-multiple: true
           path: dist-wheel
+      # twine and what it needs at the versions and hashes its lock gives,
+      # installed in the step that holds the token
       - name: Upload
         env:
           TOKEN: ${{ secrets.PYPI_API_TOKEN }}
@@ -98,5 +105,5 @@ jobs:
             echo "::notice::No PYPI_API_TOKEN secret: the wheel was not uploaded."
             exit 0
           fi
-          python -m pip install twine
+          python -m pip install --require-hashes --only-binary :all: -r backend/locks/requirements-twine-linux.txt
           python -m twine upload --non-interactive -u __token__ -p "$TOKEN" dist-wheel/*.whl

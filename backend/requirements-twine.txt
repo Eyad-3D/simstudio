@@ -1,0 +1,3 @@
+# Uploads the lightsim wheel to PyPI (.github/workflows/python-package.yml);
+# nothing else installs it.
+twine>=6

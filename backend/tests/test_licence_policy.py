@@ -226,17 +226,51 @@ def test_an_lgpl_part_without_its_listing_fails_the_check(notices, allowed):
     assert [p.split(" ", 1)[0] for p in problems] == ["numpy", "lxml"]
 
 
-@pytest.mark.parametrize("workflow, step", [("desktop-build.yml", "Freeze the backend"),
-                                            ("ci.yml", "Freeze the engine")])
-def test_the_installer_and_the_licence_check_freeze_the_fmu_pack_in(workflow, step):
+@pytest.mark.parametrize("workflow, step, lock", [
+    ("desktop-build.yml", "Freeze the backend", "requirements-build-windows.txt"),
+    ("ci.yml", "Freeze the engine", "requirements-build-linux.txt")])
+def test_the_installer_and_the_licence_check_freeze_the_fmu_pack_in(workflow, step, lock):
     """The desktop build freezes the engine with the FMU pack (step 2's item
     5: the pack goes into the installer), and the licence check reads an
-    engine frozen the same way."""
+    engine frozen the same way, both from the locked set: the build lock holds
+    the pack's dependencies and FMPy is locked on its own."""
     text = (SCRIPT.parents[1] / ".github" / "workflows" / workflow).read_text(encoding="utf-8")
     block = text[text.index(f"- name: {step}"):]
     block = block[:block.index("\n      - ")]
     assert 'LIGHTSIM_FREEZE_FMU_PACK: "1"' in block
-    assert "requirements-fmu.txt" in block and '"fmpy==0.3.32"' in block
+    job = text[:text.index(f"- name: {step}")]
+    job = job[job.rindex("runs-on:"):]
+    assert "--require-hashes --only-binary :all: -r " in job and lock in job
+    assert "--no-deps -r " in job and "locks/requirements-fmpy.txt" in job
+    locks = SCRIPT.parents[1] / "backend" / "locks"
+    for pack in ("numpy", "lxml", "attrs", "lark"):
+        assert f"\n{pack}==" in (locks / lock).read_text(encoding="utf-8")
+    assert "\nfmpy==0.3.32 " in (locks / "requirements-fmpy.txt").read_text(encoding="utf-8")
+
+
+def test_the_locked_check_reads_every_pin_from_its_installed_copy(notices, allowed, monkeypatch,
+                                                                  tmp_path):
+    """--locked judges each package the app's lock pins by its installed
+    copy; a pin that is not installed here, or at another version, is a
+    problem, never skipped."""
+    from importlib import metadata
+
+    system = "windows" if sys.platform == "win32" else "linux"
+    pytest_version = metadata.version("pytest")
+    lock = tmp_path / f"requirements-{system}.txt"
+    (tmp_path / "requirements-fmpy.txt").write_text("", encoding="utf-8")
+    monkeypatch.setattr(notices, "LOCKS", tmp_path)
+
+    lock.write_text(f"pytest=={pytest_version} \\\n    --hash=sha256:00\n", encoding="utf-8")
+    problems = []
+    (found,) = notices.locked_components(problems)
+    assert problems == [] and (found.name, found.version, found.license) == ("pytest", pytest_version, "MIT")
+    assert notices.check([found], allowed, {}) == []
+
+    lock.write_text("pytest==0.0.1 \\\n    --hash=sha256:00\nno-such-package-x==1.0\n", encoding="utf-8")
+    problems = []
+    assert notices.locked_components(problems) == []
+    assert [p.split(",")[0] for p in problems] == ["no-such-package-x 1.0", "pytest 0.0.1"]
 
 
 # what the win_amd64 wheels' licence files say (numpy 2.4.6 and lxml 6.1.3:
