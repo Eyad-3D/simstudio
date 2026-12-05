@@ -99,7 +99,11 @@ before IDAS's order fix of 16 October), 1.0044 × converged; the next figure is 
 0.44 × band. The output points where an event happens, which put 22 of
 the hybrid's channels outside after the fourth round, are compared as
 today's engine records them, before its step (the run keeps both sides:
-below). The energy books close to 1.3e-9 of their throughput or better
+below). (Since the energy books are evaluated where the algebraic
+equations hold, December 2026, DESIGN.md 11, the engine's tests hold
+them to 1e-11 of the throughput at rtol 1e-6 and 1e-9 at 1e-4, where
+the mark was 1.5e-9; the record below is the one before, until it is
+recorded again.) The energy books close to 1.3e-9 of their throughput or better
 in every case (6.6e-10 before the dummy derivatives left the error test
 on 19 November 2026, 1.5e-9 before IDAS's order fix; the hybrid's to
 about 3e-11), each stored energy's rate exact. Since work package 4's twelfth

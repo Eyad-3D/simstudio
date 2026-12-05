@@ -63,7 +63,7 @@ fn a_hybrid_charged_at_its_minimum_soc_runs_on() {
     println!("{at} output points at the minimum");
     assert!(at >= 10, "it sits at its minimum: {at} points");
     let books = r.energy.as_ref().unwrap().relative_closure;
-    assert!(books < 1.5e-9, "the books close to {books:e}");
+    assert!(books < 1e-11, "the books close to {books:e}");
 }
 
 /// Its control unit not told the SOC (the data link from the battery cut,
@@ -90,7 +90,7 @@ fn a_hybrid_charged_past_full_runs_on() {
     println!("{at} output points full");
     assert!(at >= 10, "it sits full: {at} points");
     let books = r.energy.as_ref().unwrap().relative_closure;
-    assert!(books < 1.5e-9, "the books close to {books:e}");
+    assert!(books < 1e-11, "the books close to {books:e}");
 }
 
 /// At a hundred times its mass (147 t) the hybrid empties its battery,
@@ -123,5 +123,5 @@ fn a_heavy_hybrid_at_its_empty_battery_runs_on() {
     println!("lowest SOC {low}");
     assert!((0.10 - 1e-9..=0.10 + 1e-4).contains(&low), "at its minimum, not below: {low}");
     let books = r.energy.as_ref().unwrap().relative_closure;
-    assert!(books < 1.5e-9, "the books close to {books:e}");
+    assert!(books < 1e-11, "the books close to {books:e}");
 }

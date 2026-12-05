@@ -241,7 +241,7 @@ fn the_heavy_cars_that_stormed_run() {
         let outside = outside_the_band(&run.result);
         assert!(outside.is_empty(), "{case}: outside the band at {outside:?}");
         let books = run.result.energy.as_ref().unwrap().relative_closure;
-        assert!(books < 1.5e-9, "{case}: the books close to {books:e}");
+        assert!(books < 1e-11, "{case}: the books close to {books:e}");
     }
 }
 
