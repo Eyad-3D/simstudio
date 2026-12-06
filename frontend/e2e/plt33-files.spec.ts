@@ -11,6 +11,9 @@ import { join } from "node:path";
 import { expect, test, type Page } from "@playwright/test";
 import { expectProject, logLines, openApp, ribbonTab } from "./app";
 import { ribbonButton } from "./ui-helpers";
+// Types only (erased at run time): the app's declaration of window.lightsimDesktop,
+// so the stand-in below is checked against the real bridge.
+import type {} from "../src/desktop";
 
 let folder: string;
 test.beforeEach(() => {

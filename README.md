@@ -345,6 +345,7 @@ cd ../frontend
 npm run lint                # ESLint (config in frontend/eslint.config.js)
 npm test                    # unit tests (Vitest)
 npm run build               # type-check + production build (and the help pages)
+npm run typecheck:e2e      # type-check the browser tests (e2e/)
 npx playwright install chromium   # once
 npm run test:e2e            # browser + accessibility tests of the built UI
 
@@ -526,7 +527,7 @@ licence is checked in the pull request that brings it in.
 
 | Workflow | Runs on | Does |
 |---|---|---|
-| `ci.yml` | every push and PR (~3 min; the browser tests ~6 min, in parallel) | backend lint + tests, frontend lint + unit tests + typecheck + build, browser + accessibility tests, version-sync check, third-party licence check (which builds the new engine's module to freeze it in) |
+| `ci.yml` | every push and PR (~3 min; the browser tests ~6 min, in parallel) | backend lint + tests, frontend lint + unit tests + typecheck (the browser tests' code too) + build, browser + accessibility tests, version-sync check, third-party licence check (which builds the new engine's module to freeze it in) |
 | `desktop-build.yml` | `main`, `v*` tags, manual, and PRs touching packaging or the engine (~22 min, 6 of them the new engine's Rust build) | builds the Windows installers (setup program and MSI, with their third-party notices), signs them when the secrets exist, smoke-tests the frozen backend and the packaged app (which must contact nothing outside the computer), tests the Windows silent and MSI installs and a Defender scan, uploads artefacts with SHA-256 checksums |
 | `update-rollout.yml` | manual | raises or pulls a release's staged update rollout |
 
