@@ -397,6 +397,12 @@ jobs:
         working-directory: frontend
         run: npm run build
 
+      # The browser tests' own code (e2e/, playwright.config.ts), which the
+      # build leaves out: a wrong helper call shows here, not mid-run.
+      - name: Typecheck the browser tests
+        working-directory: frontend
+        run: npm run typecheck:e2e
+
   e2e:
     name: Frontend (browser tests + accessibility)
     # Pinned, not ubuntu-latest: the screenshot baselines are renders with

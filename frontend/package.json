@@ -13,7 +13,8 @@
     "lint": "eslint .",
     "test": "vitest run",
     "test:e2e": "playwright test",
-    "test:visual:update": "playwright test visual --update-snapshots"
+    "test:visual:update": "playwright test visual --update-snapshots",
+    "typecheck:e2e": "tsc -p tsconfig.e2e.json"
   },
   "dependencies": {
     "@xyflow/react": "^12.12.1",
@@ -31,6 +32,7 @@
     "@eslint/js": "^10.0.1",
     "@playwright/test": "1.65.1",
     "@tailwindcss/vite": "^4.3.5",
+    "@types/node": "^22.20.7",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.0",

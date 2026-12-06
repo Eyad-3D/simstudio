@@ -19,7 +19,10 @@ test("LRN-09: F1 opens the right page for every part in the library, offline, wi
   // each part's page is where F1 sends it (the store's selection), and opens fast
   for (const c of parts) {
     const t0 = Date.now();
-    await page.evaluate((page) => window.lightsimHelp!(page), `reference/components/${c.id}.html`);
+    await page.evaluate(
+      (page) => (window as unknown as { lightsimHelp(page: string): boolean }).lightsimHelp(page),
+      `reference/components/${c.id}.html`,
+    );
     await expect(helpTitle(page)).toHaveText(c.name);
     expect(Date.now() - t0).toBeLessThan(1000);
   }

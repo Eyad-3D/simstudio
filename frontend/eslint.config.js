@@ -44,7 +44,7 @@ export default defineConfig(
   {
     // The browser tests: a promise a step does not await may not have
     // happened when the next step runs, and nothing else catches it here
-    // (the build's type check leaves e2e/ out).
+    // (the type check, `npm run typecheck:e2e`, does not flag it).
     files: ["e2e/**/*.ts"],
     languageOptions: { parserOptions: { projectService: true, tsconfigRootDir: import.meta.dirname } },
     rules: { "@typescript-eslint/no-floating-promises": "error" },

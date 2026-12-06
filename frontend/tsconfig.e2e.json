@@ -1,0 +1,8 @@
+{
+  // The browser tests and their config, type-checked in CI with the app's
+  // settings (`npm run typecheck:e2e`). They run under Node, so Node's types
+  // replace Vite's; the build's tsconfig.json leaves them out.
+  "extends": "./tsconfig.json",
+  "compilerOptions": { "types": ["node"] },
+  "include": ["e2e", "playwright.config.ts"]
+}

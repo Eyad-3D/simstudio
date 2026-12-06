@@ -1,8 +1,7 @@
 {
-  // The browser tests' own settings, for the linter's type-aware rules
-  // (eslint.config.js). Not type-checked by the build: that needs Node's
-  // types, which the project does not install.
-  "extends": "../tsconfig.json",
-  "compilerOptions": { "types": [] },
+  // The browser tests' settings for the linter's type-aware rules
+  // (eslint.config.js): the same as `npm run typecheck:e2e` uses
+  // (../tsconfig.e2e.json), for the files in this folder.
+  "extends": "../tsconfig.e2e.json",
   "include": ["."]
 }
