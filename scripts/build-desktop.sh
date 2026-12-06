@@ -15,7 +15,8 @@ PYTHON="${PYTHON:-python3}"
 
 echo "==> 1/4  Building the UI"
 cd "$ROOT/frontend"
-npm ci || npm install
+# the locked set (package-lock.json), as CI installs it
+npm ci
 npm run build
 
 # The new engine (Rust, engine/): the app runs every case on its module,
@@ -38,7 +39,7 @@ LIGHTSIM_FREEZE_ENGINE=1 "$PYTHON" -m PyInstaller --noconfirm --distpath dist --
 
 echo "==> 4/4  Packaging the desktop app"
 cd "$ROOT/desktop"
-npm install
+npm ci
 # Licence check, and THIRD-PARTY-NOTICES.txt for the installer.
 "$PYTHON" "$ROOT/scripts/third-party-notices.py"
 if [ "${1:-}" = "--dir" ]; then
