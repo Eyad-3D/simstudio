@@ -776,7 +776,7 @@ unchanged example gives the same figures.
 - **The new engine judges a few checks its own way.** A battery's
   averaged power peak is over every step the engine took; a motor's or
   engine's time above its maximum speed is that of a 0.1 s trace of its
-  speed (0.01 s in an acceleration test); which supply limit held the car
+  speed (0.01 s in a case that is not a drive cycle); which supply limit held the car
   back, or cut a consumer back, is read from the same trace, so a limit
   met for less than its step can go unsaid, and a battery management
   limit's note is not given. Its record of a table the older engine read
@@ -848,7 +848,7 @@ unchanged example gives the same figures.
   front wheels for a step (the Formula Student car with a 0.5 m Centre of
   Gravity Height: at 0.01 s) where the new engine's, from the acceleration
   now, keeps a load on them (87 N). A lift is said from the second point
-  of the 0.1 s trace (0.01 s in an acceleration test) on, or at the
+  of the 0.1 s trace (0.01 s in a case that is not a drive cycle) on, or at the
   Vehicle's own event after it, because the run's first point is the state
   before the events of t = 0: the Vehicle at rest slides and sticks again
   within microseconds, which moves a few N of load off a very light axle
@@ -1034,7 +1034,7 @@ unchanged example gives the same figures.
   not modelled. *Time above* comes from the stored points, not the solver
   steps. *Roadmap:* RES-39.
 - **The limit band is a rule of thumb.** Each point of the run's trace
-  (every 0.1 s, 0.01 s in an acceleration test) is named by the first
+  (every 0.1 s, 0.01 s in a case that is not a drive cycle) is named by the first
   state that applies, in a fixed order: braking, tyre grip, set power
   limit, battery or supply, motor or engine, coasting, demand met. *Motor
   or engine* means the driver asked for at least 99.9 % of the torque, a

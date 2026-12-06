@@ -377,7 +377,7 @@ export function CasePanel() {
             title={
               lap
                 ? lapHint
-                : "Output step in seconds (min 0.0001): results are stored and live edits applied at this interval. Controllers, scripts, the drive cycle and the physics run at the solver step (≤10 ms) whatever this is set to."
+                : "Output step in seconds (min 0.0001): results are stored and live edits applied at this interval. Controllers and scripts run every 10 ms, or at their Sample Time, and the engine chooses its own steps, whatever this is set to."
             }
           >
             Step (s)

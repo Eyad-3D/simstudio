@@ -43,25 +43,26 @@ def _time(r):
 
 
 def test_slip_holds_its_target_after_the_launch_ramp():
-    """The item's metric, at a 2 ms step (case Step 0.002 s): after the ramp
-    and while the block holds the motor back, the slip stays within ±0.02
-    of the 0.1 target (measured 0.095-0.100 from 0.4 s to 60 km/h), with no spike above
-    0.3 once the car moves; without it the slip reaches 7. The 75 m time
-    does not improve (3.756 against 3.754 s) because LightSim's tyres keep
+    """The item's metric: after the ramp and while the block holds the motor
+    back, the slip stays within ±0.02 of the 0.1 target (measured
+    0.095-0.099 from 0.4 s to 60 km/h), with no spike above 0.3 once the car
+    moves; without it the slip reaches 7. The block ticks every 10 ms (its
+    Sample Time 0); the case Step only sets the stored points. The 75 m time
+    does not improve (3.757 against 3.754 s) because LightSim's tyres keep
     their grip past the peak (MOD-16), so wheelspin costs no time."""
-    tc = _slips(_accel({"kp": 1, "ki": 20}, step=0.002))
+    tc = _slips(_accel({"kp": 1, "ki": 20}, step=0.01))
     # (above about 63 km/h the 80 kW limit, not the tyres, holds the car
     # back and the slip falls below the target on its own)
     held = [s for t, s, v, o in tc if t >= 0.4 and v < 60 and o < 0.999]
-    assert len(held) > 300
+    assert len(held) > 100
     assert all(abs(s - 0.1) <= 0.02 for s in held), (min(held), max(held))
     # no spike once the car moves: from the block's first tick after 5 km/h
     # (the launch ramp's end, its output held until that tick, can pass 5
-    # km/h with the slip still rising: 0.359 at 0.150 s, 0.26 two ms later)
+    # km/h with the slip still rising: 0.359 at 0.150 s)
     moving = next(i for i, x in enumerate(tc) if x[2] > 5)
     tick = next(i for i in range(moving + 1, len(tc)) if tc[i][3] != tc[moving][3])
     assert max(s for _, s, _, _ in tc[tick:]) < 0.3
-    free = _slips(_accel(None, step=0.002))
+    free = _slips(_accel(None, step=0.01))
     assert max(s for _, s, v, _ in free if v > 5) > 1.0
 
 

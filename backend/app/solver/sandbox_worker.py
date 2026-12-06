@@ -96,7 +96,7 @@ def checked_socketpair(*, tcp: bool | None = None, _after_listen=None):
 #
 # Engine -> worker:
 #   b"I" + json   init: compile every script, run its top-level code
-#   b"S" + packed step: run one script's step() for this solver step
+#   b"S" + packed step: run one script's step() for this tick
 #   b"P" + json   param: replace one script's stored params (a live edit)
 #   b"Q"          quit
 # Worker -> engine:

@@ -2,8 +2,8 @@
 
 User code defines `def step(t, dt, inputs, state, params)` and returns a
 dict of output values keyed by output-port id. The code is compiled once
-per run and executed every solver step (dt = the solver step, ≤ 10 ms),
-or at the block's Sample Time if that is longer.
+per run and executed every 10 ms (dt = 0.01 s; on the older engine, every
+solver step), or at the block's Sample Time.
 
 Scripts are for signal math, and are held to that:
 

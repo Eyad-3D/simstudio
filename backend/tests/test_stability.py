@@ -63,10 +63,12 @@ def test_no_data_check_speaks_of_the_older_engine_s_step():
 
 
 def test_a_clutch_neither_rings_nor_asks_for_a_smaller_step():
-    """A clutch slips at its capacity and sticks in the step its slip would
-    pass through zero, so a strong clutch on a light shaft cannot overshoot
-    lock-up: the P2 Hybrid Car's (300 N·m on 0.06 kg·m², 65 rad/s of slip a
-    step) runs at 10 ms with no note. Before, Data Checks noted that it
+    """The P2 Hybrid Car's strong clutch on a light shaft (300 N·m on 0.06
+    kg·m², 65 rad/s of slip a step) gets no Data Checks note that it could
+    ring, and the older engine's step check keeps its 10 ms step with no
+    warning: there a clutch slips at its capacity and sticks in the step its
+    slip would pass through zero, so it cannot overshoot lock-up. (The app's
+    engine finds lock-up as an event.) Before, Data Checks noted that it
     could ring at the 10 ms step."""
     p = load_example("hybrid-car")
     assert not any("can ring" in c.text for c in validate_project(p))
