@@ -345,7 +345,7 @@ cd ../frontend
 npm run lint                # ESLint (config in frontend/eslint.config.js)
 npm test                    # unit tests (Vitest)
 npm run build               # type-check + production build (and the help pages)
-npm run typecheck:e2e      # type-check the browser tests (e2e/)
+npm run typecheck:e2e       # type-check the browser tests (e2e/)
 npx playwright install chromium   # once
 npm run test:e2e            # browser + accessibility tests of the built UI
 
