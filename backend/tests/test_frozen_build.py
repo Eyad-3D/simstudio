@@ -136,6 +136,8 @@ def test_the_local_build_scripts_build_the_module_too():
         assert build in text and freeze_ in text, script
         assert text.index(build) < text.index("PyInstaller"), script
         assert "rustup toolchain install" in text, script
+        # the locked npm set only, as CI: `npm install` may move the lockfile
+        assert "npm ci" in text and "npm install" not in text, script
 
 
 def test_the_frozen_smoke_test_holds_every_run_to_the_new_engine():

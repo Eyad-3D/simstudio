@@ -10,8 +10,11 @@ $python = if ($env:PYTHON) { $env:PYTHON } else { "python" }
 
 Write-Host "==> 1/4  Building the UI"
 Push-Location "$root\frontend"
-npm install
+# the locked set (package-lock.json), as CI installs it
+npm ci
+if ($LASTEXITCODE -ne 0) { Pop-Location; exit $LASTEXITCODE }
 npm run build
+if ($LASTEXITCODE -ne 0) { Pop-Location; exit $LASTEXITCODE }
 Pop-Location
 
 # The new engine (Rust, engine/): the app runs every case on its module,
@@ -44,7 +47,8 @@ Pop-Location
 
 Write-Host "==> 4/4  Packaging the desktop app"
 Push-Location "$root\desktop"
-npm install
+npm ci
+if ($LASTEXITCODE -ne 0) { Pop-Location; exit $LASTEXITCODE }
 # Licence check, and THIRD-PARTY-NOTICES.txt for the installer.
 & $python "$root\scripts\third-party-notices.py"
 if ($LASTEXITCODE -ne 0) { Pop-Location; exit $LASTEXITCODE }

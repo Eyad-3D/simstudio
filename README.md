@@ -309,7 +309,7 @@ python -m uvicorn app.main:app --reload --port 8000
 
 # 2. frontend (Node ≥ 20)
 cd frontend
-npm install
+npm ci
 npm run dev            # → http://localhost:5173
 ```
 
