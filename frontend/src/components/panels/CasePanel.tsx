@@ -165,7 +165,13 @@ function ValueEditor({
   );
 }
 
+// the forms (sweep, override) start afresh with each project opened, so no
+// box keeps the numbers of the project open before
 export function CasePanel() {
+  return <CaseForms key={useProjectStore((s) => s.project?.id ?? "")} />;
+}
+
+function CaseForms() {
   const project = useProjectStore((s) => s.project);
   const libraryById = useProjectStore((s) => s.libraryById);
   const activeCaseId = useProjectStore((s) => s.activeCaseId);

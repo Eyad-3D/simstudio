@@ -495,6 +495,32 @@ describe("examples", () => {
     }
   });
 
+  it("every way of opening another project drops the runs' values the diagram showed", async () => {
+    await start();
+    api.fetchExample.mockResolvedValue(example());
+    for (const other of [
+      () => store().newProject(),
+      () => store().importProject(JSON.stringify(fixture({ id: "imported" }))),
+      () => store().openAsCopy(fixture(), "Copy", "Opened a copy."),
+      () => store().openNewProject(fixture({ id: "made" }), "Made."),
+      () => store().openExample("bev-car"),
+      () => store().openProject("fixture"),
+    ]) {
+      useProjectStore.setState({
+        liveValues: { "el-bat:soc": 88.8 },
+        liveT: 600,
+        livePct: 100,
+        studies: [{ id: "s", startedAt: 1, caseId: "case-1", caseName: "C", factors: [], kpis: [], points: [] }],
+      });
+      api.fetchProject.mockResolvedValueOnce(fixture());
+      await other();
+      const s = store();
+      expect(s.liveValues).toEqual({});
+      expect(s.livePct).toBe(0);
+      expect(s.studies).toEqual([]);
+    }
+  });
+
   it("hides an example from the Open menu and restores the hidden ones", async () => {
     await start();
     api.hideExample.mockResolvedValue({ hidden: "bev-car" });
