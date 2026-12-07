@@ -168,6 +168,9 @@ export interface ParameterSource {
   kind: SourceKind;
   confidence: 0 | 1 | 2;
   note?: string;
+  /** the value the source was recorded for: the value now differs from it
+   *  once edited (absent in sources recorded before 0.3: not known) */
+  value?: ParamValue;
 }
 
 export interface Connection {

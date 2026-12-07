@@ -23,6 +23,11 @@ values' sources filled in, taken from the [data register](../../DATA-REGISTER.md
 
 To forget a source, click the × after it. **Undo** takes back either step.
 
+A source is recorded for the value the part had then. Change the value
+afterwards and its tag says *changed* and **Value sources** says it *no
+longer matches its source*, with the value the source was for: record the
+source again for the new value, or forget it.
+
 ## Kinds and confidence
 
 | Kind | Meaning |

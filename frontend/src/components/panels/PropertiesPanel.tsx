@@ -12,7 +12,7 @@ import { insertBreakpoint, removeBreakpoint } from "../../tableN";
 import { KIND_COLOR } from "../canvas/ElementNode";
 import { partDef } from "../canvas/portPlaces";
 import { CyclePreview, CycleSelect } from "./CyclePicker";
-import { SourceBadge, ValueSources } from "./ValueSources";
+import { SourceBadge, ValueSources, sourceMatches } from "./ValueSources";
 import { ImportFromFileButton, type ImportTarget } from "../ImportTableDialog";
 import { useTableImport } from "../ImportDataDialog";
 import { TableUnits, UnitButton, UnitChooser, type UnitColumn } from "../UnitChooser";
@@ -1272,7 +1272,7 @@ export function ElementForm({
                 hover or in the help card; the part's window, which has the
                 room, shows it whole on as many lines as it needs (#26) */}
             <span className={compact ? "truncate" : "ss-param-name"}>{p.label}</span>
-            <SourceBadge src={element.parameterSources?.[p.key]} />
+            <SourceBadge src={element.parameterSources?.[p.key]} matches={sourceMatches(element, def, p.key)} />
             {running && p.variability === "fixed" && (
               <span
                 className="ml-1 shrink-0 text-meta italic text-[color:var(--ss-text-dim)]"

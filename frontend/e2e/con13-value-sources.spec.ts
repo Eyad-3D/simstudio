@@ -21,3 +21,16 @@ test("CON-13: the example's values show their source, and a new one can be recor
   await sources.getByRole("button", { name: "Forget the source of Wheelbase" }).click();
   await expect(sources.locator("summary")).toHaveText(/^Value sources: 3 of /);
 });
+
+test("app pass 2, defect 12: a sourced value changed since says it no longer matches its source", async ({ page }) => {
+  await openApp(page);
+  await page.locator(".react-flow__node", { hasText: "Vehicle" }).first().click();
+  await showPanel(page, "Properties");
+  const mass = page.locator('[data-properties-panel] input[aria-label="Vehicle Mass"]');
+  await mass.fill("2500");
+  await mass.press("Enter");
+  await expect(page.getByLabel(/^Source: datasheet · no longer matches its source \(recorded for \d/).first()).toBeVisible();
+  const sources = page.getByTestId("value-sources");
+  await sources.locator("summary").click();
+  await expect(sources.getByText(/^Datasheet, no longer matches its source \(recorded for \d/)).toBeVisible();
+});

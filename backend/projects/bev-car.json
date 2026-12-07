@@ -63,23 +63,27 @@
             "radius_m": {
               "source": "FASTSim 2.1.5 2021_Cupra_Born.csv (Apache-2.0; it cites automobile-catalog.com and carexpert.com.au) (DR-01)",
               "kind": "datasheet",
-              "confidence": 1
+              "confidence": 1,
+              "value": 0.3488
             },
             "inertia_kgm2": {
               "source": "FASTSim 2.1.5 2021_Cupra_Born.csv (Apache-2.0; it cites automobile-catalog.com and carexpert.com.au) (DR-01)",
               "kind": "datasheet",
-              "confidence": 1
+              "confidence": 1,
+              "value": 0.815
             },
             "rolling_resistance": {
               "source": "FASTSim 2.1.5 2021_Cupra_Born.csv (Apache-2.0; it cites automobile-catalog.com and carexpert.com.au) (DR-01)",
               "kind": "datasheet",
-              "confidence": 1
+              "confidence": 1,
+              "value": 0.011
             },
             "vehicle_load_share_pct": {
               "source": "FASTSim 2.1.5 2021_Cupra_Born.csv (Apache-2.0; it cites automobile-catalog.com and carexpert.com.au) (DR-01)",
               "kind": "datasheet",
               "confidence": 1,
-              "note": "61 % of the weight on the driven axle, split evenly"
+              "note": "61 % of the weight on the driven axle, split evenly",
+              "value": 19.5
             }
           }
         },
@@ -110,17 +114,20 @@
             "mass_kg": {
               "source": "FASTSim 2.1.5 2021_Cupra_Born.csv (Apache-2.0; it cites automobile-catalog.com and carexpert.com.au) (DR-01)",
               "kind": "datasheet",
-              "confidence": 1
+              "confidence": 1,
+              "value": 1927
             },
             "cd": {
               "source": "FASTSim 2.1.5 2021_Cupra_Born.csv (Apache-2.0; it cites automobile-catalog.com and carexpert.com.au) (DR-01)",
               "kind": "datasheet",
-              "confidence": 1
+              "confidence": 1,
+              "value": 0.27
             },
             "frontal_area_m2": {
               "source": "FASTSim 2.1.5 2021_Cupra_Born.csv (Apache-2.0; it cites automobile-catalog.com and carexpert.com.au) (DR-01)",
               "kind": "datasheet",
-              "confidence": 1
+              "confidence": 1,
+              "value": 2.31
             }
           }
         },
@@ -140,7 +147,8 @@
               "source": "FASTSim 2.1.5 2021_Cupra_Born.csv (Apache-2.0; it cites automobile-catalog.com and carexpert.com.au) (DR-01)",
               "kind": "datasheet",
               "confidence": 1,
-              "note": "FASTSim's maxRegen"
+              "note": "FASTSim's maxRegen",
+              "value": 98
             }
           }
         },
@@ -234,23 +242,27 @@
             "radius_m": {
               "source": "FASTSim 2.1.5 2021_Cupra_Born.csv (Apache-2.0; it cites automobile-catalog.com and carexpert.com.au) (DR-01)",
               "kind": "datasheet",
-              "confidence": 1
+              "confidence": 1,
+              "value": 0.3488
             },
             "inertia_kgm2": {
               "source": "FASTSim 2.1.5 2021_Cupra_Born.csv (Apache-2.0; it cites automobile-catalog.com and carexpert.com.au) (DR-01)",
               "kind": "datasheet",
-              "confidence": 1
+              "confidence": 1,
+              "value": 0.815
             },
             "rolling_resistance": {
               "source": "FASTSim 2.1.5 2021_Cupra_Born.csv (Apache-2.0; it cites automobile-catalog.com and carexpert.com.au) (DR-01)",
               "kind": "datasheet",
-              "confidence": 1
+              "confidence": 1,
+              "value": 0.011
             },
             "vehicle_load_share_pct": {
               "source": "FASTSim 2.1.5 2021_Cupra_Born.csv (Apache-2.0; it cites automobile-catalog.com and carexpert.com.au) (DR-01)",
               "kind": "datasheet",
               "confidence": 1,
-              "note": "61 % of the weight on the driven axle, split evenly"
+              "note": "61 % of the weight on the driven axle, split evenly",
+              "value": 30.5
             }
           },
           "portSides": {
@@ -300,13 +312,15 @@
             "capacity_kWh": {
               "source": "FASTSim 2.1.5 2021_Cupra_Born.csv (Apache-2.0; it cites automobile-catalog.com and carexpert.com.au) (DR-01)",
               "kind": "datasheet",
-              "confidence": 1
+              "confidence": 1,
+              "value": 62
             },
             "min_soc_pct": {
               "source": "FASTSim 2.1.5 2021_Cupra_Born.csv (Apache-2.0; it cites automobile-catalog.com and carexpert.com.au) (DR-01)",
               "kind": "datasheet",
               "confidence": 1,
-              "note": "58 of 62 kWh usable"
+              "note": "58 of 62 kWh usable",
+              "value": 4
             }
           },
           "portSides": {
@@ -334,7 +348,8 @@
               "source": "FASTSim 2.1.5 2021_Cupra_Born.csv (Apache-2.0; it cites automobile-catalog.com and carexpert.com.au) (DR-01)",
               "kind": "datasheet",
               "confidence": 1,
-              "note": "FASTSim's auxKw"
+              "note": "FASTSim's auxKw",
+              "value": 0.25
             }
           },
           "portSides": {
@@ -570,17 +585,227 @@
             "full_load_torque": {
               "source": "Synthetic, created for LightSim; 150 kW from FASTSim's 2021_Cupra_Born.csv (DR-22)",
               "kind": "generated",
-              "confidence": 0
+              "confidence": 0,
+              "value": {
+                "250": {
+                  "0": 310.0,
+                  "1000": 310.0,
+                  "2000": 310.0,
+                  "3000": 310.0,
+                  "4000": 286.5,
+                  "4500": 254.6,
+                  "5000": 229.2,
+                  "5500": 208.3,
+                  "6000": 191.0,
+                  "7000": 163.7,
+                  "8000": 143.2,
+                  "9000": 127.3,
+                  "10000": 114.6,
+                  "11000": 104.2,
+                  "12000": 95.5,
+                  "13000": 88.1,
+                  "14000": 81.9,
+                  "15000": 76.4,
+                  "15500": 38.2,
+                  "16000": 0.0
+                },
+                "330": {
+                  "0": 310.0,
+                  "1000": 310.0,
+                  "2000": 310.0,
+                  "3000": 310.0,
+                  "4000": 310.0,
+                  "4500": 310.0,
+                  "5000": 286.5,
+                  "5500": 260.4,
+                  "6000": 238.7,
+                  "7000": 204.6,
+                  "8000": 179.0,
+                  "9000": 159.2,
+                  "10000": 143.2,
+                  "11000": 130.2,
+                  "12000": 119.4,
+                  "13000": 110.2,
+                  "14000": 102.3,
+                  "15000": 95.5,
+                  "15500": 47.7,
+                  "16000": 0.0
+                },
+                "400": {
+                  "0": 310.0,
+                  "1000": 310.0,
+                  "2000": 310.0,
+                  "3000": 310.0,
+                  "4000": 310.0,
+                  "4500": 310.0,
+                  "5000": 286.5,
+                  "5500": 260.4,
+                  "6000": 238.7,
+                  "7000": 204.6,
+                  "8000": 179.0,
+                  "9000": 159.2,
+                  "10000": 143.2,
+                  "11000": 130.2,
+                  "12000": 119.4,
+                  "13000": 110.2,
+                  "14000": 102.3,
+                  "15000": 95.5,
+                  "15500": 47.7,
+                  "16000": 0.0
+                }
+              }
             },
             "power_loss": {
               "source": "Synthetic, calibrated to FASTSim's default motor efficiency curve (DR-23)",
               "kind": "generated",
-              "confidence": 0
+              "confidence": 0,
+              "value": {
+                "0": {
+                  "0": 0.06,
+                  "10": 0.065,
+                  "25": 0.091,
+                  "50": 0.185,
+                  "100": 0.56,
+                  "150": 1.185,
+                  "200": 2.06,
+                  "250": 3.185,
+                  "310": 4.865
+                },
+                "1000": {
+                  "0": 0.105,
+                  "10": 0.143,
+                  "25": 0.218,
+                  "50": 0.393,
+                  "100": 0.93,
+                  "150": 1.718,
+                  "200": 2.755,
+                  "250": 4.043,
+                  "310": 5.918
+                },
+                "2000": {
+                  "0": 0.157,
+                  "10": 0.229,
+                  "25": 0.356,
+                  "50": 0.618,
+                  "100": 1.329,
+                  "150": 2.29,
+                  "200": 3.501,
+                  "250": 4.962,
+                  "310": 7.046
+                },
+                "3000": {
+                  "0": 0.215,
+                  "10": 0.324,
+                  "25": 0.507,
+                  "50": 0.861,
+                  "100": 1.756,
+                  "150": 2.902,
+                  "200": 4.298,
+                  "250": 5.943,
+                  "310": 8.248
+                },
+                "4000": {
+                  "0": 0.28,
+                  "10": 0.428,
+                  "25": 0.669,
+                  "50": 1.121,
+                  "100": 2.212,
+                  "150": 3.553,
+                  "200": 5.144,
+                  "250": 6.985,
+                  "310": 9.525
+                },
+                "5000": {
+                  "0": 0.352,
+                  "10": 0.541,
+                  "25": 0.844,
+                  "50": 1.399,
+                  "100": 2.697,
+                  "150": 4.244,
+                  "200": 6.042,
+                  "250": 8.089,
+                  "310": 10.876
+                },
+                "6000": {
+                  "0": 0.43,
+                  "10": 0.663,
+                  "25": 1.031,
+                  "50": 1.695,
+                  "100": 3.21,
+                  "150": 4.974,
+                  "200": 6.989,
+                  "250": 9.254,
+                  "310": 12.302
+                },
+                "8000": {
+                  "0": 0.606,
+                  "10": 0.932,
+                  "25": 1.441,
+                  "50": 2.338,
+                  "100": 4.321,
+                  "150": 6.553,
+                  "200": 9.036,
+                  "250": 11.768,
+                  "310": 15.378
+                },
+                "10000": {
+                  "0": 0.808,
+                  "10": 1.237,
+                  "25": 1.899,
+                  "50": 3.052,
+                  "100": 5.546,
+                  "150": 8.29,
+                  "200": 11.284,
+                  "250": 14.528,
+                  "310": 18.751
+                },
+                "12000": {
+                  "0": 1.036,
+                  "10": 1.576,
+                  "25": 2.405,
+                  "50": 3.836,
+                  "100": 6.885,
+                  "150": 10.185,
+                  "200": 13.734,
+                  "250": 17.534,
+                  "310": 22.423
+                },
+                "14000": {
+                  "0": 1.291,
+                  "10": 1.951,
+                  "25": 2.959,
+                  "50": 4.69,
+                  "100": 8.339,
+                  "150": 12.238,
+                  "200": 16.386,
+                  "250": 20.785,
+                  "310": 26.394
+                },
+                "16000": {
+                  "0": 1.572,
+                  "10": 2.361,
+                  "25": 3.562,
+                  "50": 5.614,
+                  "100": 9.906,
+                  "150": 14.448,
+                  "200": 19.24,
+                  "250": 24.282,
+                  "310": 30.663
+                }
+              }
             },
             "drag_torque": {
               "source": "Synthetic, created for LightSim (DR-24)",
               "kind": "generated",
-              "confidence": 0
+              "confidence": 0,
+              "value": {
+                "0": 0.0,
+                "2000": 0.46,
+                "4000": 0.53,
+                "8000": 0.65,
+                "12000": 0.78,
+                "16000": 0.9
+              }
             }
           }
         },
@@ -601,13 +826,15 @@
               "source": "Chosen for LightSim: the motor's 16,000 1/min at the car's 160 km/h (DR-01)",
               "kind": "estimated",
               "confidence": 0,
-              "note": "the real car has 11.5:1 (background knowledge, unverified)"
+              "note": "the real car has 11.5:1 (background knowledge, unverified)",
+              "value": 12.8
             },
             "efficiency_pct": {
               "source": "FASTSim 2.1.5 2021_Cupra_Born.csv (Apache-2.0; it cites automobile-catalog.com and carexpert.com.au) (DR-01)",
               "kind": "datasheet",
               "confidence": 1,
-              "note": "FASTSim's 98 % transmission efficiency"
+              "note": "FASTSim's 98 % transmission efficiency",
+              "value": 98
             }
           }
         },
@@ -627,7 +854,8 @@
               "source": "FASTSim 2.1.5 2021_Cupra_Born.csv (Apache-2.0; it cites automobile-catalog.com and carexpert.com.au) (DR-01)",
               "kind": "datasheet",
               "confidence": 1,
-              "note": "the transmission's losses are all in the final drive"
+              "note": "the transmission's losses are all in the final drive",
+              "value": 100
             }
           }
         },
@@ -670,23 +898,27 @@
             "radius_m": {
               "source": "FASTSim 2.1.5 2021_Cupra_Born.csv (Apache-2.0; it cites automobile-catalog.com and carexpert.com.au) (DR-01)",
               "kind": "datasheet",
-              "confidence": 1
+              "confidence": 1,
+              "value": 0.3488
             },
             "inertia_kgm2": {
               "source": "FASTSim 2.1.5 2021_Cupra_Born.csv (Apache-2.0; it cites automobile-catalog.com and carexpert.com.au) (DR-01)",
               "kind": "datasheet",
-              "confidence": 1
+              "confidence": 1,
+              "value": 0.815
             },
             "rolling_resistance": {
               "source": "FASTSim 2.1.5 2021_Cupra_Born.csv (Apache-2.0; it cites automobile-catalog.com and carexpert.com.au) (DR-01)",
               "kind": "datasheet",
-              "confidence": 1
+              "confidence": 1,
+              "value": 0.011
             },
             "vehicle_load_share_pct": {
               "source": "FASTSim 2.1.5 2021_Cupra_Born.csv (Apache-2.0; it cites automobile-catalog.com and carexpert.com.au) (DR-01)",
               "kind": "datasheet",
               "confidence": 1,
-              "note": "61 % of the weight on the driven axle, split evenly"
+              "note": "61 % of the weight on the driven axle, split evenly",
+              "value": 19.5
             }
           }
         },
@@ -747,23 +979,27 @@
             "radius_m": {
               "source": "FASTSim 2.1.5 2021_Cupra_Born.csv (Apache-2.0; it cites automobile-catalog.com and carexpert.com.au) (DR-01)",
               "kind": "datasheet",
-              "confidence": 1
+              "confidence": 1,
+              "value": 0.3488
             },
             "inertia_kgm2": {
               "source": "FASTSim 2.1.5 2021_Cupra_Born.csv (Apache-2.0; it cites automobile-catalog.com and carexpert.com.au) (DR-01)",
               "kind": "datasheet",
-              "confidence": 1
+              "confidence": 1,
+              "value": 0.815
             },
             "rolling_resistance": {
               "source": "FASTSim 2.1.5 2021_Cupra_Born.csv (Apache-2.0; it cites automobile-catalog.com and carexpert.com.au) (DR-01)",
               "kind": "datasheet",
-              "confidence": 1
+              "confidence": 1,
+              "value": 0.011
             },
             "vehicle_load_share_pct": {
               "source": "FASTSim 2.1.5 2021_Cupra_Born.csv (Apache-2.0; it cites automobile-catalog.com and carexpert.com.au) (DR-01)",
               "kind": "datasheet",
               "confidence": 1,
-              "note": "61 % of the weight on the driven axle, split evenly"
+              "note": "61 % of the weight on the driven axle, split evenly",
+              "value": 30.5
             }
           },
           "portSides": {
@@ -857,25 +1093,40 @@
               "source": "LightSim's library default for the Climate Control's demand (MOD-41), an estimate not measured on this car (a copy of) (DR-104, DR-47)",
               "kind": "library default",
               "confidence": 0,
-              "note": "an estimate for a compact car kept at 21 °C: about 0.15 kW of heat per degree below 20 °C, cooling from 24 °C with about 1 kW of sun; 4.05 kW of heat at −7 °C, 2.65 kW of cooling at 35 °C"
+              "note": "an estimate for a compact car kept at 21 °C: about 0.15 kW of heat per degree below 20 °C, cooling from 24 °C with about 1 kW of sun; 4.05 kW of heat at −7 °C, 2.65 kW of cooling at 35 °C",
+              "value": {
+                "-20": 6.0,
+                "-10": 4.5,
+                "0": 3.0,
+                "10": 1.5,
+                "20": 0,
+                "24": 0,
+                "27": -1.0,
+                "30": -1.9,
+                "35": -2.65,
+                "40": -3.4
+              }
             },
             "cop_carnot_share": {
               "source": "LightSim's library default for the Climate Control (MOD-41), an estimate not measured on this car (DR-04)",
               "kind": "library default",
               "confidence": 0,
-              "note": "the air-conditioning compressor's COP as 0.35 of the Carnot value, in FASTSim's 0.3–0.5 range (an estimate); not used for heating with a PTC heater"
+              "note": "the air-conditioning compressor's COP as 0.35 of the Carnot value, in FASTSim's 0.3–0.5 range (an estimate); not used for heating with a PTC heater",
+              "value": 0.35
             },
             "cabin_setpoint_C": {
               "source": "LightSim's library default for the Climate Control (MOD-41), an estimate not measured on this car (DR-04)",
               "kind": "library default",
               "confidence": 0,
-              "note": "the cabin kept at 21 °C (the demand table is for this set point)"
+              "note": "the cabin kept at 21 °C (the demand table is for this set point)",
+              "value": 21
             },
             "fan_power_kW": {
               "source": "LightSim's library default for the Climate Control (MOD-41), an estimate not measured on this car (DR-04)",
               "kind": "library default",
               "confidence": 0,
-              "note": "blower, pumps and controls while it heats or cools (an estimate)"
+              "note": "blower, pumps and controls while it heats or cools (an estimate)",
+              "value": 0.2
             }
           }
         }

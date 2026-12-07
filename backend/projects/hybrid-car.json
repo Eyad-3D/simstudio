@@ -63,35 +63,41 @@
               "source": "EPA 2022 Test Car List, Hyundai Ioniq Blue, test MHYX10066415 (US Government work) (DR-02)",
               "kind": "datasheet",
               "confidence": 1,
-              "note": "ETW 3,250 lb"
+              "note": "ETW 3,250 lb",
+              "value": 1474
             },
             "road_load_a_N": {
               "source": "EPA 2022 Test Car List, Hyundai Ioniq Blue, test MHYX10066415 (US Government work) (DR-02)",
               "kind": "datasheet",
               "confidence": 1,
-              "note": "15.431 lbf x 4.448"
+              "note": "15.431 lbf x 4.448",
+              "value": 68.64
             },
             "road_load_b_N_per_kmh": {
               "source": "EPA 2022 Test Car List, Hyundai Ioniq Blue, test MHYX10066415 (US Government work) (DR-02)",
               "kind": "datasheet",
               "confidence": 1,
-              "note": "0.32897 lbf/mph x 2.764"
+              "note": "0.32897 lbf/mph x 2.764",
+              "value": 0.9093
             },
             "road_load_c_N_per_kmh2": {
               "source": "EPA 2022 Test Car List, Hyundai Ioniq Blue, test MHYX10066415 (US Government work) (DR-02)",
               "kind": "datasheet",
               "confidence": 1,
-              "note": "0.014602 lbf/mph2 x 1.717"
+              "note": "0.014602 lbf/mph2 x 1.717",
+              "value": 0.025078
             },
             "cd": {
               "source": "Fitted to EPA's road load (an effective value, used only in the drag-and-rolling-resistance mode) (DR-02)",
               "kind": "estimated",
-              "confidence": 1
+              "confidence": 1,
+              "value": 0.318
             },
             "frontal_area_m2": {
               "source": "The library default 2.2 m2, kept for the fit (DR-02)",
               "kind": "estimated",
-              "confidence": 0
+              "confidence": 0,
+              "value": 2.2
             }
           }
         },
@@ -447,17 +453,199 @@
             "full_load_torque": {
               "source": "Synthetic; peak torque and power from Hyundai's published figures (background knowledge, unverified) (DR-27)",
               "kind": "generated",
-              "confidence": 0
+              "confidence": 0,
+              "value": {
+                "800": 105,
+                "1000": 112,
+                "1500": 124,
+                "2000": 132,
+                "2500": 137,
+                "3000": 141,
+                "3500": 145,
+                "4000": 147,
+                "4500": 146,
+                "5000": 142,
+                "5500": 134,
+                "5700": 129,
+                "6000": 118
+              }
             },
             "fuel_map": {
               "source": "Synthetic Willans-line model, created for LightSim (DR-29)",
               "kind": "generated",
-              "confidence": 0
+              "confidence": 0,
+              "value": {
+                "800": {
+                  "0": 0.216,
+                  "10": 0.38,
+                  "20": 0.544,
+                  "30": 0.708,
+                  "45": 0.954,
+                  "60": 1.199,
+                  "80": 1.527,
+                  "100": 1.929,
+                  "120": 2.388,
+                  "135": 2.765,
+                  "150": 3.174
+                },
+                "1000": {
+                  "0": 0.275,
+                  "10": 0.479,
+                  "20": 0.683,
+                  "30": 0.887,
+                  "45": 1.192,
+                  "60": 1.498,
+                  "80": 1.906,
+                  "100": 2.369,
+                  "120": 2.919,
+                  "135": 3.368,
+                  "150": 3.852
+                },
+                "1500": {
+                  "0": 0.438,
+                  "10": 0.74,
+                  "20": 1.043,
+                  "30": 1.345,
+                  "45": 1.799,
+                  "60": 2.253,
+                  "80": 2.858,
+                  "100": 3.468,
+                  "120": 4.245,
+                  "135": 4.873,
+                  "150": 5.542
+                },
+                "2000": {
+                  "0": 0.625,
+                  "10": 1.025,
+                  "20": 1.426,
+                  "30": 1.827,
+                  "45": 2.428,
+                  "60": 3.028,
+                  "80": 3.83,
+                  "100": 4.631,
+                  "120": 5.584,
+                  "135": 6.388,
+                  "150": 7.243
+                },
+                "2500": {
+                  "0": 0.843,
+                  "10": 1.342,
+                  "20": 1.841,
+                  "30": 2.341,
+                  "45": 3.09,
+                  "60": 3.839,
+                  "80": 4.837,
+                  "100": 5.836,
+                  "120": 6.967,
+                  "135": 7.952,
+                  "150": 8.996
+                },
+                "3000": {
+                  "0": 1.098,
+                  "10": 1.698,
+                  "20": 2.298,
+                  "30": 2.898,
+                  "45": 3.797,
+                  "60": 4.697,
+                  "80": 5.897,
+                  "100": 7.097,
+                  "120": 8.404,
+                  "135": 9.574,
+                  "150": 10.81
+                },
+                "3500": {
+                  "0": 1.398,
+                  "10": 2.102,
+                  "20": 2.805,
+                  "30": 3.509,
+                  "45": 4.564,
+                  "60": 5.619,
+                  "80": 7.026,
+                  "100": 8.433,
+                  "120": 9.909,
+                  "135": 11.265,
+                  "150": 12.695
+                },
+                "4000": {
+                  "0": 1.753,
+                  "10": 2.564,
+                  "20": 3.376,
+                  "30": 4.187,
+                  "45": 5.404,
+                  "60": 6.621,
+                  "80": 8.244,
+                  "100": 9.867,
+                  "120": 11.537,
+                  "135": 13.094,
+                  "150": 14.736
+                },
+                "4500": {
+                  "0": 2.172,
+                  "10": 3.097,
+                  "20": 4.022,
+                  "30": 4.947,
+                  "45": 6.335,
+                  "60": 7.722,
+                  "80": 9.572,
+                  "100": 11.423,
+                  "120": 13.346,
+                  "135": 15.132,
+                  "150": 17.015
+                },
+                "5000": {
+                  "0": 2.668,
+                  "10": 3.714,
+                  "20": 4.76,
+                  "30": 5.806,
+                  "45": 7.375,
+                  "60": 8.945,
+                  "80": 11.037,
+                  "100": 13.129,
+                  "120": 15.395,
+                  "135": 17.448,
+                  "150": 19.617
+                },
+                "5500": {
+                  "0": 3.256,
+                  "10": 4.433,
+                  "20": 5.609,
+                  "30": 6.786,
+                  "45": 8.551,
+                  "60": 10.315,
+                  "80": 12.668,
+                  "100": 15.022,
+                  "120": 17.8,
+                  "135": 20.186,
+                  "150": 22.718
+                },
+                "6000": {
+                  "0": 3.956,
+                  "10": 5.274,
+                  "20": 6.593,
+                  "30": 7.912,
+                  "45": 9.89,
+                  "60": 11.867,
+                  "80": 14.505,
+                  "100": 17.348,
+                  "120": 20.913,
+                  "135": 23.805,
+                  "150": 26.904
+                }
+              }
             },
             "drag_torque": {
               "source": "Synthetic, 1.25 x the fuel model's friction (DR-28)",
               "kind": "generated",
-              "confidence": 0
+              "confidence": 0,
+              "value": {
+                "0": 0.0,
+                "1000": 16.9,
+                "2000": 19.5,
+                "3000": 22.9,
+                "4000": 27.0,
+                "5000": 31.9,
+                "6000": 37.5
+              }
             }
           }
         },
@@ -507,12 +695,14 @@
             "ratio": {
               "source": "From EPA's N/V of 32.6 1/min per mph with the 6th gear and a 0.31 m wheel (DR-02)",
               "kind": "estimated",
-              "confidence": 1
+              "confidence": 1,
+              "value": 3.38
             },
             "efficiency_pct": {
               "source": "FASTSim 2.1.5 (Apache-2.0); docs/data-register.csv HEV files (DR-02)",
               "kind": "datasheet",
-              "confidence": 1
+              "confidence": 1,
+              "value": 98
             }
           }
         },
@@ -531,7 +721,8 @@
             "efficiency_pct": {
               "source": "FASTSim 2.1.5 (Apache-2.0); docs/data-register.csv HEV files (DR-02)",
               "kind": "datasheet",
-              "confidence": 1
+              "confidence": 1,
+              "value": 100
             }
           }
         },
@@ -562,22 +753,35 @@
             "capacity_kWh": {
               "source": "1.56 kWh (background knowledge, unverified) (DR-02)",
               "kind": "estimated",
-              "confidence": 0
+              "confidence": 0,
+              "value": 1.56
             },
             "initial_soc_pct": {
               "source": "Charge-balanced over the Mixed Cycle by LightSim (DR-02)",
               "kind": "generated",
-              "confidence": 1
+              "confidence": 1,
+              "value": 55
             },
             "internal_resistance_ohm": {
               "source": "Synthetic, created for LightSim (DR-02)",
               "kind": "generated",
-              "confidence": 0
+              "confidence": 0,
+              "value": 0.1
             },
             "ocv_table": {
               "source": "Derived from the library's OCV table, scaled to 240 V (DR-33)",
               "kind": "generated",
-              "confidence": 0
+              "confidence": 0,
+              "value": {
+                "0": 207.5,
+                "10": 219.9,
+                "20": 228.2,
+                "40": 236.5,
+                "60": 243.5,
+                "80": 250.4,
+                "90": 254.5,
+                "100": 260.1
+              }
             }
           }
         },
@@ -742,17 +946,148 @@
             "full_load_torque": {
               "source": "Synthetic; 32 kW and 170 N m from Hyundai's published figures (background knowledge, unverified) (DR-30)",
               "kind": "generated",
-              "confidence": 0
+              "confidence": 0,
+              "value": {
+                "200": {
+                  "0": 170.0,
+                  "1000": 170.0,
+                  "1500": 170.0,
+                  "1800": 169.8,
+                  "2000": 152.8,
+                  "2500": 122.2,
+                  "3000": 101.9,
+                  "3500": 87.3,
+                  "4000": 76.4,
+                  "5000": 61.1,
+                  "6000": 50.9,
+                  "7000": 43.7,
+                  "7500": 21.8,
+                  "8000": 0.0
+                },
+                "240": {
+                  "0": 170.0,
+                  "1000": 170.0,
+                  "1500": 170.0,
+                  "1800": 169.8,
+                  "2000": 152.8,
+                  "2500": 122.2,
+                  "3000": 101.9,
+                  "3500": 87.3,
+                  "4000": 76.4,
+                  "5000": 61.1,
+                  "6000": 50.9,
+                  "7000": 43.7,
+                  "7500": 21.8,
+                  "8000": 0.0
+                },
+                "280": {
+                  "0": 170.0,
+                  "1000": 170.0,
+                  "1500": 170.0,
+                  "1800": 169.8,
+                  "2000": 152.8,
+                  "2500": 122.2,
+                  "3000": 101.9,
+                  "3500": 87.3,
+                  "4000": 76.4,
+                  "5000": 61.1,
+                  "6000": 50.9,
+                  "7000": 43.7,
+                  "7500": 21.8,
+                  "8000": 0.0
+                }
+              }
             },
             "power_loss": {
               "source": "Synthetic, created for LightSim (DR-31)",
               "kind": "generated",
-              "confidence": 0
+              "confidence": 0,
+              "value": {
+                "0": {
+                  "0": 0.025,
+                  "10": 0.029,
+                  "25": 0.05,
+                  "50": 0.125,
+                  "100": 0.425,
+                  "140": 0.809,
+                  "170": 1.181
+                },
+                "1000": {
+                  "0": 0.038,
+                  "10": 0.084,
+                  "25": 0.167,
+                  "50": 0.347,
+                  "100": 0.857,
+                  "140": 1.408,
+                  "170": 1.906
+                },
+                "2000": {
+                  "0": 0.055,
+                  "10": 0.142,
+                  "25": 0.289,
+                  "50": 0.574,
+                  "100": 1.292,
+                  "140": 2.012,
+                  "170": 2.635
+                },
+                "3000": {
+                  "0": 0.076,
+                  "10": 0.206,
+                  "25": 0.415,
+                  "50": 0.804,
+                  "100": 1.733,
+                  "140": 2.619,
+                  "170": 3.368
+                },
+                "4000": {
+                  "0": 0.102,
+                  "10": 0.274,
+                  "25": 0.546,
+                  "50": 1.04,
+                  "100": 2.177,
+                  "140": 3.232,
+                  "170": 4.106
+                },
+                "5000": {
+                  "0": 0.132,
+                  "10": 0.346,
+                  "25": 0.681,
+                  "50": 1.279,
+                  "100": 2.627,
+                  "140": 3.848,
+                  "170": 4.849
+                },
+                "6000": {
+                  "0": 0.167,
+                  "10": 0.422,
+                  "25": 0.82,
+                  "50": 1.523,
+                  "100": 3.08,
+                  "140": 4.469,
+                  "170": 5.595
+                },
+                "8000": {
+                  "0": 0.249,
+                  "10": 0.588,
+                  "25": 1.112,
+                  "50": 2.025,
+                  "100": 4.0,
+                  "140": 5.725,
+                  "170": 7.102
+                }
+              }
             },
             "drag_torque": {
               "source": "Synthetic, created for LightSim (DR-32)",
               "kind": "generated",
-              "confidence": 0
+              "confidence": 0,
+              "value": {
+                "0": 0.0,
+                "2000": 0.14,
+                "4000": 0.18,
+                "6000": 0.23,
+                "8000": 0.27
+              }
             }
           }
         },
@@ -785,22 +1120,26 @@
             "radius_m": {
               "source": "195/65 R15 tyres (background knowledge, unverified) (DR-02)",
               "kind": "estimated",
-              "confidence": 0
+              "confidence": 0,
+              "value": 0.31
             },
             "inertia_kgm2": {
               "source": "FASTSim 2.1.5 (Apache-2.0); docs/data-register.csv default wheel inertia (DR-02)",
               "kind": "datasheet",
-              "confidence": 1
+              "confidence": 1,
+              "value": 0.815
             },
             "rolling_resistance": {
               "source": "Fitted to EPA's road load over UDDS and HWFET (used only in the drag-and-rolling-resistance mode) (DR-02)",
               "kind": "estimated",
-              "confidence": 1
+              "confidence": 1,
+              "value": 0.0064
             },
             "vehicle_load_share_pct": {
               "source": "Created for LightSim: 60 % of the weight on the front axle (DR-02)",
               "kind": "estimated",
-              "confidence": 0
+              "confidence": 0,
+              "value": 30
             }
           }
         },
@@ -823,22 +1162,26 @@
             "radius_m": {
               "source": "195/65 R15 tyres (background knowledge, unverified) (DR-02)",
               "kind": "estimated",
-              "confidence": 0
+              "confidence": 0,
+              "value": 0.31
             },
             "inertia_kgm2": {
               "source": "FASTSim 2.1.5 (Apache-2.0); docs/data-register.csv default wheel inertia (DR-02)",
               "kind": "datasheet",
-              "confidence": 1
+              "confidence": 1,
+              "value": 0.815
             },
             "rolling_resistance": {
               "source": "Fitted to EPA's road load over UDDS and HWFET (used only in the drag-and-rolling-resistance mode) (DR-02)",
               "kind": "estimated",
-              "confidence": 1
+              "confidence": 1,
+              "value": 0.0064
             },
             "vehicle_load_share_pct": {
               "source": "Created for LightSim: 60 % of the weight on the front axle (DR-02)",
               "kind": "estimated",
-              "confidence": 0
+              "confidence": 0,
+              "value": 30
             }
           }
         },
@@ -925,22 +1268,26 @@
             "radius_m": {
               "source": "195/65 R15 tyres (background knowledge, unverified) (DR-02)",
               "kind": "estimated",
-              "confidence": 0
+              "confidence": 0,
+              "value": 0.31
             },
             "inertia_kgm2": {
               "source": "FASTSim 2.1.5 (Apache-2.0); docs/data-register.csv default wheel inertia (DR-02)",
               "kind": "datasheet",
-              "confidence": 1
+              "confidence": 1,
+              "value": 0.815
             },
             "rolling_resistance": {
               "source": "Fitted to EPA's road load over UDDS and HWFET (used only in the drag-and-rolling-resistance mode) (DR-02)",
               "kind": "estimated",
-              "confidence": 1
+              "confidence": 1,
+              "value": 0.0064
             },
             "vehicle_load_share_pct": {
               "source": "Created for LightSim: 60 % of the weight on the front axle (DR-02)",
               "kind": "estimated",
-              "confidence": 0
+              "confidence": 0,
+              "value": 20
             }
           }
         },
@@ -963,22 +1310,26 @@
             "radius_m": {
               "source": "195/65 R15 tyres (background knowledge, unverified) (DR-02)",
               "kind": "estimated",
-              "confidence": 0
+              "confidence": 0,
+              "value": 0.31
             },
             "inertia_kgm2": {
               "source": "FASTSim 2.1.5 (Apache-2.0); docs/data-register.csv default wheel inertia (DR-02)",
               "kind": "datasheet",
-              "confidence": 1
+              "confidence": 1,
+              "value": 0.815
             },
             "rolling_resistance": {
               "source": "Fitted to EPA's road load over UDDS and HWFET (used only in the drag-and-rolling-resistance mode) (DR-02)",
               "kind": "estimated",
-              "confidence": 1
+              "confidence": 1,
+              "value": 0.0064
             },
             "vehicle_load_share_pct": {
               "source": "Created for LightSim: 60 % of the weight on the front axle (DR-02)",
               "kind": "estimated",
-              "confidence": 0
+              "confidence": 0,
+              "value": 20
             }
           }
         },
@@ -1017,7 +1368,8 @@
             "power_kW": {
               "source": "FASTSim 2.1.5 (Apache-2.0); docs/data-register.csv HEV auxiliary load (DR-02)",
               "kind": "datasheet",
-              "confidence": 1
+              "confidence": 1,
+              "value": 0.5
             }
           }
         }
