@@ -2969,7 +2969,9 @@ export const useProjectStore = create<ProjectState>((set, get) => {
         "info",
         `Imported lap added as case '${name}': ${formatNumber(lap.duration_s, "en", { maximumFractionDigits: 1 })} s, ` +
           `${formatNumber(lap.distance_m / 1000, "en", { maximumFractionDigits: 3 })} km` +
-          `${lap.repeated > 1 ? ` (${lap.repeated} laps)` : ""}; source file SHA-256 ${sha256}. ` +
+          // the file's fingerprint, short: enough to tell two files apart,
+          // not 64 characters of noise in Messages (app pass 2)
+          `${lap.repeated > 1 ? ` (${lap.repeated} laps)` : ""}; file fingerprint ${sha256.slice(0, 8)}. ` +
           "Its speed comes from the file: LightSim gives the energy and the loads for that speed, not the cornering.",
       );
     },

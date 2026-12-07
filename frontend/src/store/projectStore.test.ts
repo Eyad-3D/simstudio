@@ -1145,6 +1145,18 @@ describe("data checks gate", () => {
     expect(messages()).toContain("info: Data Checks: 1 error, 0 warnings.");
   });
 
+  it("an imported lap's message gives the file's fingerprint in 8 characters, not 64", async () => {
+    await start();
+    const p = store().project!;
+    const driver = el("el-drv", "driver.driver", "Driver");
+    useProjectStore.setState({ project: { ...p, systems: [{ ...p.systems[0], elements: [...p.systems[0].elements, driver] }] } });
+    const lap = { duration_s: 60, distance_m: 1000, repeated: 1, profile: [[0, 0], [60, 10]] };
+    store().addImportedLap(lap as never, "Lap", "d76709fa" + "0".repeat(56));
+    const said = messages().find((m) => m.includes("Imported lap added"));
+    expect(said).toContain("; file fingerprint d76709fa. ");
+    expect(said).not.toMatch(/[0-9a-f]{9}/);
+  });
+
   it("an empty project shows no problem, and its run is refused in one plain sentence", async () => {
     // app pass 2, crowding 17: a brand-new project showed a red "1 error"
     await start();
