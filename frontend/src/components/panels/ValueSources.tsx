@@ -58,8 +58,9 @@ export function SourceBadge({ src, matches = null }: { src?: ParameterSource; ma
       aria-label={`Source: ${tip}`}
       data-testid="source-badge"
     >
+      {/* the kind alone: its confidence, in words, is in the tooltip ("datasheet 1" read as a count) */}
       {src.kind === "library default" ? "default" : src.kind}
-      {matches === false ? " · changed" : src.confidence > 0 ? ` ${src.confidence}` : ""}
+      {matches === false ? " · changed" : ""}
     </span>
   );
 }

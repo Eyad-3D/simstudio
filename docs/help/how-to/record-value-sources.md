@@ -8,8 +8,8 @@ values' sources filled in, taken from the [data register](../../DATA-REGISTER.md
 
 1. Click a part on the diagram.
 2. In *Properties*, a value with a recorded source has a small tag after
-   its name, such as *datasheet 1*: the kind of source and the confidence.
-   Point at the tag to read the source.
+   its name, such as *datasheet*: the kind of source. Point at the tag to
+   read the source and how sure it is.
 3. Under the parameters table, **Value sources** says how many of the
    part's values have a source and how many still hold the library's
    default. Click it to list them.

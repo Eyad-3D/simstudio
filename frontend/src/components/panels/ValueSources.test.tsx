@@ -1,6 +1,7 @@
+import { renderToStaticMarkup } from "react-dom/server";
 import { expect, test } from "vitest";
 import type { ComponentDef, ElementInstance } from "../../types";
-import { sourceMatches, sourceWords } from "./ValueSources";
+import { SourceBadge, sourceMatches, sourceWords } from "./ValueSources";
 
 test("a recorded source says its kind and how sure it is in words, not as a number", () => {
   expect(sourceWords({ source: "", kind: "generated", confidence: 0 })).toBe("Generated, not checked");
@@ -37,4 +38,10 @@ test("a value changed since its source was recorded no longer matches it (app pa
   // a table: the same numbers in another key order still match; another number does not
   expect(sourceMatches(el({}, 50, { "100": 4.1, "0": 3.2 }), def, "ocv")).toBe(true);
   expect(sourceMatches(el({ ocv: { "0": 3.3, "100": 4.1 } }, 50, { "0": 3.2, "100": 4.1 }), def, "ocv")).toBe(false);
+});
+
+test("the chip beside a value names its kind only; how sure, in words, is in its tooltip (app pass 2, message 16)", () => {
+  const html = renderToStaticMarkup(<SourceBadge src={{ source: "FASTSim", kind: "datasheet", confidence: 1 }} />);
+  expect(html).toMatch(/>datasheet<\/span>$/);
+  expect(html).toContain('title="datasheet · agrees with its source · FASTSim"');
 });
