@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { CircleAlert, CircleCheck, FileUp, ShieldCheck, TriangleAlert } from "lucide-react";
+import { useOwnerWindow } from "../../ownerWindow";
 import { useProjectStore } from "../../store/projectStore";
 import { useUIStore } from "../../store/uiStore";
 import {
@@ -63,6 +64,8 @@ export function FmuPanel({ element, compact }: { element: ElementInstance; compa
   const setParameter = useProjectStore((s) => s.setParameter);
   const setDynamicPorts = useProjectStore((s) => s.setDynamicPorts);
   const openParamDialog = useUIStore((s) => s.openParamDialog);
+  // the questions it asks are drawn in the window it is in (a part's window)
+  const win = useOwnerWindow();
   const params = element.parameterOverrides;
   const path = String(params.fmu_path ?? "");
   const sha = String(params.fmu_sha256 ?? "");
@@ -97,7 +100,7 @@ export function FmuPanel({ element, compact }: { element: ElementInstance; compa
     if (!picked) return;
     setBusy(true);
     try {
-      const imported = await importFmuFile(picked);
+      const imported = await importFmuFile(picked, win);
       applyFmuToElement(element.id, imported);
       setFile(imported);
       setError(null);
@@ -111,7 +114,7 @@ export function FmuPanel({ element, compact }: { element: ElementInstance; compa
 
   const allow = async () => {
     if (!file) return;
-    if (!(await askToAllow(file.name || "this FMU"))) return;
+    if (!(await askToAllow(file.name || "this FMU", win))) return;
     try {
       await allowFmu(file.sha256, file.name);
       setRefresh((n) => n + 1);

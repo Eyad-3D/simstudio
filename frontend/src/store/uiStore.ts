@@ -71,6 +71,8 @@ export interface DialogRequest {
   code?: { label: string; code: string }[];
   /** a line under the message, e.g. that the organisation manages this */
   note?: string;
+  /** the window to draw it in (a part's window), when not the main window */
+  win?: Window;
   resolve: (value: boolean | string | null) => void;
 }
 

@@ -82,9 +82,11 @@ export function allowFmu(sha256: string, name: string): Promise<unknown> {
   return post(`/fmus/${encodeURIComponent(sha256)}/allow?name=${encodeURIComponent(name)}`, "", "application/json");
 }
 
-/** The question asked once per FMU before it may run on this computer. */
-export function askToAllow(name: string): Promise<boolean> {
+/** The question asked once per FMU before it may run on this computer, in
+ *  `win` (the part's window it was chosen in) when given. */
+export function askToAllow(name: string, win?: Window): Promise<boolean> {
   return confirmDialog({
+    win,
     title: `Allow ${name} to run?`,
     message:
       "An FMU contains compiled code from another tool or company. LightSim runs it in a separate, " +
@@ -96,9 +98,9 @@ export function askToAllow(name: string): Promise<boolean> {
 }
 
 /** Keep a file the user chose or dropped, asking first whether it may run. */
-export async function importFmuFile(file: File): Promise<FmuFile> {
+export async function importFmuFile(file: File, win?: Window): Promise<FmuFile> {
   if (!file.name.toLowerCase().endsWith(".fmu")) throw new Error(`${file.name} is not an FMU (.fmu) file.`);
-  const allow = await askToAllow(file.name);
+  const allow = await askToAllow(file.name, win);
   return post<FmuFile>(
     `/fmus?name=${encodeURIComponent(file.name)}&allow=${allow}`,
     file,

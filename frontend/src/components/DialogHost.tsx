@@ -1,8 +1,11 @@
 import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { useUIStore, type DialogRequest } from "../store/uiStore";
 
 /** Renders the styled confirm/prompt modal requested via dialog.ts helpers.
- *  Mounted once (in App). Resolves the caller's promise on confirm/cancel. */
+ *  Mounted once (in App), it draws the modal in the window it was asked in
+ *  (a part's window, through a portal) or in the main window. Resolves the
+ *  caller's promise on confirm/cancel. */
 export function DialogHost() {
   const dialog = useUIStore((s) => s.dialog);
   const closeDialog = useUIStore((s) => s.closeDialog);
@@ -27,6 +30,9 @@ export function DialogHost() {
     return () => clearTimeout(t);
   }, [dialog]);
 
+  // the window it is drawn in: the one it was asked in, while that is open
+  const win = dialog?.win && !dialog.win.closed ? dialog.win : window;
+
   useEffect(() => {
     if (!dialog) return;
     const onKey = (e: KeyboardEvent) => {
@@ -34,9 +40,10 @@ export function DialogHost() {
       dialog.resolve(null);
       closeDialog();
     };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [dialog, closeDialog]);
+    win.addEventListener("keydown", onKey);
+    if (win !== window) win.focus();
+    return () => win.removeEventListener("keydown", onKey);
+  }, [dialog, closeDialog, win]);
 
   if (!dialog) return null;
 
@@ -47,7 +54,7 @@ export function DialogHost() {
   const onConfirm = () => settle(dialog.kind === "prompt" ? text : true);
   const onCancel = () => settle(dialog.kind === "prompt" ? null : false);
 
-  return (
+  const modal = (
     <div
       className="fixed inset-0 z-[110] flex items-center justify-center bg-black/35"
       onMouseDown={(e) => {
@@ -135,4 +142,5 @@ export function DialogHost() {
       </div>
     </div>
   );
+  return win === window ? modal : createPortal(modal, win.document.body);
 }
