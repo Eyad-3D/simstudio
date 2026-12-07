@@ -339,16 +339,16 @@ body,
   scale: max(1, calc(1 / var(--ss-zoom, 1)));
   transform-origin: top center;
 }
-/* a name's room on the diagram: 96 px of text, on one or two lines. At the
-   zoom the examples open at on a laptop screen (60 % and more) that keeps
-   the names whole and apart. */
+/* a name's room on the diagram: 96 px of text, on one or two lines. The
+   examples open at 61 to 70 % on a laptop screen and at about 51 % with
+   the tray open: there every name is shown whole */
 .ss-node-name-room {
   width: 96px;
 }
-/* below 60 % (TopologyCanvas sets data-names-short) a long word no longer
-   fits its room and ran into the neighbour's name (app pass 2: names
-   overlapped at 39 to 50 %; the examples' closest parts side by side are
-   115 px apart). There a name is never wider on the diagram than its part
+/* at 50 % and below (TopologyCanvas sets data-names-short) a long word no
+   longer fits its room and ran into the neighbour's name (app pass 2:
+   names overlapped at 39 to 50 %; the examples' closest parts side by side
+   are 115 px apart). There a name is never wider on the diagram than its part
    and a 16 px gap (nor than the 128 px free-space placement keeps for it)
    and keeps one line, cut with "…"; the selected part's name is shown
    whole, and every part's is in its tooltip */

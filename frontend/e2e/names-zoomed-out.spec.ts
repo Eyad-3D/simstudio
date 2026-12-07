@@ -1,6 +1,6 @@
 // App pass 2, crowding 12: zoomed out to fit a big model, part names ran into
-// each other ("Node FLWheel FL", "Vehicle Ta" under the next name). Below 60 %
-// a name keeps one line and never takes more room on the diagram than its
+// each other ("Node FLWheel FL", "Vehicle Ta" under the next name). At 50 %
+// and below a name keeps one line and never takes more room on the diagram than its
 // part and a small gap; the full name is in the part's tooltip.
 import { expect, test } from "@playwright/test";
 import { openApp, openFromMenu } from "./app";
@@ -25,8 +25,10 @@ test("the hybrid's part names do not overlap at its fit zoom or at 50 %", async 
     for (let i = 0; i < names.length; i++)
       for (let j = i + 1; j < names.length; j++)
         expect(overlap(names[i].box, names[j].box), `'${names[i].text}' and '${names[j].text}' at ${zoom}`).toBe(false);
-    // one line each, still readable
-    for (const n of names) expect(n.box.height, `'${n.text}' on one line at ${zoom}`).toBeLessThan(18);
+    // at 50 % one line each, still readable; at the fit zoom (63 % in this
+    // window) the names are whole, on one or two lines
+    if (zoom === "0.5")
+      for (const n of names) expect(n.box.height, `'${n.text}' on one line at ${zoom}`).toBeLessThan(18);
   }
   // the whole name is the part's tooltip
   await expect(page.locator("[data-node-box][title^='Hybrid Control Unit (']")).toHaveCount(1);

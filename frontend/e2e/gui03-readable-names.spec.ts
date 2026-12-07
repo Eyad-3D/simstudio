@@ -26,7 +26,13 @@ test("GUI-03: the tray opening and closing keeps the model and its names in view
   await dockTab(page, "Messages").click();
   await expect.poll(() => zoomOf(page), { message: "re-fitted to the smaller diagram" }).toBeLessThan(fitted!);
   expect((await nodeLayout(page)).offscreen).toBe(0);
-  expect(await names(page)).toEqual({ smallest: 12, cutOff: 0 });
+  // 12 px on screen. Where the names are shortened (50 % and below; this
+  // fit is 51 %) a name's line is 13.8 px high, which the measure above
+  // divides by a height rounded to 14: it then reads 11.8
+  const shown = await names(page);
+  expect(shown.cutOff).toBe(0);
+  expect(shown.smallest).toBeGreaterThanOrEqual(11.8);
+  expect(shown.smallest).toBeLessThanOrEqual(12);
   expect((await canvasShare(page)).pct, "the diagram's share of the window").toBeGreaterThanOrEqual(40);
   await page.locator(".dv-edge-group button[aria-label='Collapse to tabs']").click();
   await expect.poll(() => zoomOf(page), { message: "back to the first fit" }).toBe(fitted);
