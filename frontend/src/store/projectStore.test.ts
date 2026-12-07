@@ -2633,6 +2633,29 @@ describe("the end of a run or sweep (UX-21, STU-16, STU-17)", () => {
     expect(store().finishNotice).toBeNull();
   });
 
+  it("a success notice closes itself after 8 s; a failure stays, until another project, also of the same id", async () => {
+    vi.useFakeTimers();
+    const { SUCCESS_NOTICE_MS } = await import("./projectStore");
+    await start();
+    useUIStore.getState().setRibbonTab("home");
+    engineFinishesRuns();
+    await store().run();
+    expect(store().finishNotice?.level).toBe("info");
+    vi.advanceTimersByTime(SUCCESS_NOTICE_MS - 100);
+    expect(store().finishNotice).not.toBeNull();
+    vi.advanceTimersByTime(200);
+    expect(store().finishNotice).toBeNull();
+
+    engineEnds("failed");
+    await store().run();
+    vi.advanceTimersByTime(10 * SUCCESS_NOTICE_MS);
+    expect(store().finishNotice?.level).toBe("error");
+    // the same project imported again (its file's id): the notice was the run's before
+    await store().importProject(JSON.stringify(store().project));
+    expect(store().finishNotice).toBeNull();
+    vi.useRealTimers();
+  });
+
   it("a sweep shows its progress, stays on the page and offers its results and its study's charts", async () => {
     const { followNotice } = await import("./projectStore");
     await start();

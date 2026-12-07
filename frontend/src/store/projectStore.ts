@@ -108,7 +108,8 @@ function splitStudies(project: LegacyProject): { project: Project; studies: Stud
 const NO_FILE = { studies: [] as Study[], filePath: null, readOnly: null };
 
 /** Nothing of another project's runs: its runs and studies, the run shown,
- *  and the last values its run put on the diagram's parts. */
+ *  the last values its run put on the diagram's parts, and the notice of
+ *  how its last run ended (an imported project may keep the same id). */
 const NO_RUNS = {
   runs: [] as SimRun[],
   storedRunCount: 0,
@@ -120,6 +121,7 @@ const NO_RUNS = {
   liveValues: {} as Record<string, number>,
   liveT: 0,
   livePct: 0,
+  finishNotice: null,
 };
 
 // Saves run one after another, so a second Save starts from the revision the
@@ -316,6 +318,9 @@ export interface FinishNotice {
   studyId?: string;
 }
 let noticeSeq = 0;
+/** How long a run's success notice stays, ms: the result is in Results
+ *  and the line in Messages. */
+export const SUCCESS_NOTICE_MS = 8000;
 
 /** An AI agent's change to the open project's file, for its notice. */
 export interface AgentChange {
@@ -1328,7 +1333,14 @@ export const useProjectStore = create<ProjectState>((set, get) => {
     if (notice.show === "results" && ui.ribbonTab === "results") return;
     // (the page first: arriving on Results puts a notice of results away)
     if (notice.show === "results" && ui.resultsAfterRun) ui.setRibbonTab("results");
-    set({ finishNotice: { ...notice, seq: ++noticeSeq } });
+    const seq = ++noticeSeq;
+    set({ finishNotice: { ...notice, seq } });
+    // a success says itself and goes; anything else stays until closed, the
+    // next run or another project
+    if (notice.level === "info")
+      setTimeout(() => {
+        if (get().finishNotice?.seq === seq) set({ finishNotice: null });
+      }, SUCCESS_NOTICE_MS);
   }
 
   /** A sweep's or study's progress as its points end (STU-17). */
@@ -3732,10 +3744,6 @@ export function followNotice(target: "show" | "study"): void {
   }
 }
 
-// a notice about a run of the project open before has nothing to show here
-useProjectStore.subscribe((s, prev) => {
-  if (s.finishNotice && prev.finishNotice && s.project?.id !== prev.project?.id) useProjectStore.setState({ finishNotice: null });
-});
 // going to the Results page shows what a notice of results offered
 useUIStore.subscribe((s, prev) => {
   if (s.ribbonTab === "results" && prev.ribbonTab !== "results" && useProjectStore.getState().finishNotice?.show === "results")

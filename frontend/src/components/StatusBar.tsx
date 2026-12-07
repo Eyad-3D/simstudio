@@ -16,8 +16,9 @@ const NOTICE_COLOR = {
 
 /** How the latest run, sweep or study ended (UX-21), over the right end of
  *  the status bar: the page stays where the user is, and the notice's button
- *  goes to what it made. It stays until closed, followed or the next run;
- *  going to the Results page puts a notice of results away. */
+ *  goes to what it made. A success closes itself after a few seconds; any
+ *  other stays until closed, followed, the next run or another project.
+ *  Going to the Results page puts a notice of results away. */
 function FinishNotice() {
   const notice = useProjectStore((s) => s.finishNotice);
   const dismiss = useProjectStore((s) => s.dismissFinishNotice);
