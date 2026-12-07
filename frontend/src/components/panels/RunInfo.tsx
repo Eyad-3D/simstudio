@@ -175,7 +175,7 @@ export function RunInfo({ run }: { run: SimRun }) {
                 <li key={i} title={e.note ?? undefined}>
                   t ≈ {formatNumber(e.t, undefined, { maximumFractionDigits: 1 })} s: {paramName(e.elementId, e.key)} ={" "}
                   {String(e.value)}
-                  {e.note && " (not made: on the next run)"}
+                  {e.note && " (not made in this run: it takes effect on the next run)"}
                 </li>
               ))}
             </ul>

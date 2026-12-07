@@ -30,7 +30,7 @@ it("lists the live edits a run took, one it did not make marked with its note", 
   const items = [...host.querySelectorAll("li")];
   expect(items.map((li) => li.textContent)).toEqual([
     "t ≈ 205.7 s: el-vehicle · cd = 0.35",
-    "t ≈ 205.7 s: el-ambient · temperature_C = 65 (not made: on the next run)",
+    "t ≈ 205.7 s: el-ambient · temperature_C = 65 (not made in this run: it takes effect on the next run)",
   ]);
   expect(items[1].title).toBe(note);
   expect(items[0].title).toBe("");

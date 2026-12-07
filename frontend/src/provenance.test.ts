@@ -182,7 +182,7 @@ describe("comparing two runs", () => {
     // one the run did not make (it has the run's note) is marked so, as Run info's list marks it
     const deferred = snap((s) => (s.liveEdits = [{ t: 203.5, elementId: "el-vehicle", key: "mass_kg", value: 2400, note: "next run" }]));
     expect(texts(snap(), deferred)).toEqual([
-      "Live edit in this run at t ≈ 204 s: Vehicle · Vehicle Mass = 2,400 kg (not made: on the next run)",
+      "Live edit in this run at t ≈ 204 s: Vehicle · Vehicle Mass = 2,400 kg (not made in this run: it takes effect on the next run)",
     ]);
     const three = [{ text: "a", short: "A" }, { text: "b", short: "B" }, { text: "c", short: "C" }];
     expect(nameFromChanges(three)).toBe("A +2 more");
