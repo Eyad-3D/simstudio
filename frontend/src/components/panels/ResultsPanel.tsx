@@ -1187,14 +1187,20 @@ export function ResultsPanel() {
                     ...((e.target.value === "distance") !== (xAxis.kind === "distance") ? { zoom: undefined } : {}),
                   })
                 }
-                title="Plot against time or the distance driven"
+                // (a box as wide as its longest option: the reason Distance is
+                // off goes in the tooltip, so the toolbar keeps its layout)
+                title={
+                  canDistance
+                    ? "Plot against time or the distance driven"
+                    : "Plot against time. Distance is off: a run drawn has no distance driven."
+                }
               >
                 <option value="auto">Time · auto</option>
                 <option value="s">Time [s]</option>
                 <option value="min">Time [min]</option>
                 <option value="h">Time [h]</option>
-                <option value="distance" disabled={!canDistance}>
-                  {canDistance ? "Distance" : "Distance (a run drawn has no distance driven)"}
+                <option value="distance" disabled={!canDistance} title={canDistance ? undefined : "A run drawn has no distance driven"}>
+                  Distance
                 </option>
               </select>
             )}
