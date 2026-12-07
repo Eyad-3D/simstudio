@@ -36,7 +36,7 @@
   "systems": [
     {
       "id": "sys-root",
-      "name": "Battery Electric Car",
+      "name": "Efficient Electric Sedan",
       "parentId": null,
       "elements": [
         {
@@ -56,24 +56,28 @@
           },
           "parameterSources": {
             "radius_m": {
-              "source": "235/45 R18 tyres, 0.334 m (background knowledge, unverified) (DR-97)",
+              "source": "235/45 R18 tyres, 0.334 m (background knowledge, unverified)",
               "kind": "estimated",
-              "confidence": 0
+              "confidence": 0,
+              "value": 0.334
             },
             "inertia_kgm2": {
-              "source": "FASTSim 2.1.5 2021_Cupra_Born.csv (Apache-2.0; it cites automobile-catalog.com and carexpert.com.au) (DR-01)",
+              "source": "FASTSim 2.1.5 2021_Cupra_Born.csv (Apache-2.0; it cites automobile-catalog.com and carexpert.com.au)",
               "kind": "datasheet",
-              "confidence": 1
+              "confidence": 1,
+              "value": 0.815
             },
             "rolling_resistance": {
-              "source": "Not used with coefficients; the Battery Electric Car's (DR-97)",
+              "source": "Not used with coefficients; the Battery Electric Car's",
               "kind": "estimated",
-              "confidence": 0
+              "confidence": 0,
+              "value": 0.011
             },
             "vehicle_load_share_pct": {
-              "source": "59 % of the weight on the driven axle, FASTSim 2.1.5 2022_Tesla_Model_3_RWD.csv driveAxleWeightFrac (no source given) (DR-97)",
+              "source": "59 % of the weight on the driven axle, FASTSim 2.1.5 2022_Tesla_Model_3_RWD.csv driveAxleWeightFrac (no source given)",
               "kind": "estimated",
-              "confidence": 0
+              "confidence": 0,
+              "value": 20.5
             }
           }
         },
@@ -107,38 +111,44 @@
           },
           "parameterSources": {
             "mass_kg": {
-              "source": "EPA 2022 Test Car List, Tesla Model 3 RWD, test NTSL10071574 (US Government work, as shipped in FASTSim 2.1.5 resources/epa_vehdb/22-tstcar.csv) (DR-97)",
+              "source": "EPA 2022 Test Car List, Tesla Model 3 RWD, test NTSL10071574 (US Government work, as shipped in FASTSim 2.1.5 resources/epa_vehdb/22-tstcar.csv)",
               "kind": "datasheet",
               "confidence": 1,
-              "note": "equivalent test weight 4,250 lb"
+              "note": "equivalent test weight 4,250 lb",
+              "value": 1928
             },
             "road_load_a_N": {
-              "source": "EPA 2022 Test Car List, Tesla Model 3 RWD, test NTSL10071574 (US Government work, as shipped in FASTSim 2.1.5 resources/epa_vehdb/22-tstcar.csv) (DR-97)",
+              "source": "EPA 2022 Test Car List, Tesla Model 3 RWD, test NTSL10071574 (US Government work, as shipped in FASTSim 2.1.5 resources/epa_vehdb/22-tstcar.csv)",
               "kind": "datasheet",
               "confidence": 1,
-              "note": "37.17 lbf x 4.448"
+              "note": "37.17 lbf x 4.448",
+              "value": 165.33
             },
             "road_load_b_N_per_kmh": {
-              "source": "EPA 2022 Test Car List, Tesla Model 3 RWD, test NTSL10071574 (US Government work, as shipped in FASTSim 2.1.5 resources/epa_vehdb/22-tstcar.csv) (DR-97)",
+              "source": "EPA 2022 Test Car List, Tesla Model 3 RWD, test NTSL10071574 (US Government work, as shipped in FASTSim 2.1.5 resources/epa_vehdb/22-tstcar.csv)",
               "kind": "datasheet",
               "confidence": 1,
-              "note": "0.0470 lbf/mph x 2.764"
+              "note": "0.0470 lbf/mph x 2.764",
+              "value": 0.1299
             },
             "road_load_c_N_per_kmh2": {
-              "source": "EPA 2022 Test Car List, Tesla Model 3 RWD, test NTSL10071574 (US Government work, as shipped in FASTSim 2.1.5 resources/epa_vehdb/22-tstcar.csv) (DR-97)",
+              "source": "EPA 2022 Test Car List, Tesla Model 3 RWD, test NTSL10071574 (US Government work, as shipped in FASTSim 2.1.5 resources/epa_vehdb/22-tstcar.csv)",
               "kind": "datasheet",
               "confidence": 1,
-              "note": "0.0144 lbf/mph2 x 1.717"
+              "note": "0.0144 lbf/mph2 x 1.717",
+              "value": 0.024725
             },
             "cd": {
-              "source": "Not used with coefficients; a value for comparison only, as quoted in FASTSim 2.1.5's 2022_Tesla_Model_3_RWD.csv from arXiv:1908.08920 (DR-97)",
+              "source": "Not used with coefficients; a value for comparison only, as quoted in FASTSim 2.1.5's 2022_Tesla_Model_3_RWD.csv from arXiv:1908.08920",
               "kind": "estimated",
-              "confidence": 0
+              "confidence": 0,
+              "value": 0.23
             },
             "frontal_area_m2": {
-              "source": "Not used with coefficients; as Cd (DR-97)",
+              "source": "Not used with coefficients; as Cd",
               "kind": "estimated",
-              "confidence": 0
+              "confidence": 0,
+              "value": 2.22
             }
           }
         },
@@ -155,10 +165,11 @@
           },
           "parameterSources": {
             "regen_weight_pct": {
-              "source": "FASTSim 2.1.5 2021_Cupra_Born.csv (Apache-2.0; it cites automobile-catalog.com and carexpert.com.au) (DR-01)",
+              "source": "FASTSim 2.1.5 2021_Cupra_Born.csv (Apache-2.0; it cites automobile-catalog.com and carexpert.com.au)",
               "kind": "datasheet",
               "confidence": 1,
-              "note": "FASTSim's maxRegen"
+              "note": "FASTSim's maxRegen",
+              "value": 98
             }
           }
         },
@@ -250,24 +261,28 @@
           },
           "parameterSources": {
             "radius_m": {
-              "source": "235/45 R18 tyres, 0.334 m (background knowledge, unverified) (DR-97)",
+              "source": "235/45 R18 tyres, 0.334 m (background knowledge, unverified)",
               "kind": "estimated",
-              "confidence": 0
+              "confidence": 0,
+              "value": 0.334
             },
             "inertia_kgm2": {
-              "source": "FASTSim 2.1.5 2021_Cupra_Born.csv (Apache-2.0; it cites automobile-catalog.com and carexpert.com.au) (DR-01)",
+              "source": "FASTSim 2.1.5 2021_Cupra_Born.csv (Apache-2.0; it cites automobile-catalog.com and carexpert.com.au)",
               "kind": "datasheet",
-              "confidence": 1
+              "confidence": 1,
+              "value": 0.815
             },
             "rolling_resistance": {
-              "source": "Not used with coefficients; the Battery Electric Car's (DR-97)",
+              "source": "Not used with coefficients; the Battery Electric Car's",
               "kind": "estimated",
-              "confidence": 0
+              "confidence": 0,
+              "value": 0.011
             },
             "vehicle_load_share_pct": {
-              "source": "59 % of the weight on the driven axle, FASTSim 2.1.5 2022_Tesla_Model_3_RWD.csv driveAxleWeightFrac (no source given) (DR-97)",
+              "source": "59 % of the weight on the driven axle, FASTSim 2.1.5 2022_Tesla_Model_3_RWD.csv driveAxleWeightFrac (no source given)",
               "kind": "estimated",
-              "confidence": 0
+              "confidence": 0,
+              "value": 29.5
             }
           },
           "portSides": {
@@ -315,14 +330,16 @@
           },
           "parameterSources": {
             "capacity_kWh": {
-              "source": "FASTSim 2.1.5 2022_Tesla_Model_3_RWD.csv maxEssKwh (no source given in the file) (DR-97)",
+              "source": "FASTSim 2.1.5 2022_Tesla_Model_3_RWD.csv maxEssKwh (no source given in the file)",
               "kind": "estimated",
-              "confidence": 0
+              "confidence": 0,
+              "value": 54
             },
             "min_soc_pct": {
-              "source": "FASTSim 2.1.5 2022_Tesla_Model_3_RWD.csv minSoc (no source given) (DR-97)",
+              "source": "FASTSim 2.1.5 2022_Tesla_Model_3_RWD.csv minSoc (no source given)",
               "kind": "estimated",
-              "confidence": 0
+              "confidence": 0,
+              "value": 5
             }
           },
           "portSides": {
@@ -347,10 +364,11 @@
           },
           "parameterSources": {
             "power_kW": {
-              "source": "FASTSim 2.1.5 2021_Cupra_Born.csv (Apache-2.0; it cites automobile-catalog.com and carexpert.com.au) (DR-01)",
+              "source": "FASTSim 2.1.5 2021_Cupra_Born.csv (Apache-2.0; it cites automobile-catalog.com and carexpert.com.au)",
               "kind": "datasheet",
               "confidence": 1,
-              "note": "FASTSim's auxKw"
+              "note": "FASTSim's auxKw",
+              "value": 0.25
             }
           },
           "portSides": {
@@ -584,19 +602,229 @@
           },
           "parameterSources": {
             "full_load_torque": {
-              "source": "The Battery Electric Car's synthetic map scaled by 192/150 to EPA's rated 257 hp (192 kW) (DR-22, DR-98)",
+              "source": "The Battery Electric Car's synthetic map scaled by 192/150 to EPA's rated 257 hp (192 kW)",
               "kind": "generated",
-              "confidence": 0
+              "confidence": 0,
+              "value": {
+                "250": {
+                  "0": 396.8,
+                  "1000": 396.8,
+                  "2000": 396.8,
+                  "3000": 396.8,
+                  "4000": 366.7,
+                  "4500": 325.9,
+                  "5000": 293.4,
+                  "5500": 266.6,
+                  "6000": 244.5,
+                  "7000": 209.5,
+                  "8000": 183.3,
+                  "9000": 162.9,
+                  "10000": 146.7,
+                  "11000": 133.4,
+                  "12000": 122.2,
+                  "13000": 112.8,
+                  "14000": 104.8,
+                  "15000": 97.8,
+                  "15500": 48.9,
+                  "16000": 0.0
+                },
+                "330": {
+                  "0": 396.8,
+                  "1000": 396.8,
+                  "2000": 396.8,
+                  "3000": 396.8,
+                  "4000": 396.8,
+                  "4500": 396.8,
+                  "5000": 366.7,
+                  "5500": 333.3,
+                  "6000": 305.5,
+                  "7000": 261.9,
+                  "8000": 229.1,
+                  "9000": 203.8,
+                  "10000": 183.3,
+                  "11000": 166.7,
+                  "12000": 152.8,
+                  "13000": 141.1,
+                  "14000": 130.9,
+                  "15000": 122.2,
+                  "15500": 61.1,
+                  "16000": 0.0
+                },
+                "400": {
+                  "0": 396.8,
+                  "1000": 396.8,
+                  "2000": 396.8,
+                  "3000": 396.8,
+                  "4000": 396.8,
+                  "4500": 396.8,
+                  "5000": 366.7,
+                  "5500": 333.3,
+                  "6000": 305.5,
+                  "7000": 261.9,
+                  "8000": 229.1,
+                  "9000": 203.8,
+                  "10000": 183.3,
+                  "11000": 166.7,
+                  "12000": 152.8,
+                  "13000": 141.1,
+                  "14000": 130.9,
+                  "15000": 122.2,
+                  "15500": 61.1,
+                  "16000": 0.0
+                }
+              }
             },
             "power_loss": {
-              "source": "The Battery Electric Car's synthetic loss map, torque and loss scaled by 192/150 (DR-23, DR-99)",
+              "source": "The Battery Electric Car's synthetic loss map, torque and loss scaled by 192/150",
               "kind": "generated",
-              "confidence": 0
+              "confidence": 0,
+              "value": {
+                "0": {
+                  "0": 0.077,
+                  "12.8": 0.083,
+                  "32": 0.116,
+                  "64": 0.237,
+                  "128": 0.717,
+                  "192": 1.517,
+                  "256": 2.637,
+                  "320": 4.077,
+                  "396.8": 6.227
+                },
+                "1000": {
+                  "0": 0.134,
+                  "12.8": 0.183,
+                  "32": 0.279,
+                  "64": 0.503,
+                  "128": 1.19,
+                  "192": 2.199,
+                  "256": 3.526,
+                  "320": 5.175,
+                  "396.8": 7.575
+                },
+                "2000": {
+                  "0": 0.201,
+                  "12.8": 0.293,
+                  "32": 0.456,
+                  "64": 0.791,
+                  "128": 1.701,
+                  "192": 2.931,
+                  "256": 4.481,
+                  "320": 6.351,
+                  "396.8": 9.019
+                },
+                "3000": {
+                  "0": 0.275,
+                  "12.8": 0.415,
+                  "32": 0.649,
+                  "64": 1.102,
+                  "128": 2.248,
+                  "192": 3.715,
+                  "256": 5.501,
+                  "320": 7.607,
+                  "396.8": 10.557
+                },
+                "4000": {
+                  "0": 0.358,
+                  "12.8": 0.548,
+                  "32": 0.856,
+                  "64": 1.435,
+                  "128": 2.831,
+                  "192": 4.548,
+                  "256": 6.584,
+                  "320": 8.941,
+                  "396.8": 12.192
+                },
+                "5000": {
+                  "0": 0.451,
+                  "12.8": 0.692,
+                  "32": 1.08,
+                  "64": 1.791,
+                  "128": 3.452,
+                  "192": 5.432,
+                  "256": 7.734,
+                  "320": 10.354,
+                  "396.8": 13.921
+                },
+                "6000": {
+                  "0": 0.55,
+                  "12.8": 0.849,
+                  "32": 1.32,
+                  "64": 2.17,
+                  "128": 4.109,
+                  "192": 6.367,
+                  "256": 8.946,
+                  "320": 11.845,
+                  "396.8": 15.747
+                },
+                "8000": {
+                  "0": 0.776,
+                  "12.8": 1.193,
+                  "32": 1.844,
+                  "64": 2.993,
+                  "128": 5.531,
+                  "192": 8.388,
+                  "256": 11.566,
+                  "320": 15.063,
+                  "396.8": 19.684
+                },
+                "10000": {
+                  "0": 1.034,
+                  "12.8": 1.583,
+                  "32": 2.431,
+                  "64": 3.907,
+                  "128": 7.099,
+                  "192": 10.611,
+                  "256": 14.444,
+                  "320": 18.596,
+                  "396.8": 24.001
+                },
+                "12000": {
+                  "0": 1.326,
+                  "12.8": 2.017,
+                  "32": 3.078,
+                  "64": 4.91,
+                  "128": 8.813,
+                  "192": 13.037,
+                  "256": 17.58,
+                  "320": 22.444,
+                  "396.8": 28.701
+                },
+                "14000": {
+                  "0": 1.652,
+                  "12.8": 2.497,
+                  "32": 3.788,
+                  "64": 6.003,
+                  "128": 10.674,
+                  "192": 15.665,
+                  "256": 20.974,
+                  "320": 26.605,
+                  "396.8": 33.784
+                },
+                "16000": {
+                  "0": 2.012,
+                  "12.8": 3.022,
+                  "32": 4.559,
+                  "64": 7.186,
+                  "128": 12.68,
+                  "192": 18.493,
+                  "256": 24.627,
+                  "320": 31.081,
+                  "396.8": 39.249
+                }
+              }
             },
             "drag_torque": {
-              "source": "The Battery Electric Car's (DR-24, DR-100)",
+              "source": "The Battery Electric Car's",
               "kind": "generated",
-              "confidence": 0
+              "confidence": 0,
+              "value": {
+                "0": 0.0,
+                "2000": 0.46,
+                "4000": 0.53,
+                "8000": 0.65,
+                "12000": 0.78,
+                "16000": 0.9
+              }
             }
           }
         },
@@ -614,15 +842,17 @@
           },
           "parameterSources": {
             "ratio": {
-              "source": "From EPA's N/V of 115.0 1/min per mph and a 0.334 m wheel: 115 / (1,609.344 / 60 / (2 pi x 0.334)) = 9.0 (DR-97)",
+              "source": "From EPA's N/V of 115.0 1/min per mph and a 0.334 m wheel: 115 / (1,609.344 / 60 / (2 pi x 0.334)) = 9.0",
               "kind": "estimated",
-              "confidence": 1
+              "confidence": 1,
+              "value": 9.0
             },
             "efficiency_pct": {
-              "source": "FASTSim 2.1.5 2021_Cupra_Born.csv (Apache-2.0; it cites automobile-catalog.com and carexpert.com.au) (DR-01)",
+              "source": "FASTSim 2.1.5 2021_Cupra_Born.csv (Apache-2.0; it cites automobile-catalog.com and carexpert.com.au)",
               "kind": "datasheet",
               "confidence": 1,
-              "note": "FASTSim's 98 % transmission efficiency"
+              "note": "FASTSim's 98 % transmission efficiency",
+              "value": 98
             }
           }
         },
@@ -639,10 +869,11 @@
           },
           "parameterSources": {
             "efficiency_pct": {
-              "source": "FASTSim 2.1.5 2021_Cupra_Born.csv (Apache-2.0; it cites automobile-catalog.com and carexpert.com.au) (DR-01)",
+              "source": "FASTSim 2.1.5 2021_Cupra_Born.csv (Apache-2.0; it cites automobile-catalog.com and carexpert.com.au)",
               "kind": "datasheet",
               "confidence": 1,
-              "note": "the transmission's losses are all in the final drive"
+              "note": "the transmission's losses are all in the final drive",
+              "value": 100
             }
           }
         },
@@ -683,24 +914,28 @@
           },
           "parameterSources": {
             "radius_m": {
-              "source": "235/45 R18 tyres, 0.334 m (background knowledge, unverified) (DR-97)",
+              "source": "235/45 R18 tyres, 0.334 m (background knowledge, unverified)",
               "kind": "estimated",
-              "confidence": 0
+              "confidence": 0,
+              "value": 0.334
             },
             "inertia_kgm2": {
-              "source": "FASTSim 2.1.5 2021_Cupra_Born.csv (Apache-2.0; it cites automobile-catalog.com and carexpert.com.au) (DR-01)",
+              "source": "FASTSim 2.1.5 2021_Cupra_Born.csv (Apache-2.0; it cites automobile-catalog.com and carexpert.com.au)",
               "kind": "datasheet",
-              "confidence": 1
+              "confidence": 1,
+              "value": 0.815
             },
             "rolling_resistance": {
-              "source": "Not used with coefficients; the Battery Electric Car's (DR-97)",
+              "source": "Not used with coefficients; the Battery Electric Car's",
               "kind": "estimated",
-              "confidence": 0
+              "confidence": 0,
+              "value": 0.011
             },
             "vehicle_load_share_pct": {
-              "source": "59 % of the weight on the driven axle, FASTSim 2.1.5 2022_Tesla_Model_3_RWD.csv driveAxleWeightFrac (no source given) (DR-97)",
+              "source": "59 % of the weight on the driven axle, FASTSim 2.1.5 2022_Tesla_Model_3_RWD.csv driveAxleWeightFrac (no source given)",
               "kind": "estimated",
-              "confidence": 0
+              "confidence": 0,
+              "value": 20.5
             }
           }
         },
@@ -759,24 +994,28 @@
           },
           "parameterSources": {
             "radius_m": {
-              "source": "235/45 R18 tyres, 0.334 m (background knowledge, unverified) (DR-97)",
+              "source": "235/45 R18 tyres, 0.334 m (background knowledge, unverified)",
               "kind": "estimated",
-              "confidence": 0
+              "confidence": 0,
+              "value": 0.334
             },
             "inertia_kgm2": {
-              "source": "FASTSim 2.1.5 2021_Cupra_Born.csv (Apache-2.0; it cites automobile-catalog.com and carexpert.com.au) (DR-01)",
+              "source": "FASTSim 2.1.5 2021_Cupra_Born.csv (Apache-2.0; it cites automobile-catalog.com and carexpert.com.au)",
               "kind": "datasheet",
-              "confidence": 1
+              "confidence": 1,
+              "value": 0.815
             },
             "rolling_resistance": {
-              "source": "Not used with coefficients; the Battery Electric Car's (DR-97)",
+              "source": "Not used with coefficients; the Battery Electric Car's",
               "kind": "estimated",
-              "confidence": 0
+              "confidence": 0,
+              "value": 0.011
             },
             "vehicle_load_share_pct": {
-              "source": "59 % of the weight on the driven axle, FASTSim 2.1.5 2022_Tesla_Model_3_RWD.csv driveAxleWeightFrac (no source given) (DR-97)",
+              "source": "59 % of the weight on the driven axle, FASTSim 2.1.5 2022_Tesla_Model_3_RWD.csv driveAxleWeightFrac (no source given)",
               "kind": "estimated",
-              "confidence": 0
+              "confidence": 0,
+              "value": 29.5
             }
           },
           "portSides": {
@@ -1109,7 +1348,7 @@
           "value": 11.79,
           "tolerance": 3,
           "tolerancePct": true,
-          "source": "LightSim 0.3.0's own result: a regression check only, as no WLTC test of this car at the battery was found"
+          "source": "LightSim's own result: a regression check only, as no WLTC test of this car at the battery was found"
         }
       ]
     }

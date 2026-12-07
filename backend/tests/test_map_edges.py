@@ -134,6 +134,13 @@ def test_maximum_speed_beyond_the_map_stops_the_run():
     assert error.startswith("E-Motor 'E-Motor' ")
     assert ": Speed 12000 1/min is outside its data (0 to 12000 1/min) at t = " in error
     assert "set to stop the run (Error)" in error
+    # it names the part and the table, for the Problems list to open the
+    # part's window there (app pass 2, defect 13)
+    [message] = [m for m in result.messages if m.level == "error"]
+    assert message.elementId == "mot" and message.paramKey in ("full_load_torque", "power_loss")
+    assert message.paramKey.replace("_", " ").split()[0] in error.lower()
+    # (a message about no table carries neither, and the file leaves them out)
+    assert "paramKey" not in result.messages[0].model_dump(mode="json")
     # the channels are kept up to the stop
     speed = series(result, "veh", "sig_speed")
     assert 10 < speed[-1]["t"] < 300

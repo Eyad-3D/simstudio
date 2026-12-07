@@ -46,6 +46,20 @@ it("quotes a refused quick run's words as the run gives them: the reason, then t
   expect(tip).not.toContain("Not run [");
 });
 
+it("the sweep form starts afresh when another project is opened (it kept the last one's values)", async () => {
+  act(() => useProjectStore.setState({ project: project(), activeCaseId: "c", readOnly: null }));
+  const host = document.body.appendChild(document.createElement("div"));
+  await act(async () => createRoot(host).render(<CasePanel />));
+  const spacing = () => host.querySelector<HTMLSelectElement>('select[aria-label="Sweep values"]')!;
+  await act(async () => {
+    spacing().value = "list";
+    spacing().dispatchEvent(new Event("change", { bubbles: true }));
+  });
+  expect(spacing().value).toBe("list");
+  await act(async () => useProjectStore.setState({ project: { ...project(), id: "another" } }));
+  expect(spacing().value).toBe("linear");
+});
+
 it("offers no run mode for a case that drives no cycle", async () => {
   act(() => useProjectStore.setState({ project: project("acceleration"), activeCaseId: "c", readOnly: null }));
   const host = document.body.appendChild(document.createElement("div"));

@@ -33,29 +33,34 @@ export function MessagesPanel() {
           <Ban size={12} /> Clear
         </button>
       </div>
-      <div className="min-h-0 flex-1 overflow-y-auto font-mono text-meta">
-        {messages.map((m, i) => (
-          <div
-            key={i}
-            className={`flex items-start gap-2 border-b border-[color:var(--ss-td-border)] px-2 py-[3px] ${
-              m.level === "error"
-                ? "bg-[color:var(--ss-err-soft)]"
-                : m.level === "warning"
-                  ? "bg-[color:var(--ss-warn-soft)]"
-                  : ""
-            }`}
-          >
-            <span className="text-[color:var(--ss-text-dim)]">{m.time}</span>
-            <span className="mt-[1px]">{levelIcon(m.level, 12)}</span>
-            <span className="whitespace-pre-wrap">{m.text}</span>
-          </div>
-        ))}
-        {messages.length === 0 && (
-          <div className="px-3 py-2 text-body text-[color:var(--ss-text-dim)]">
-            No messages yet.
-          </div>
-        )}
-        <div ref={endRef} />
+      {/* a column laid out from its end: the list starts at the newest
+          message whenever it is shown (a hidden tab's scroll goes back to
+          its start, which here is the end); a short list stays at the top */}
+      <div className="flex min-h-0 flex-1 flex-col-reverse overflow-y-auto font-mono text-meta">
+        <div className="mb-auto">
+          {messages.map((m, i) => (
+            <div
+              key={i}
+              className={`flex items-start gap-2 border-b border-[color:var(--ss-td-border)] px-2 py-[3px] ${
+                m.level === "error"
+                  ? "bg-[color:var(--ss-err-soft)]"
+                  : m.level === "warning"
+                    ? "bg-[color:var(--ss-warn-soft)]"
+                    : ""
+              }`}
+            >
+              <span className="text-[color:var(--ss-text-dim)]">{m.time}</span>
+              <span className="mt-[1px]">{levelIcon(m.level, 12)}</span>
+              <span className="whitespace-pre-wrap">{m.text}</span>
+            </div>
+          ))}
+          {messages.length === 0 && (
+            <div className="px-3 py-2 text-body text-[color:var(--ss-text-dim)]">
+              No messages yet.
+            </div>
+          )}
+          <div ref={endRef} />
+        </div>
       </div>
     </div>
   );

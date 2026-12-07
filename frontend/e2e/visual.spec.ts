@@ -76,7 +76,7 @@ for (const theme of THEMES) {
         // every glyph would differ; say why instead of failing 18 images
         test.skip(font !== BASELINE_FONT && !process.env.CI, `the UI renders in ${font}, not ${BASELINE_FONT}`);
         expect(font, `the baselines use ${BASELINE_FONT}; install Playwright's fonts`).toBe(BASELINE_FONT);
-        await expect(page.getByText("backend connected")).toBeVisible();
+        await expect(page.locator('[data-engine="connected"]')).toBeVisible();
         await expect(page).toHaveScreenshot(`topology-${theme}-${size}.png`, SHOT);
 
         // selected first, so Properties shows it however the double-click lands

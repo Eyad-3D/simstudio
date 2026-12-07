@@ -167,6 +167,19 @@ test("a match the user changes goes to the engine, and the preview follows", asy
   expect(importData).toHaveBeenLastCalledWith(expect.anything(), expect.anything(), { fields: { 0: "axis:1" } });
 });
 
+test("a workbook's preview names the sheet it read, with only one sheet too (app pass 2, slow task 11)", async () => {
+  importData.mockResolvedValue({ ...LOSS, source: "file", read: [], sheet: "Losses", sheets: [{ name: "Losses", tables: 1 }] });
+  open({ componentDefId: "signal.map" });
+  const file = new File(["not read here"], "loss-matrix.xlsx");
+  const input = document.querySelector<HTMLInputElement>('[data-map-editor] input[type="file"]')!;
+  Object.defineProperty(input, "files", { value: [file], configurable: true });
+  await act(async () => void input.dispatchEvent(new Event("change", { bubbles: true })));
+  await settle();
+  expect(preview()!.querySelector("[data-import-layout]")!.textContent).toBe(
+    "Found: A matrix (pivot table) (A2:C4) on sheet 'Losses'",
+  );
+});
+
 test("a Map block is set from a file: its inputs, outputs, units and tables in one undo step", async () => {
   const built: DataImport = {
     ...LOSS,

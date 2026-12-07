@@ -1,7 +1,7 @@
 // The rules every table editor shares: how a typed number or breakpoint is
 // checked, how a stored key or value is shown, and the hint under a grid.
 import type { GridIssue, GridRange } from "../SpreadsheetGrid";
-import { showNumber, type UnitSlot } from "../../units";
+import { convert, showNumber, type UnitSlot } from "../../units";
 import type { OutsidePolicy } from "../../types";
 
 /** What a table does past an axis's data, in words. */
@@ -28,8 +28,10 @@ export function nextAxisKey(keys: string[], fallback: number): number {
   return last + (step || fallback);
 }
 
+// (the right-click menu's own words: Set to…, Multiply by…, Add…, Interpolate)
 export const GRID_HINT =
-  "Type or double-click to edit a cell · drag or Shift+click to select a range · Copy and Paste (Ctrl+C, Ctrl+V) work with Excel";
+  "Type or double-click to edit a cell · drag or Shift+click to select a range · right-click it to set, " +
+  "multiply, add to or interpolate · Copy and Paste (Ctrl+C, Ctrl+V) work with Excel";
 
 /** Whether a grid selection is one cell. */
 export const oneCell = (r: GridRange | null) => !!r && r.r0 === r.r1 && r.c0 === r.c1;
@@ -87,6 +89,25 @@ export function pastedAxisIssue(name: string, cells: string[], existing: number)
  *  is (a key as written), else converted (units.ts). */
 export function cellText(stored: string | number, lib: string, unit: string): string {
   return unit === lib ? String(stored) : showNumber(Number(stored), lib, unit);
+}
+
+/** How an axis's breakpoints (`keys`, as stored) are shown in `unit`: in the
+ *  library's unit as they are; else a short number (one typed in that unit,
+ *  a clean conversion) as it reads back, and a long one (4000 1/min is
+ *  418.879020479 rad/s) to 4 significant digits, as the table's plot labels
+ *  it, or as many more as keep the breakpoints apart. Read the texts back
+ *  with cellReader(keys, lib, unit, this), which gives each its exact key. */
+export function axisText(keys: (string | number)[], lib: string, unit: string): (k: string | number) => string {
+  if (unit === lib) return (k) => String(k);
+  const exact = (k: string | number) => showNumber(Number(k), lib, unit);
+  const digits = (t: string) => t.replace(/e.*$/, "").replace(/^[-0.]+|\./g, "").length;
+  const to = (p: number) => (k: string | number) => {
+    const t = exact(k);
+    return digits(t) <= 6 ? t : String(Number(convert(Number(k), lib, unit).toPrecision(p)));
+  };
+  const n = new Set(keys.map(Number)).size;
+  for (let p = 4; p < 12; p++) if (new Set(keys.map(to(p))).size === n) return to(p);
+  return exact;
 }
 
 /** How a table's numbers are shown: the unit of each axis and of the values,

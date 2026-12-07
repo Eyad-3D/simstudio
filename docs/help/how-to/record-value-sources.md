@@ -8,8 +8,8 @@ values' sources filled in, taken from the [data register](../../DATA-REGISTER.md
 
 1. Click a part on the diagram.
 2. In *Properties*, a value with a recorded source has a small tag after
-   its name, such as *datasheet 1*: the kind of source and the confidence.
-   Point at the tag to read the source.
+   its name, such as *datasheet*: the kind of source. Point at the tag to
+   read the source and how sure it is.
 3. Under the parameters table, **Value sources** says how many of the
    part's values have a source and how many still hold the library's
    default. Click it to list them.
@@ -22,6 +22,11 @@ values' sources filled in, taken from the [data register](../../DATA-REGISTER.md
 4. Choose its kind and the confidence, then click **Save source**.
 
 To forget a source, click the × after it. **Undo** takes back either step.
+
+A source is recorded for the value the part had then. Change the value
+afterwards and its tag says *changed* and **Value sources** says it *no
+longer matches its source*, with the value the source was for: record the
+source again for the new value, or forget it.
 
 ## Kinds and confidence
 

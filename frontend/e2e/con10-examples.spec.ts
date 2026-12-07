@@ -45,7 +45,7 @@ test("CON-10: an example opens as a copy, and Save makes it a new project, leavi
   await ribbonTab(page, "Home").click();
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expectProject(page, name, { unsaved: false });
-  await expect(await logLines(page, `Project '${name}' saved to the server as a new project`)).toBeVisible();
+  await expect(await logLines(page, `Project '${name}' saved as a new project`)).toBeVisible();
 
   // a new project with an id of its own; the example is as it shipped
   const projects: { id: string; name: string }[] = await (await page.request.get("/api/projects")).json();

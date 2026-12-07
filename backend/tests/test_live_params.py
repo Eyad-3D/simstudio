@@ -26,7 +26,7 @@ def test_fixed_parameter_edit_defers_with_message():
     result = _run_with_edit("fd", "ratio", 5.0)
     assert result.status in ("success", "warning"), [m.text for m in result.messages]
     assert any(
-        "'Final Drive.ratio' changed" in m.text and "next run" in m.text
+        "Final Drive · Transmission Ratio set to 5: " in m.text and "next run" in m.text
         for m in result.messages
     ), [m.text for m in result.messages]
 
@@ -34,7 +34,7 @@ def test_fixed_parameter_edit_defers_with_message():
 def test_tunable_parameter_edit_applies_silently():
     result = _run_with_edit("drv", "driver_kp", 0.5)
     assert result.status in ("success", "warning"), [m.text for m in result.messages]
-    assert not any("take effect on the next run" in m.text for m in result.messages)
+    assert not any("[NEW-LIVE-NEXT-RUN]" in m.text for m in result.messages)
 
 
 # ---- live edits and gear shifts (ENG-04) --------------------------------------

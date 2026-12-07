@@ -3,28 +3,27 @@
 // tables of a Map block's outputs, which share one grid. The grid shows two
 // axes (rows and columns, the user's choice); every other axis is held at
 // a breakpoint chosen above it. Breakpoints can be added and removed on any
-// axis; a new one copies the nearest breakpoint's points, in every slice and
-// every output, and the line under the controls says so.
+// axis; a new one is interpolated between its neighbours (past an end, a
+// copy of the edge), so the table means the same, in every slice and every
+// output, and the line under the controls says so.
 import { useState, type ReactNode } from "react";
 import { Columns3, Plus, Rows3, Trash2 } from "lucide-react";
 import { SpreadsheetGrid, type GridCell, type GridIssue, type GridLine, type GridRange } from "../SpreadsheetGrid";
 import { TableUnits, type UnitColumn } from "../UnitChooser";
 import { TablePlot } from "../TablePlot";
-import { alternatives, cellReader, mapTable, reinterpret, toStored, type UnitSlot } from "../../units";
+import { alternatives, cellReader, convert, mapTable, reinterpret, toStored, type UnitSlot } from "../../units";
 import {
-  addBreakpoint,
   getAt,
   gridKeys,
   gridValues,
   insertBreakpoint,
-  nearest,
   removeBreakpoint,
   renameBreakpoint,
   setAt,
   type Grid,
 } from "../../tableN";
 import { continueKeys, newBreakpoint } from "../gridTools";
-import { GRID_HINT, axisIssue, cellText, nextAxisKey, numberIssue, oneCell, pastedAxisIssue } from "./gridRules";
+import { GRID_HINT, axisIssue, axisText, cellText, nextAxisKey, numberIssue, oneCell, pastedAxisIssue } from "./gridRules";
 
 /** An axis or a table's values as the editor shows them: the unit the numbers
  *  are stored in (`lib`) and the one they are shown in. */
@@ -84,8 +83,10 @@ export function TableNEditor({
   const keys = gridKeys(tables[outputs[0].key] ?? {}, depth);
   const hidden = axes.map((_, j) => j).filter((j) => j !== rowAxis && j !== colAxis);
   const heldKey = (j: number) => (keys[j].includes(held[j]) ? held[j] : keys[j][0]);
-  const show = (j: number, k: string) => cellText(k, axes[j].lib, axes[j].unit);
-  const keyReader = (j: number) => cellReader(keys[j].map(Number), axes[j].lib, axes[j].unit);
+  const keyTexts = axes.map((a, j) => axisText(keys[j], a.lib, a.unit));
+  const show = (j: number, k: string) => keyTexts[j](k);
+  const exact = (j: number, k: string) => convert(Number(k), axes[j].lib, axes[j].unit);
+  const keyReader = (j: number) => cellReader(keys[j].map(Number), axes[j].lib, axes[j].unit, keyTexts[j]);
   const table = tables[out.key] ?? {};
   const readV = cellReader(gridValues(table), out.lib, out.unit);
   const rowKeys = keys[rowAxis];
@@ -100,11 +101,18 @@ export function TableNEditor({
   };
   const every = (fn: (t: Grid) => Grid) =>
     Object.fromEntries(outputs.map((o) => [o.key, fn(tables[o.key] ?? {})]));
-  // "Temp now has a breakpoint at 8 °C; its values are copied from the one at 10 °C"
-  const copiedNote = (j: number, key: string, from: string) => {
+  // "Temp now has a breakpoint at 8 °C; its values are interpolated between
+  // the ones at 0 and 10 °C" (`before`: the axis's breakpoints, in order)
+  const addedNote = (j: number, key: string, before: string[]) => {
     const at = (k: string) => `${show(j, k)}${axes[j].unit !== "-" ? ` ${axes[j].unit}` : ""}`;
+    const lo = before.filter((k) => Number(k) < Number(key)).pop();
+    const hi = before.find((k) => Number(k) > Number(key));
+    const how =
+      lo !== undefined && hi !== undefined
+        ? `interpolated between the ones at ${show(j, lo)} and ${at(hi)}`
+        : `copied from the one at ${at((lo ?? hi)!)}`;
     setNote(
-      `${axes[j].name} now has a breakpoint at ${at(key)}; its values are copied from the one at ${at(from)}` +
+      `${axes[j].name} now has a breakpoint at ${at(key)}; its values are ${how}` +
         `${outputs.length > 1 ? ", in every output" : ""}.`,
     );
   };
@@ -119,17 +127,17 @@ export function TableNEditor({
             { text: title(out), kind: "colHeader", readOnly: true },
           ],
           ...rowKeys.map((k, i): GridCell[] => [
-            { text: show(rowAxis, k), kind: "body", axis: true },
+            { text: show(rowAxis, k), kind: "body", axis: true, exact: exact(rowAxis, k) },
             { text: valueAt(i, 0), kind: "body" },
           ]),
         ]
       : [
           [
             { text: title(out), kind: "corner", readOnly: true },
-            ...colKeys.map((k): GridCell => ({ text: show(colAxis, k), kind: "colHeader" })),
+            ...colKeys.map((k): GridCell => ({ text: show(colAxis, k), kind: "colHeader", exact: exact(colAxis, k) })),
           ],
           ...rowKeys.map((k, i): GridCell[] => [
-            { text: show(rowAxis, k), kind: "rowHeader" },
+            { text: show(rowAxis, k), kind: "rowHeader", exact: exact(rowAxis, k) },
             ...colKeys.map((_, j): GridCell => ({ text: valueAt(i, j), kind: "body" })),
           ]),
         ];
@@ -146,7 +154,7 @@ export function TableNEditor({
   };
 
   /** The tables with the shown grid's text `g` written back: breakpoints
-   *  renamed or added (a new one copies its nearest), then every value. */
+   *  renamed or added (a new one interpolated), then every value. */
   const writeBack = (g: string[][]): Record<string, Grid> => {
     let next = { ...tables };
     const each = (fn: (t: Grid) => Grid) => (next = Object.fromEntries(outputs.map((o) => [o.key, fn(next[o.key] ?? {})])));
@@ -158,9 +166,9 @@ export function TableNEditor({
       old.forEach((k, i) => i < want.length && k !== want[i] && each((t) => renameBreakpoint(t, axis, k, `\u0000${i}`)));
       old.forEach((k, i) => i < want.length && k !== want[i] && each((t) => renameBreakpoint(t, axis, `\u0000${i}`, want[i])));
       want.slice(old.length).forEach((k) => {
-        const from = nearest(gridKeys(next[outputs[0].key], depth)[axis], Number(k));
-        each((t) => addBreakpoint(t, axis, k));
-        copiedNote(axis, k, from);
+        const before = gridKeys(next[outputs[0].key], depth)[axis];
+        each((t) => insertBreakpoint(t, axis, k));
+        addedNote(axis, k, before);
       });
       return want;
     };
@@ -221,9 +229,8 @@ export function TableNEditor({
   };
 
   const addOn = (axis: number, key: string) => {
-    const from = nearest(keys[axis], Number(key));
-    onChange(every((t) => addBreakpoint(t, axis, key)));
-    copiedNote(axis, key, from);
+    onChange(every((t) => insertBreakpoint(t, axis, key)));
+    addedNote(axis, key, keys[axis]);
   };
   const removeOn = (axis: number, drop: string[]) => {
     if (drop.length === 0 || drop.length >= keys[axis].length) return;
@@ -400,7 +407,7 @@ export function TableNEditor({
                 <button
                   type="button"
                   className="ss-toolbtn"
-                  title={`Add a ${axes[j].name} breakpoint: its points copy the nearest one's`}
+                  title={`Add a ${axes[j].name} breakpoint: its points are interpolated between its neighbours'`}
                   onClick={() => setAdding({ axis: j, text: "" })}
                 >
                   <Plus size={12} aria-hidden /> Add

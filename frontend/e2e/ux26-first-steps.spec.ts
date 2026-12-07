@@ -32,10 +32,21 @@ test("UX-26: a new user gets a skippable tour, and the step bar ticks itself off
 
   const bar = page.getByRole("navigation", { name: "First steps" });
   const step = (n: number, name: string) => bar.getByRole("button", { name: new RegExp(`^Step ${n}, ${name}: `) });
-  // the example has no errors and drives a cycle: Build and Choose tests are done
+  // the example comes built, with a test and runs, but the user did none of it
+  // (app pass 2): nothing is ticked yet
+  for (const [n, name] of [[1, "Build"], [2, "Set values"], [3, "Choose tests"], [4, "Run"]] as const)
+    await expect(step(n, name)).not.toHaveAccessibleName(/: done$/);
+  // a part added and taken back: the diagram was worked on and has no errors
+  await page.locator("[data-component-id]", { hasText: "Power Consumer" }).first().click();
+  await page.keyboard.press("Enter");
+  await ribbonTab(page, "Home").click();
+  await page.getByRole("button", { name: "Undo", exact: true }).click();
   await expect(step(1, "Build")).toHaveAccessibleName(/: done$/);
+  // a case of the user's own: a copy of the example's
+  await ribbonTab(page, "Simulations").click();
+  await page.getByRole("button", { name: "Duplicate this case" }).click();
   await expect(step(3, "Choose tests")).toHaveAccessibleName(/: done$/);
-  await expect(step(2, "Set values")).not.toHaveAccessibleName(/: done$/);
+  await ribbonTab(page, "Home").click();
   // a value changed
   await page.locator(".react-flow__node", { hasText: "Vehicle" }).filter({ hasNotText: "Task" }).first().click();
   const mass = page.getByRole("spinbutton", { name: /Vehicle Mass/ }).first();

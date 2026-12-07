@@ -1623,6 +1623,30 @@
         "text": {
           "title": "Text",
           "type": "string"
+        },
+        "elementId": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Elementid"
+        },
+        "paramKey": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Paramkey"
         }
       },
       "required": [

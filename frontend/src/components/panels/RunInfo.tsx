@@ -5,7 +5,7 @@ import { confirmReplaceProject, countOf, useProjectStore } from "../../store/pro
 import { useUIStore } from "../../store/uiStore";
 import type { SimRun } from "../../types";
 import { fmtNum } from "./chartUtils";
-import { ReferenceList } from "./ExpectedValues";
+import { ReferenceList, unjudgedWhy } from "./ExpectedValues";
 import { RunSourcesView } from "./RunSourcesView";
 import { formatNumber } from "../../format";
 
@@ -28,6 +28,13 @@ export function runLabel(r: RunNaming): string {
   // so the label fits the 280 px picker; any other outcome stays visible
   const outcome = r.incomplete ? `incomplete (${r.incomplete})` : r.status === "success" ? "" : r.status;
   return [r.caseName, r.name ?? runTime(r), outcome].filter(Boolean).join(" · ");
+}
+
+/** A run's name among others drawn with it: its short label, and its case
+ *  as well when they are runs of more than one case (each example's stored
+ *  run is called "Stored result"). */
+export function runAmong(r: RunNaming & { caseId: string }, drawn: { caseId: string }[]): string {
+  return new Set(drawn.map((d) => d.caseId)).size > 1 ? `${r.caseName} · ${runShort(r)}` : runShort(r);
 }
 
 /** Compact run label for legends/overlay chips — swept value if present,
@@ -154,7 +161,7 @@ export function RunInfo({ run }: { run: SimRun }) {
           <>
             <dt>Expected</dt>
             <dd>
-              <ReferenceList checks={run.result.references} />
+              <ReferenceList checks={run.result.references} unjudged={unjudgedWhy(run)} />
             </dd>
           </>
         )}
@@ -168,7 +175,7 @@ export function RunInfo({ run }: { run: SimRun }) {
                 <li key={i} title={e.note ?? undefined}>
                   t ≈ {formatNumber(e.t, undefined, { maximumFractionDigits: 1 })} s: {paramName(e.elementId, e.key)} ={" "}
                   {String(e.value)}
-                  {e.note && " (not made: on the next run)"}
+                  {e.note && " (not made in this run: it takes effect on the next run)"}
                 </li>
               ))}
             </ul>

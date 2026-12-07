@@ -1,7 +1,7 @@
 // Adding a part from the diagram (the add-a-part box): which parts a wire
 // dragged from a port may reach, and which of their ports it goes to.
 // Plain functions, so they unit-test without a browser.
-import { searchLibrary, searchTerms } from "../../componentSearch";
+import { searchLibrary } from "../../componentSearch";
 import type { ComponentDef, PortDef } from "../../types";
 
 /** Whether two ports may be joined by a wire on the diagram: the canvas's
@@ -42,6 +42,17 @@ export interface Rect {
   h: number;
 }
 
+/** A part's name under its box (ElementNode): up to 128 px wide, centred on
+ *  the box, two lines at most. The box React Flow measures leaves it out. */
+export const NAME_W = 128;
+export const NAME_H = 32;
+
+/** A part's box with its name under it: what a new part must not cover. */
+export function withName(box: Rect): Rect {
+  const w = Math.max(box.w, NAME_W);
+  return { x: box.x + (box.w - w) / 2, y: box.y, w, h: box.h + NAME_H };
+}
+
 const overlaps = (a: Rect, b: Rect) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
 
 /**
@@ -74,21 +85,9 @@ export function freeSpot(
   return start;
 }
 
-/** The parts the box lists for a search: those the search finds (the
- *  Components panel's matching), and with a dragged wire only those it may
- *  connect to. Enter takes the first, so parts whose name holds every word
- *  come first (a name that starts with the search before the rest), then
- *  those found by their description or other names; each group keeps the
- *  library's order. "brake" gives Brake first, not Driver, whose
- *  description mentions braking. */
+/** The parts the box lists for a search: those the search finds, in its
+ *  order (the Components panel's matching, best name first), and with a
+ *  dragged wire only those it may connect to. */
 export function partsFor(library: ComponentDef[], query: string, from?: PortDef | null): ComponentDef[] {
-  const found = searchLibrary(library, query).filter((d) => !from || wirePort(d, from) !== null);
-  const terms = searchTerms(query);
-  if (!terms.length) return found;
-  const q = terms.join(" ");
-  const rank = (d: ComponentDef) => {
-    const name = d.name.toLowerCase();
-    return name.startsWith(q) ? 0 : terms.every((t) => name.includes(t)) ? 1 : 2;
-  };
-  return found.map((d, i) => ({ d, i, r: rank(d) })).sort((a, b) => a.r - b.r || a.i - b.i).map((x) => x.d);
+  return searchLibrary(library, query).filter((d) => !from || wirePort(d, from) !== null);
 }

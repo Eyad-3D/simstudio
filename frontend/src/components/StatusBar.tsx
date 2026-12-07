@@ -1,8 +1,9 @@
 import { Bot, CircleAlert, CircleCheck, CloudOff, Loader2, Plus, TriangleAlert, X } from "lucide-react";
+import { connectionLost } from "../api";
 import { confirmReplaceProject, countOf, followNotice, problemCounts, useProjectStore } from "../store/projectStore";
 import { useUIStore } from "../store/uiStore";
 import { progressText } from "../sweep";
-import { useLayoutEffect, useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useNow } from "./useNow";
 import { fixedNumber } from "../format";
 import { clickables, cssZoomOf, noticeStyle, placeNotice } from "./noticePlace";
@@ -16,8 +17,9 @@ const NOTICE_COLOR = {
 
 /** How the latest run, sweep or study ended (UX-21), over the right end of
  *  the status bar: the page stays where the user is, and the notice's button
- *  goes to what it made. It stays until closed, followed or the next run;
- *  going to the Results page puts a notice of results away. */
+ *  goes to what it made. A success closes itself after a few seconds; any
+ *  other stays until closed, followed, the next run or another project.
+ *  Going to the Results page puts a notice of results away. */
 function FinishNotice() {
   const notice = useProjectStore((s) => s.finishNotice);
   const dismiss = useProjectStore((s) => s.dismissFinishNotice);
@@ -155,6 +157,7 @@ function AgentChangeNotice() {
 export function StatusBar() {
   const project = useProjectStore((s) => s.project);
   const offline = useProjectStore((s) => s.offline);
+  const lost = useSyncExternalStore(connectionLost.subscribe, connectionLost.get);
   const running = useProjectStore((s) => s.running);
   const livePct = useProjectStore((s) => s.livePct);
   const liveT = useProjectStore((s) => s.liveT);
@@ -173,7 +176,12 @@ export function StatusBar() {
   const now = useNow(1000, Boolean(running && sweep));
 
   return (
-    <div className="ss-zoom flex h-[26px] shrink-0 items-center border-t border-[color:var(--ss-border)] bg-[color:var(--ss-chrome)] text-meta">
+    <div
+      // nothing is said while the engine answers; tests and the packaged
+      // app's smoke test read this to know it does
+      data-engine={offline || lost ? "lost" : "connected"}
+      className="ss-zoom flex h-[26px] shrink-0 items-center border-t border-[color:var(--ss-border)] bg-[color:var(--ss-chrome)] text-meta"
+    >
       {/* the one open project (LightSim opens one at a time): its name, not a
           tab; New replaces it, after asking to save its changes */}
       <div className="flex h-full items-center gap-2 px-2">
@@ -240,12 +248,15 @@ export function StatusBar() {
           </button>
         )}
         <span>{countOf(elementCount, "part")}</span>
-        {offline ? (
-          <span className="flex items-center gap-1 text-[color:var(--ss-warn)]">
-            <CloudOff size={12} /> backend offline
+        {/* all well says nothing (app pass 2: "backend connected" on every
+            screen); a lost engine is said in a sentence */}
+        {(offline || lost) && (
+          <span role="status" className="flex items-center gap-1 text-[color:var(--ss-warn)]">
+            <CloudOff size={12} />
+            {offline
+              ? "LightSim's engine could not be started: runs, checks and saves are off. Restart LightSim."
+              : "Lost the connection to LightSim's engine: runs, checks and saves wait for it. Restart LightSim if this stays."}
           </span>
-        ) : (
-          <span className="text-[color:var(--ss-ok)]">backend connected</span>
         )}
       </div>
       <FinishNotice />

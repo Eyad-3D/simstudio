@@ -432,14 +432,14 @@ describe("examples", () => {
     expect(api.saveProject).toHaveBeenLastCalledWith(expect.objectContaining({ id: copyId }), null);
     expect(store()).toMatchObject({ exampleId: null, revision: "rev-1", dirty: false });
     expect(messages()).toContain(
-      "info: Project 'BEV example' saved to the server as a new project; the example it was copied from is unchanged.",
+      "info: Project 'BEV example' saved as a new project; the example it was copied from is unchanged.",
     );
 
     // from now on it is a project of the user's, saved over like any other
     store().renameElement("el-bat", "Pack 2");
     await store().saveRemote();
     expect(api.saveProject).toHaveBeenLastCalledWith(expect.objectContaining({ id: copyId }), "rev-1");
-    expect(messages()).toContain("info: Project 'BEV example' saved to the server.");
+    expect(messages()).toContain("info: Project 'BEV example' saved.");
     expect(api.saveProject).not.toHaveBeenCalledWith(expect.objectContaining({ id: "bev-car" }), expect.anything());
   });
 
@@ -495,6 +495,32 @@ describe("examples", () => {
     }
   });
 
+  it("every way of opening another project drops the runs' values the diagram showed", async () => {
+    await start();
+    api.fetchExample.mockResolvedValue(example());
+    for (const other of [
+      () => store().newProject(),
+      () => store().importProject(JSON.stringify(fixture({ id: "imported" }))),
+      () => store().openAsCopy(fixture(), "Copy", "Opened a copy."),
+      () => store().openNewProject(fixture({ id: "made" }), "Made."),
+      () => store().openExample("bev-car"),
+      () => store().openProject("fixture"),
+    ]) {
+      useProjectStore.setState({
+        liveValues: { "el-bat:soc": 88.8 },
+        liveT: 600,
+        livePct: 100,
+        studies: [{ id: "s", startedAt: 1, caseId: "case-1", caseName: "C", factors: [], kpis: [], points: [] }],
+      });
+      api.fetchProject.mockResolvedValueOnce(fixture());
+      await other();
+      const s = store();
+      expect(s.liveValues).toEqual({});
+      expect(s.livePct).toBe(0);
+      expect(s.studies).toEqual([]);
+    }
+  });
+
   it("hides an example from the Open menu and restores the hidden ones", async () => {
     await start();
     api.hideExample.mockResolvedValue({ hidden: "bev-car" });
@@ -528,7 +554,7 @@ describe("dirty tracking and save", () => {
     const saved = api.saveProject.mock.calls[0][0];
     expect(saved.systems[0].elements.find((e) => e.id === "el-bat")?.label).toBe("Pack");
     expect(store().dirty).toBe(false);
-    expect(messages()).toContain("info: Project 'Fixture' saved to the server.");
+    expect(messages()).toContain("info: Project 'Fixture' saved.");
   });
 
   it("a failed save keeps the project flagged as unsaved", async () => {
@@ -645,13 +671,19 @@ describe("project lifecycle", () => {
     expect(api.saveProject).toHaveBeenCalledWith(expect.objectContaining({ id: s.project!.id }), null);
   });
 
-  it("Import rejects files that are not projects and keeps the current one", async () => {
+  it("Import rejects files that are not projects and keeps the current one, saying why in plain words", async () => {
     await start();
-    await store().importProject("{broken");
-    await store().importProject(JSON.stringify({ name: "no id or systems" }));
+    // a damaged file: where it is damaged, in lines and columns (app pass 2, message 10)
+    const damaged = await store().importProject('{\n  "id": "p",\n  "name": "A\tB"\n}', "car.json");
+    expect(damaged).toBe(
+      "'car.json' is damaged: it stops being a project file at line 3, column 13. Repair it there in a " +
+        "text editor, or open a saved copy.",
+    );
+    const other = await store().importProject(JSON.stringify({ name: "no id or systems" }), "notes.json");
+    expect(other).toBe("'notes.json' is not a LightSim project file: it has no parts or no project id.");
     expect(store().project?.id).toBe("fixture");
     expect(store().dirty).toBe(false);
-    expect(messages().filter((m) => m.startsWith("error: Import failed"))).toHaveLength(2);
+    expect(messages()).toEqual(expect.arrayContaining([`error: ${damaged}`, `error: ${other}`]));
   });
 });
 
@@ -1143,6 +1175,34 @@ describe("data checks gate", () => {
     expect(store().checking).toBe(false);
     // a summary, not a problem: the problems are in the Problems list
     expect(messages()).toContain("info: Data Checks: 1 error, 0 warnings.");
+  });
+
+  it("an imported lap's message gives the file's fingerprint in 8 characters, not 64", async () => {
+    await start();
+    const p = store().project!;
+    const driver = el("el-drv", "driver.driver", "Driver");
+    useProjectStore.setState({ project: { ...p, systems: [{ ...p.systems[0], elements: [...p.systems[0].elements, driver] }] } });
+    const lap = { duration_s: 60, distance_m: 1000, repeated: 1, profile: [[0, 0], [60, 10]] };
+    store().addImportedLap(lap as never, "Lap", "d76709fa" + "0".repeat(56));
+    const said = messages().find((m) => m.includes("Imported lap added"));
+    expect(said).toContain("; file fingerprint d76709fa. ");
+    expect(said).not.toMatch(/[0-9a-f]{9}/);
+  });
+
+  it("an empty project shows no problem, and its run is refused in one plain sentence", async () => {
+    // app pass 2, crowding 17: a brand-new project showed a red "1 error"
+    await start();
+    store().newProject();
+    const { problemCounts } = await import("./projectStore");
+    api.validateProject.mockResolvedValue([{ level: "error", text: "The diagram is empty: add parts first." }]);
+    expect(await store().runDataChecks()).toEqual([]);
+    expect(store().dataChecks).toEqual([]);
+    expect(problemCounts(store())).toEqual({ errors: 0, warnings: 0 });
+    await store().run();
+    expect(api.runSimulationLive).not.toHaveBeenCalled();
+    expect(messages()).toContain(
+      "error: Nothing to run yet: the diagram is empty. Add parts from Components, or start from an example.",
+    );
   });
 
   it("an error-level check blocks the run before it reaches the engine", async () => {
@@ -2541,9 +2601,12 @@ describe("the end of a run or sweep (UX-21, STU-16, STU-17)", () => {
     engineEnds("cancelled");
     await store().run();
     expect(store().finishNotice).toMatchObject({ level: "warning", text: "'Case 1' stopped at t = 7 s.", show: "results" });
+    // the log says the same, in words, with what is in Results
+    expect(messages().at(-1)).toMatch(/^info: 'Case 1' stopped at t = 7 s: \d+ channels? in Results\.$/);
     engineEnds("warning");
     await store().run();
     expect(store().finishNotice).toMatchObject({ level: "warning", text: "'Case 1' finished with warnings." });
+    expect(messages().at(-1)).toMatch(/^warning: 'Case 1' finished with warnings: \d+ channels? in Results\.$/);
     engineEnds("failed");
     useUIStore.getState().setRibbonTab("results");
     await store().run();
@@ -2605,6 +2668,29 @@ describe("the end of a run or sweep (UX-21, STU-16, STU-17)", () => {
     api.fetchProject.mockResolvedValueOnce(fixture({ id: "other", name: "Other" }));
     await store().openProject("other");
     expect(store().finishNotice).toBeNull();
+  });
+
+  it("a success notice closes itself after 8 s; a failure stays, until another project, also of the same id", async () => {
+    vi.useFakeTimers();
+    const { SUCCESS_NOTICE_MS } = await import("./projectStore");
+    await start();
+    useUIStore.getState().setRibbonTab("home");
+    engineFinishesRuns();
+    await store().run();
+    expect(store().finishNotice?.level).toBe("info");
+    vi.advanceTimersByTime(SUCCESS_NOTICE_MS - 100);
+    expect(store().finishNotice).not.toBeNull();
+    vi.advanceTimersByTime(200);
+    expect(store().finishNotice).toBeNull();
+
+    engineEnds("failed");
+    await store().run();
+    vi.advanceTimersByTime(10 * SUCCESS_NOTICE_MS);
+    expect(store().finishNotice?.level).toBe("error");
+    // the same project imported again (its file's id): the notice was the run's before
+    await store().importProject(JSON.stringify(store().project));
+    expect(store().finishNotice).toBeNull();
+    vi.useRealTimers();
   });
 
   it("a sweep shows its progress, stays on the page and offers its results and its study's charts", async () => {

@@ -11,7 +11,7 @@ import { useProjectStore } from "../../store/projectStore";
 import { alternatives } from "../../units";
 import { addAxis, dropAxis, filled, gridKeys, unitGrid, type Grid } from "../../tableN";
 import type { ElementInstance, MapBlockState, OutsidePolicy, PortDef } from "../../types";
-import { OUTSIDE_LABELS, cellText, slugify } from "./gridRules";
+import { OUTSIDE_LABELS, axisText, slugify } from "./gridRules";
 import { TableNEditor, type SetGridUnit } from "./TableNEditor";
 import { useTableImport, type DataApply } from "../ImportDataDialog";
 
@@ -299,7 +299,7 @@ export function MapEditor({ element }: { element: ElementInstance }) {
                   >
                     {keys[k].map((key) => (
                       <option key={key} value={key}>
-                        {p.name} {cellText(key, quantity(p).lib, quantity(p, state.units.axes[k]).unit)}
+                        {p.name} {axisText(keys[k], quantity(p).lib, quantity(p, state.units.axes[k]).unit)(key)}
                       </option>
                     ))}
                   </select>

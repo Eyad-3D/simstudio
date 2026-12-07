@@ -174,25 +174,39 @@ export function valueChanged(prev: Project, next: Project): boolean {
   );
 }
 
-/** Does the active case drive something to judge: a cycle or profile, a test or a lap? */
-function hasTest(): boolean {
-  const { project, activeCaseId } = useProjectStore.getState();
-  const c = project?.cases.find((x) => x.id === activeCaseId);
+/** Does case `caseId` drive something to judge: a cycle or profile, a test or a lap? */
+function hasTest(project: Project | null, caseId: string | null): boolean {
+  const c = project?.cases.find((x) => x.id === caseId);
   if (!project || !c) return false;
   if (c.kind && c.kind !== "cycle") return true;
   return project.systems.some((s) => s.elements.some((e) => e.componentDefId === "signal.driving_task"));
 }
 
-/** Follow the stores and tick the steps as the user does them. */
+/** The diagram's parts and wires, not their values or places. */
+const shapeOf = (p: Project) =>
+  JSON.stringify([p.systems.map((s) => [s.elements.map((e) => e.id), s.connections.map((c) => c.id)]), p.dataBusConnections.map((d) => d.id)]);
+
+/** Follow the stores and tick the steps as the user does them: only what
+ *  the user did in the open project since it was opened. An example comes
+ *  built, with a test chosen and runs stored; none of that is the user's
+ *  (app pass 2: Build, Choose tests and Run were ticked on an example
+ *  nobody had touched). */
 export function watchSteps(): () => void {
+  let since = { id: undefined as string | undefined, at: 0, built: false, chose: false };
+  const opened = (id: string | undefined) => (since = { id, at: Date.now(), built: false, chose: false });
+  opened(useProjectStore.getState().project?.id);
   const check = () => {
     const s = useProjectStore.getState();
+    if (s.project?.id !== since.id) opened(s.project?.id);
     const elements = s.project?.systems.reduce((n, x) => n + x.elements.length, 0) ?? 0;
-    if (elements > 0 && s.dataChecks !== null && problemCounts({ dataChecks: s.dataChecks, runs: [] }).errors === 0) tick("build");
-    if (hasTest()) tick("tests");
+    if (since.built && elements > 0 && s.dataChecks !== null && problemCounts({ dataChecks: s.dataChecks, runs: [] }).errors === 0)
+      tick("build");
+    if (since.chose && hasTest(s.project, s.activeCaseId)) tick("tests");
+    // a run the user started here, not one stored with the project or example
     const last = s.runs.find((r) => r.status !== "running");
-    if (last?.status === "success") tick("run");
-    if (last?.status === "success" && useUIStore.getState().ribbonTab === "results") tick("results");
+    const ran = last?.status === "success" && last.startedAt >= since.at;
+    if (ran) tick("run");
+    if (ran && useUIStore.getState().ribbonTab === "results") tick("results");
   };
   const unProject = useProjectStore.subscribe((s, prev) => {
     // a Save As gives the same project a new id: its steps go with it
@@ -200,10 +214,19 @@ export function watchSteps(): () => void {
       const { doneIn = {} } = useTourStore.getState();
       const before = doneIn[prev.project.id];
       if (before && !doneIn[s.project.id]) save({ doneIn: { ...doneIn, [s.project.id]: before } });
+      if (since.id === prev.project.id) since.id = s.project.id;
     }
-    // a value changed on the same project (not a project opened)
-    if (s.project && prev.project && s.project.id === prev.project.id && s.project !== prev.project
-      && valueChanged(prev.project, s.project)) tick("values");
+    // what the user changed in the same project (not a project opened)
+    if (s.project && prev.project && s.project.id === prev.project.id) {
+      if (s.project !== prev.project && valueChanged(prev.project, s.project)) tick("values");
+      if (s.project.systems !== prev.project.systems && shapeOf(s.project) !== shapeOf(prev.project)) since.built = true;
+      if (
+        s.project.cases !== prev.project.cases ||
+        s.activeCaseId !== prev.activeCaseId ||
+        (!hasTest(prev.project, prev.activeCaseId) && hasTest(s.project, s.activeCaseId))
+      )
+        since.chose = true;
+    }
     check();
   });
   const unUI = useUIStore.subscribe((s, prev) => {

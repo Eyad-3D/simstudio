@@ -4,6 +4,7 @@ Checks count the values still at the library default."""
 from __future__ import annotations
 
 import json
+import re
 from pathlib import Path
 
 import pytest
@@ -29,6 +30,8 @@ def test_every_example_value_has_a_source_kind(example):
                 assert src, f"{example}: {el['label']}.{key} has no source"
                 assert src["kind"] in KINDS and src["confidence"] in (0, 1, 2)
                 assert src["source"], f"{example}: {el['label']}.{key}"
+                # in words: no register or roadmap code (app pass 2, message 16)
+                assert not re.search(r"\b[A-Z]{2,3}-\d+", src["source"]), src["source"]
             assert set(sources) <= set(el["parameterOverrides"]), el["label"]
 
 

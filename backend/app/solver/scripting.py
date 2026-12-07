@@ -259,8 +259,12 @@ def check_script(code: str, label: str):
                 node.type = ast.copy_location(ast.Name("Exception", ast.Load()), node)
         compiled = compile(tree, filename, "exec")
         problems = _problems(tree)
-    except (SyntaxError, ValueError) as e:
-        raise ScriptError(f"Script '{label}' failed to compile: {e}") from e
+    except SyntaxError as e:
+        # the user's line and the parser's reason, not "(<script:label>, line 6)"
+        where = f" on line {e.lineno}" if e.lineno else ""
+        raise ScriptError(f"Script '{label}' is not valid Python{where} ({e.msg}).") from e
+    except ValueError as e:
+        raise ScriptError(f"Script '{label}' could not be read: {e}.") from e
     except (RecursionError, MemoryError):
         raise ScriptError(
             f"Script '{label}' is too deeply nested to check — split long "
@@ -330,7 +334,8 @@ def compile_script(code: str, label: str) -> Callable:
         raise ScriptError(
             f"Script '{label}': top-level code did not finish within {TIME_LIMIT_S:g} s.") from None
     except Exception as e:  # noqa: BLE001 — surface any user-code failure
-        raise ScriptError(f"Script '{label}' failed to compile: {e}") from e
+        # it compiled: its code outside step() stopped as it ran
+        raise ScriptError(f"Script '{label}' stopped in its code outside step(): {e}") from e
     fn = namespace.get("step")
     if not callable(fn):
         raise ScriptError(f"Script '{label}' must define a function 'step(t, dt, inputs, state, params)'.")

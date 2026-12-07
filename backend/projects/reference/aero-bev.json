@@ -494,7 +494,7 @@
      "differencePct": -0.039,
      "tolerance": 0.3537,
      "grade": "within",
-     "source": "LightSim 0.3.0's own result: a regression check only, as no WLTC test of this car at the battery was found",
+     "source": "LightSim's own result: a regression check only, as no WLTC test of this car at the battery was found",
      "automatic": false,
      "bound": "two-sided"
     },

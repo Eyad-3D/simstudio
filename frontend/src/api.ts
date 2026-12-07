@@ -54,11 +54,36 @@ export type StoredProject = Project & {
   unstoredStudies?: Study[];
 };
 
+/** Whether the engine stopped answering: a request could not reach it at
+ *  all (not an error it sent back); the next one that does clears it. The
+ *  status bar says so in a sentence. */
+let lost = false;
+const lostListeners = new Set<() => void>();
+function setLost(v: boolean) {
+  if (v === lost) return;
+  lost = v;
+  lostListeners.forEach((f) => f());
+}
+export const connectionLost = {
+  get: () => lost,
+  subscribe: (f: () => void) => {
+    lostListeners.add(f);
+    return () => void lostListeners.delete(f);
+  },
+};
+
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(`${BASE}${path}`, {
-    headers: { "Content-Type": "application/json" },
-    ...init,
-  });
+  let res: Response;
+  try {
+    res = await fetch(`${BASE}${path}`, {
+      headers: { "Content-Type": "application/json" },
+      ...init,
+    });
+  } catch (e) {
+    setLost(true);
+    throw e;
+  }
+  setLost(false);
   if (!res.ok) {
     const { text, refusals } = await readError(res, init?.body);
     throw new ApiError(res.status, text, refusals);
@@ -755,6 +780,8 @@ export interface LapLogResult {
   profile: string;
   preview: [number, number][];
   warnings: string[];
+  /** no lap was read: a column to pick (the columns and picks are given) */
+  problem: string | null;
 }
 
 export async function laplogPresets(): Promise<LapLogPreset[]> {

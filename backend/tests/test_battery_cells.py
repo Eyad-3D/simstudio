@@ -300,13 +300,13 @@ def test_a_live_edit_of_the_cell_voltage_curve_takes_effect_on_the_next_run():
                              "value": {"0": 3.5, "100": 3.5}},
                             {"type": "set_param", "elementId": "batt", "key": "ocv_table",
                              "value": {"0": 100, "100": 100}}], at_t=2.0)
-    assert any("cell_ocv_table' changed" in m.text and "[NEW-LIVE-NEXT-RUN]" in m.text
+    assert any(" · Cell Open-Circuit Voltage changed: " in m.text and "[NEW-LIVE-NEXT-RUN]" in m.text
                for m in r.messages), [m.text for m in r.messages]
     v = series(r, "batt", "sig_voltage")
     # the default curve at 80 % (3.98 V a cell) less R0's drop, to the end
     assert v[0]["value"] > 96 * 3.8 and v[-1]["value"] > 96 * 3.8 - 20
-    assert any("ocv_table' changed" in m.text and "[NEW-LIVE-NEXT-RUN]" in m.text
-               and "cell_ocv_table" not in m.text for m in r.messages)
+    assert any(" · Open-Circuit Voltage changed: " in m.text and "[NEW-LIVE-NEXT-RUN]" in m.text
+               for m in r.messages)
 
 
 def test_quick_mode_runs_a_pack_built_from_cells():

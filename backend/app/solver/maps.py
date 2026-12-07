@@ -67,6 +67,60 @@ def _fmt(x: float) -> str:
     return f"{x:g}"
 
 
+def empty_cells(raw: object, depth: int, names: tuple[str, ...] | list[str] = (),
+                units: tuple[str, ...] | list[str] = ()) -> list[str]:
+    """The points of a nested table's grid that hold no value, as "Speed 0
+    rpm, Torque 50 N·m". The grid is every breakpoint any part of the table
+    has, per axis: what a table editor shows, a missing point as an empty
+    cell (the editors store an emptied cell by leaving its point out)."""
+    def nums(node: object) -> dict[float, object]:
+        out: dict[float, object] = {}
+        for k, v in (node.items() if isinstance(node, dict) else ()):
+            try:
+                out.setdefault(float(k), v)
+            except (TypeError, ValueError):
+                pass
+        return out
+
+    axes: list[set[float]] = [set() for _ in range(depth)]
+
+    def collect(node: object, level: int) -> None:
+        if level < depth:
+            for x, v in nums(node).items():
+                axes[level].add(x)
+                collect(v, level + 1)
+
+    collect(raw, 0)
+    order = [sorted(a) for a in axes]
+    found: list[str] = []
+
+    def label(level: int, x: float) -> str:
+        name = names[level] if level < len(names) else f"axis {level + 1}"
+        unit = f" {units[level]}" if level < len(units) and units[level] else ""
+        return f"{name} {_fmt(x)}{unit}"
+
+    def visit(node: object, level: int, path: list[str]) -> None:
+        here = nums(node)
+        for x in order[level]:
+            at = [*path, label(level, x)]
+            v = here.get(x)
+            if level < depth - 1:
+                visit(v, level + 1, at)
+            elif v is None or v == "":
+                found.append(", ".join(at))
+
+    if depth >= 1:
+        visit(raw, 0, [])
+    return found
+
+
+def empty_text(cells: list[str]) -> str:
+    """"2 cells are empty: at …", naming the first three."""
+    n = len(cells)
+    more = " …" if n > 3 else ""
+    return f"{n} cell{'s are' if n > 1 else ' is'} empty: at {'; '.join(cells[:3])}{more}"
+
+
 def parse_grid(raw: object, depth: int, names: tuple[str, ...] | list[str] = ()
                ) -> tuple[list[list[float]], list[float]]:
     """A table of depth axes that is a full grid (docs/spec/tables.md):
@@ -104,9 +158,8 @@ def parse_grid(raw: object, depth: int, names: tuple[str, ...] | list[str] = ()
         if axes[level] is None:
             axes[level] = xs
         elif axes[level] != xs:
-            raise TableError(f"it is not a full grid: the {name(level)} breakpoints{where(path)} are "
-                             f"{', '.join(map(_fmt, xs))}, elsewhere "
-                             f"{', '.join(map(_fmt, axes[level]))}")
+            # breakpoints that differ are cells left empty, as an editor shows them
+            raise TableError(f"it is not a full grid: {empty_text(empty_cells(raw, depth, names))}")
         for x, k in keys:
             here = [*path, f"{name(level)} {_fmt(x)}"]
             if level < depth - 1:

@@ -85,6 +85,18 @@
           ],
           "default": null,
           "title": "Paramkey"
+        },
+        "portId": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Portid"
         }
       },
       "required": [

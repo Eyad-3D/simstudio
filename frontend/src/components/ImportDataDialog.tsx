@@ -211,6 +211,10 @@ export function ImportDataDialog({
   const warnings = problems.filter((p) => p.level === "warning");
   const marked = new Set(errors.map((p) => p.cell).filter(Boolean) as string[]);
   const from = "file" in source ? source.file.name : "the clipboard";
+  // a workbook's sheet read (a text file's "sheet" is the file itself); the
+  // choice of sheets is offered only when there are several
+  const sheetRead =
+    "file" in source && /\.xls[xm]$/i.test(source.file.name) && result?.sheet && result.sheet !== "*" ? result.sheet : null;
   const inputs = result?.ports?.filter((p) => p.direction === "input").length ?? 0;
 
   return (
@@ -255,6 +259,7 @@ export function ImportDataDialog({
               <p data-import-layout>
                 <span className="font-semibold">Found: </span>
                 {result.layout || "no table"}
+                {sheetRead && ` on sheet '${sheetRead}'`}
                 {result.read.length > 0 && (
                   <span className="text-[color:var(--ss-text-dim)]"> · read as {result.read.join("; ")}</span>
                 )}

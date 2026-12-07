@@ -172,7 +172,7 @@ test("the grid shows a slice: rows and columns two inputs, the third held; a pas
   expect(cell(1, 2).textContent).toBe("106");
 });
 
-test("a breakpoint on a held axis adds a whole slice copied from the nearest, and says so", async () => {
+test("a breakpoint on a held axis adds a whole slice interpolated between its neighbours, and says so (app pass 2, defect 19)", async () => {
   mapOf3();
   await press(button("Add", form().querySelector(".ss-table-held")!));
   const input = form().querySelector<HTMLInputElement>('input[aria-label="New Temp breakpoint"]')!;
@@ -181,8 +181,14 @@ test("a breakpoint on a held axis adds a whole slice copied from the nearest, an
   setValue(input, "8");
   key(input, "Enter");
   expect(gridKeys(maps().loss, 3)[0]).toEqual(["0", "8", "10"]);
-  expect((maps().eff as Record<string, Grid>)["8"]).toEqual((maps().eff as Record<string, Grid>)["10"]);
-  expect(status()).toBe("Temp now has a breakpoint at 8 °C; its values are copied from the one at 10 °C, in every output.");
+  // 0.8 of the way from the slice at 0 (100…103) to the one at 10 (104…107): the map is unchanged
+  expect((maps().eff as Record<string, Grid>)["8"]).toEqual({
+    "0": { "0": 103.2, "100": 104.2 },
+    "50": { "0": 105.2, "100": 106.2 },
+  });
+  expect(status()).toBe(
+    "Temp now has a breakpoint at 8 °C; its values are interpolated between the ones at 0 and 10 °C, in every output.",
+  );
   // it is the slice shown now; Remove takes it out again, in every output
   await press(button("Remove", form().querySelector(".ss-table-held")!));
   expect(gridKeys(maps().eff, 3)[0]).toEqual(["0", "10"]);
@@ -246,7 +252,7 @@ test("units per input and per output: shown in another unit, stored as they are"
   expect(cell(2, 2).textContent).toBe("3000");
 });
 
-test("a port's unit is picked from the units: the same quantity shows it, another keeps the numbers", () => {
+test("a port's unit is picked from the units: the same quantity shows it, another keeps the numbers", async () => {
   mapOf3();
   const port = (id: string) => part().dynamicPorts!.find((p) => p.id === id)!;
   const loss = maps().loss;
@@ -255,7 +261,12 @@ test("a port's unit is picked from the units: the same quantity shows it, anothe
   expect(port("speed").unitGroup).toBe("Rotational Speed");
   expect(part().displayUnits?.maps?.axes).toEqual([null, "rad/s", null]);
   expect(maps().loss).toEqual(loss);
-  expect(cell(0, 2).textContent).toBe("5.23598775598");
+  expect(cell(0, 2).textContent).toBe("5.236"); // 4 digits, as the plot says it (app pass 2, defect 20)
+  // a paste in that slice writes the whole grid back: the breakpoints stay exactly as they were
+  down(cell(1, 1));
+  clip = "0";
+  await press(button(/^Paste/));
+  expect(maps().loss).toEqual(loss);
   // W for Loss: shown in W
   choose("Unit of Loss", "Power|W");
   expect(part().displayUnits?.maps?.outputs).toEqual({ loss: "W" });

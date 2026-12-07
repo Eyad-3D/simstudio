@@ -127,19 +127,18 @@ class _LapEdits:
 
         pdef = next((p for p in model.cdef_of[el_id].parameters if p.key == key), None)
         if pdef is not None and pdef.variability == "fixed":
-            raise _Later("structural parameters take effect on the next run")
+            raise _Later("the run builds this value into its model as it starts")
         if not isinstance(value, (bool, int, float, str)):
-            raise _Later("a table takes effect on the next run on the new engine")
+            raise _Later("a table is read as the run starts")
         trial = self.project.model_copy(deep=True)
         next(c for c in trial.cases if c.id == self.case_id).parameterOverrides.setdefault(
             el_id, {})[key] = value
         try:
             new = dict(lap_model(trial, self.case_id).params())
         except Exception as e:  # noqa: BLE001 — the engine's refusal of the value
-            raise _Later(f"the new engine takes it on the next run ({e})") from e
+            raise _Later(f"the engine cannot change it during a run ({e})") from e
         if new.keys() != self.params.keys():
-            raise _Later("the new engine builds another model for it: it takes effect on the "
-                         "next run")
+            raise _Later("it gives the engine another model to run")
         out = {n: v for n, v in new.items()
                if v != self.params[n] and not (math.isnan(v) and math.isnan(self.params[n]))}
         self.project = trial
@@ -271,7 +270,7 @@ def run_lap(project: Project, case_id: str, emit: Optional[EmitFn] = None,
     import lightsim_engine
 
     from . import core, fs_events
-    from .new_engine import NEXT_RUN, _channels, _context, _Later
+    from .new_engine import _channels, _context, _Later, _next_run_note
 
     case = next(c for c in project.cases if c.id == case_id)
     try:
@@ -322,7 +321,7 @@ def run_lap(project: Project, case_id: str, emit: Optional[EmitFn] = None,
                 drive.set_params(changes)
             taken.append(LiveEdit(t=t, elementId=el_id, key=key, value=value))
         except _Later as e:
-            note = f"'{model.elements[el_id].label}.{key}' changed — {e} [{NEXT_RUN}]."
+            note = _next_run_note(model, el_id, key, value, str(e))
             taken.append(LiveEdit(t=t, elementId=el_id, key=key, value=value, note=note))
             if emit:
                 emit({"type": "message", "level": "info", "text": note})
@@ -353,7 +352,7 @@ def run_lap(project: Project, case_id: str, emit: Optional[EmitFn] = None,
         queued.clear()
         if stopped:
             messages.append(SimMessage(level="info", text=f"Simulation cancelled by user at "
-                                                          f"t = {t_now:g} s."))
+                                                          f"t = {round(t_now, 1):g} s."))
             break
         more, stop = k + 1 < laps, k == stop_after
         try:
@@ -602,7 +601,7 @@ def lap_result(project, case, ctx, lm, run, books: dict, lap, messages: list, st
     not_valid: dict[str, str] = {}
     times_done = bool(times)
     if (stopped or failed_at is not None) and times_done:
-        why = (f"run cancelled at t = {times[-1]:g} s" if stopped
+        why = (f"run cancelled at t = {round(times[-1], 1):g} s" if stopped
                else f"run stopped by an error at t = {failed_at:.2f} s")
         for label in labels + ["Consumption"]:
             not_valid.setdefault(label, why)

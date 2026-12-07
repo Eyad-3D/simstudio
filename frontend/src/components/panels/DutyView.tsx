@@ -8,6 +8,7 @@ import { DUTY_CHANNEL, downloadText, dutyCsv, runFileStem, timeAbove } from "../
 import { useProjectStore } from "../../store/projectStore";
 import type { SimRun } from "../../types";
 import { formatNumber } from "../../format";
+import { isQuickRun } from "./runRows";
 
 const num = (v: number) => formatNumber(v, undefined, { maximumFractionDigits: Math.abs(v) >= 100 ? 1 : 2 });
 
@@ -32,7 +33,9 @@ export function DutyView({ run }: { run: SimRun }) {
       <div className="flex h-full min-h-[200px] items-center justify-center px-4 text-center text-body text-[color:var(--ss-text-dim)]">
         {run.status === "running"
           ? "The duty table comes when the run finishes."
-          : "This run has no duty table: it has no motor, battery, engine, fuel cell or DC-DC converter, it failed, or it was made before LightSim 0.3."}
+          : isQuickRun(run)
+            ? "A quick run keeps no duty table. Set the case's Run mode to Full in the Cases tab and run it again for one."
+            : "This run has no duty table: it has no motor, battery, engine, fuel cell or DC-DC converter, it failed, or an earlier version made it."}
       </div>
     );
   }

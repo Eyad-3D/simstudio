@@ -137,6 +137,31 @@ it("shows an AI agent's change with who and why, and undoes it or its session in
   expect(notice()).toBeNull();
 });
 
+it("says nothing of the engine while it answers, and a sentence when it is lost (app pass 2)", async () => {
+  const { fetchVersion } = await import("../api");
+  useProjectStore.setState({ project: null, offline: false, dataChecks: [], runs: [], checksError: null });
+  const host = document.body.appendChild(document.createElement("div"));
+  await act(async () => createRoot(host).render(<StatusBar />));
+  const bar = host.querySelector("[data-engine]")!;
+  expect(bar.getAttribute("data-engine")).toBe("connected");
+  expect(host.textContent).not.toMatch(/backend|engine|connect/i);
+  // a request that cannot reach the engine at all
+  vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new TypeError("Failed to fetch")));
+  await act(async () => void (await fetchVersion()));
+  expect(bar.getAttribute("data-engine")).toBe("lost");
+  expect(host.textContent).toContain("Lost the connection to LightSim's engine");
+  // the next one that reaches it clears it
+  vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response('{"version":"1"}')));
+  await act(async () => void (await fetchVersion()));
+  expect(bar.getAttribute("data-engine")).toBe("connected");
+  expect(host.textContent).not.toContain("engine");
+  vi.unstubAllGlobals();
+  // an engine that never started: said too
+  act(() => useProjectStore.setState({ offline: true }));
+  expect(host.textContent).toContain("LightSim's engine could not be started");
+  act(() => useProjectStore.setState({ offline: false }));
+});
+
 it("counts warnings too, says when the Data Checks could not run, and names New for what it does", async () => {
   useProjectStore.setState({
     project: { id: "p", name: "Car", systems: [], dataBusConnections: [], cases: [] },

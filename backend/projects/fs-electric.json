@@ -865,7 +865,7 @@
           "value": 58.43,
           "tolerance": 3,
           "tolerancePct": true,
-          "source": "LightSim 0.3.0's own result on its own 979 m layout: a regression check only"
+          "source": "LightSim's own result on its own 979 m layout: a regression check only"
         }
       ]
     },

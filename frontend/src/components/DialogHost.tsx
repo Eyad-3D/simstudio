@@ -1,8 +1,19 @@
 import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import { useParamWindows } from "../paramWindows";
 import { useUIStore, type DialogRequest } from "../store/uiStore";
 
+/** The window the user is in: a part's window that has the focus, else the
+ *  main window (undefined). A question asked from a part's window (an FMU
+ *  chosen there) is drawn there, not behind it in the main window. */
+export function userWindow(): Window | undefined {
+  return useParamWindows.getState().windows.find((w) => !w.win.closed && w.win.document.hasFocus())?.win;
+}
+
 /** Renders the styled confirm/prompt modal requested via dialog.ts helpers.
- *  Mounted once (in App). Resolves the caller's promise on confirm/cancel. */
+ *  Mounted once (in App), it draws the modal in the window it was asked in
+ *  (a part's window, through a portal) or in the main window. Resolves the
+ *  caller's promise on confirm/cancel. */
 export function DialogHost() {
   const dialog = useUIStore((s) => s.dialog);
   const closeDialog = useUIStore((s) => s.closeDialog);
@@ -12,9 +23,13 @@ export function DialogHost() {
   // seed the prompt input each time a dialog opens, while rendering, so the
   // new dialog never shows the last one's text
   const [seededFor, setSeededFor] = useState<DialogRequest | null>(null);
+  // the window it is asked in: the asker's, else the one the user is in
+  // as it is asked (found once, so it stays there)
+  const [askedIn, setAskedIn] = useState<Window | undefined>(undefined);
   if (dialog !== seededFor) {
     setSeededFor(dialog);
     setText(dialog?.defaultValue ?? "");
+    setAskedIn(dialog ? (dialog.win ?? userWindow()) : undefined);
   }
 
   // focus + select it
@@ -27,6 +42,9 @@ export function DialogHost() {
     return () => clearTimeout(t);
   }, [dialog]);
 
+  // the window it is drawn in: the one it was asked in, while that is open
+  const win = askedIn && !askedIn.closed ? askedIn : window;
+
   useEffect(() => {
     if (!dialog) return;
     const onKey = (e: KeyboardEvent) => {
@@ -34,9 +52,10 @@ export function DialogHost() {
       dialog.resolve(null);
       closeDialog();
     };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [dialog, closeDialog]);
+    win.addEventListener("keydown", onKey);
+    if (win !== window) win.focus();
+    return () => win.removeEventListener("keydown", onKey);
+  }, [dialog, closeDialog, win]);
 
   if (!dialog) return null;
 
@@ -47,7 +66,7 @@ export function DialogHost() {
   const onConfirm = () => settle(dialog.kind === "prompt" ? text : true);
   const onCancel = () => settle(dialog.kind === "prompt" ? null : false);
 
-  return (
+  const modal = (
     <div
       className="fixed inset-0 z-[110] flex items-center justify-center bg-black/35"
       onMouseDown={(e) => {
@@ -116,12 +135,14 @@ export function DialogHost() {
               {dialog.altLabel}
             </button>
           )}
-          <button
-            className="ss-toolbtn border border-[color:var(--ss-border)] px-3"
-            onClick={onCancel}
-          >
-            {dialog.cancelLabel ?? "Cancel"}
-          </button>
+          {dialog.kind !== "notice" && (
+            <button
+              className="ss-toolbtn border border-[color:var(--ss-border)] px-3"
+              onClick={onCancel}
+            >
+              {dialog.cancelLabel ?? "Cancel"}
+            </button>
+          )}
           <button
             className={`rounded px-3 py-1 text-body font-semibold text-white ${
               dialog.danger ? "bg-red-600 hover:bg-red-700" : "bg-[color:var(--ss-accent-fill)] hover:brightness-110"
@@ -135,4 +156,5 @@ export function DialogHost() {
       </div>
     </div>
   );
+  return win === window ? modal : createPortal(modal, win.document.body);
 }

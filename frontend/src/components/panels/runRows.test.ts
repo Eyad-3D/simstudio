@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { SimRun, StoredRunInfo, SummaryValue } from "../../types";
 import { comparedPair, differenceOf } from "./chartUtils";
-import { figureColumns, isShipped, ranText, runRows, sortRows, type RunRow } from "./runRows";
+import { figureColumns, isQuickRun, isShipped, ranText, runRows, sortRows, statusText, type RunRow } from "./runRows";
 
 describe("the difference between two runs", () => {
   it("on one time grid: the second less the first, sample by sample, nothing interpolated", () => {
@@ -63,6 +63,16 @@ const listed = (r: SimRun): StoredRunInfo => {
 };
 
 describe("the table of runs", () => {
+  it("says a quick run is quick where it says the run succeeded", () => {
+    const snap = (mode?: "quick") => ({ snapshot: { case: { id: "c", name: "C", duration: 1, timeStep: 1, ...(mode ? { mode } : {}) } } }) as Partial<SimRun>;
+    const quick = run("q", 2, [], snap("quick"));
+    const full = run("f", 1, [], snap());
+    expect(isQuickRun(quick)).toBe(true);
+    expect(isQuickRun(full)).toBe(false);
+    const rows = runRows([quick, full], []);
+    expect(rows.map(statusText)).toEqual(["success · quick", "success"]);
+  });
+
   const a = run("a", 3_000, figures(14.2, 7.3, 80), { name: "Vehicle Mass 2,300 kg" });
   const b = run("b", 2_000, figures(13.1, 7.3, 82));
   const c = run("c", 1_000, figures(15.0, 7.2));

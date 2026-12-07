@@ -1,38 +1,75 @@
 import { useState } from "react";
 import { useProjectStore } from "../../store/projectStore";
-import type { ComponentDef, ElementInstance, ParameterDef, ParameterSource, ScalarValue, SourceKind } from "../../types";
+import type { ComponentDef, ElementInstance, ParamValue, ParameterDef, ParameterSource, ScalarValue, SourceKind } from "../../types";
 
 export const SOURCE_KINDS: SourceKind[] = ["measured", "datasheet", "estimated", "generated", "library default"];
 export const CONFIDENCE = ["0 · not checked", "1 · agrees with its source", "2 · source and method checked"];
 /** The confidence in words, as a row and a tooltip say it ("not checked", not "confidence 0"). */
 const SURE = ["not checked", "agrees with its source", "source and method checked"];
-/** "Generated, not checked": a recorded source's kind and how sure it is. */
-export const sourceWords = (src: ParameterSource) =>
-  `${src.kind.charAt(0).toUpperCase()}${src.kind.slice(1)}, ${SURE[src.confidence] ?? SURE[0]}`;
+/** A value written the same way whatever the order of a table's keys. */
+const canonical = (v: unknown): unknown =>
+  v && typeof v === "object" && !Array.isArray(v)
+    ? Object.keys(v)
+        .sort((a, b) => Number(a) - Number(b) || a.localeCompare(b))
+        .map((k) => [Number.isFinite(Number(k)) ? Number(k) : k, canonical((v as Record<string, unknown>)[k])])
+    : v;
+
+/** Whether a part's value is still the one its source was recorded for:
+ *  null when that is not known (a source recorded before 0.3). */
+export function sourceMatches(el: ElementInstance, def: ComponentDef, key: string): boolean | null {
+  const src = el.parameterSources?.[key];
+  if (!src || src.value === undefined) return null;
+  const now = el.parameterOverrides[key] ?? def.parameters.find((p) => p.key === key)?.default;
+  return JSON.stringify(canonical(now)) === JSON.stringify(canonical(src.value));
+}
+
+/** "Generated, not checked": a recorded source's kind and how sure it is; a
+ *  value changed since its source was recorded says so instead. */
+export const sourceWords = (src: ParameterSource, matches: boolean | null = null) =>
+  `${src.kind.charAt(0).toUpperCase()}${src.kind.slice(1)}, ${
+    matches === false
+      ? `no longer matches its source (recorded for ${typeof src.value === "object" ? "another table" : String(src.value)})`
+      : (SURE[src.confidence] ?? SURE[0])
+  }`;
 
 /** Values that can carry a source: numbers and tables (settings, text and
  *  scripts are choices, not data). */
 export const sourced = (p: ParameterDef) =>
   p.type === "number" || p.type === "table1d" || p.type === "table2d" || p.type === "table";
 
-/** A short tag for a recorded source, its full text in the tooltip. */
-export function SourceBadge({ src }: { src?: ParameterSource }) {
+/** A short tag for a recorded source, its full text in the tooltip;
+ *  `matches` false: the value has changed since (sourceMatches). */
+export function SourceBadge({
+  src,
+  matches = null,
+  compact = false,
+}: {
+  src?: ParameterSource;
+  matches?: boolean | null;
+  /** the docked panel: cut short to leave the name room; a part's window shows it whole */
+  compact?: boolean;
+}) {
   if (!src) return null;
-  const tip = `${src.kind} · ${SURE[src.confidence] ?? SURE[0]}${src.source ? ` · ${src.source}` : ""}${
-    src.note ? ` · ${src.note}` : ""
-  }`;
+  const tip = `${src.kind} · ${
+    matches === false ? sourceWords(src, false).replace(/^[^,]*, /, "") : (SURE[src.confidence] ?? SURE[0])
+  }${src.source ? ` · ${src.source}` : ""}${src.note ? ` · ${src.note}` : ""}`;
   return (
     <span
       // (it may shrink to half its cell and cut its text short, so in the narrow
       // Properties panel it neither sticks out nor takes the whole label; the
       // tooltip has the full text)
-      className="ml-1 max-w-[50%] min-w-0 shrink truncate rounded border border-[color:var(--ss-border)] px-1 text-meta leading-4 text-[color:var(--ss-text-dim)]"
+      className={`ml-1 ${compact ? "max-w-[50%] min-w-0 shrink truncate" : "shrink-0 whitespace-nowrap"} rounded border px-1 text-meta leading-4 ${
+        matches === false
+          ? "border-[color:var(--ss-warn)] text-[color:var(--ss-warn)]"
+          : "border-[color:var(--ss-border)] text-[color:var(--ss-text-dim)]"
+      }`}
       title={tip}
       aria-label={`Source: ${tip}`}
       data-testid="source-badge"
     >
+      {/* the kind alone: its confidence, in words, is in the tooltip ("datasheet 1" read as a count) */}
       {src.kind === "library default" ? "default" : src.kind}
-      {src.confidence > 0 ? ` ${src.confidence}` : ""}
+      {matches === false ? " · changed" : ""}
     </span>
   );
 }
@@ -68,6 +105,8 @@ export function ValueSources({ element, def }: { element: ElementInstance; def: 
   if (params.length === 0) return null;
   const { total, withSource, atDefault } = sourceCounts(element, def);
   const recorded = params.filter((p) => element.parameterSources?.[p.key]);
+  const valueOf = (k: string): ParamValue | undefined =>
+    element.parameterOverrides[k] ?? def.parameters.find((p) => p.key === k)?.default;
   const pick = (k: string) => {
     setKey(k);
     const src = element.parameterSources?.[k];
@@ -89,8 +128,13 @@ export function ValueSources({ element, def }: { element: ElementInstance; def: 
                 {p.label}
               </span>
               {/* one line; the source in full in the tooltip */}
-              <span className="min-w-0 flex-1 truncate text-[color:var(--ss-text-dim)]" title={src.source || undefined}>
-                {sourceWords(src)}
+              <span
+                className={`min-w-0 flex-1 truncate ${
+                  sourceMatches(element, def, p.key) === false ? "text-[color:var(--ss-warn)]" : "text-[color:var(--ss-text-dim)]"
+                }`}
+                title={src.source || undefined}
+              >
+                {sourceWords(src, sourceMatches(element, def, p.key))}
                 {src.source && ` · ${src.source}`}
               </span>
               <button
@@ -146,7 +190,14 @@ export function ValueSources({ element, def }: { element: ElementInstance; def: 
               <button
                 className="ss-toolbtn justify-center border border-[color:var(--ss-border)]"
                 onClick={() => {
-                  setParameterSource(element.id, key, { source: source.trim(), kind, confidence });
+                  // (with the value it is for: an edit after it shows the source no longer matches)
+                  const value = valueOf(key);
+                  setParameterSource(element.id, key, {
+                    source: source.trim(),
+                    kind,
+                    confidence,
+                    ...(value === undefined ? {} : { value: structuredClone(value) }),
+                  });
                   setKey("");
                 }}
               >

@@ -299,7 +299,12 @@ export const ElementNode = memo(({ data, selected }: NodeProps<ElementFlowNode>)
           ${isSub ? "border-dashed border-[color:var(--ss-accent)] bg-[color:var(--ss-accent-soft)]" : ""}
           ${selected ? "outline outline-2 outline-[color:var(--ss-accent)] shadow-md" : issue?.level === "error" ? "outline outline-2 outline-[color:var(--ss-err)]" : issue?.level === "warning" ? "outline outline-1 outline-[color:var(--ss-warn)]" : ""}`}
         style={{ width, height, ...(isSub ? {} : { borderColor: domainColor }) }}
-        title={isSub ? "Double-click to open sub-system" : `${def.name} — double-click for parameters`}
+        // the part's own name too: a zoomed-out diagram cuts it short
+        title={
+          isSub
+            ? `${element.label}: double-click to open sub-system`
+            : `${element.label === def.name ? def.name : `${element.label} (${def.name})`} — double-click for parameters`
+        }
       >
         {showLiveValues && badge && liveVal !== undefined && (
           <div
@@ -355,8 +360,12 @@ export const ElementNode = memo(({ data, selected }: NodeProps<ElementFlowNode>)
             />
           )),
         )}
-        <div className="ss-node-label pointer-events-none absolute left-1/2 top-full mt-1 flex w-[128px] -translate-x-1/2 flex-col items-center text-center text-meta leading-tight">
-          <div className="w-[96px]">
+        <div
+          className="ss-node-label pointer-events-none absolute left-1/2 top-full mt-1 flex w-[128px] -translate-x-1/2 flex-col items-center text-center text-meta leading-tight"
+          data-selected={selected || undefined}
+          style={{ "--ss-box-w": `${width}px` } as React.CSSProperties}
+        >
+          <div className="ss-node-name-room">
             <span
               data-node-name
               className={`rounded px-1 ${selected ? "font-semibold text-[color:var(--ss-accent)]" : "text-[color:var(--ss-node-icon)]"}`}

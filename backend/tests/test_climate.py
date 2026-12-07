@@ -139,7 +139,7 @@ def test_a_live_edit_of_the_demand_table_takes_effect_on_the_next_run():
                      "value": {"-20": 1.0, "40": 1.0}},
                     {"type": "set_param", "elementId": "clim", "key": "fan_power_kW", "value": 0.5}],
                    at_t=10.0)
-    assert any("'Climate.demand_table' changed" in m.text and "next run" in m.text
+    assert any("Climate · Heating/Cooling Demand changed: " in m.text and "next run" in m.text
                and "[NEW-LIVE-NEXT-RUN]" in m.text for m in r.messages), [m.text for m in r.messages]
     power = {round(p["t"], 3): p["value"] for p in series(r, "clim", "sig_power")}
     assert power[5.0] == pytest.approx(4.7)

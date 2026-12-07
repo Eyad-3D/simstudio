@@ -93,6 +93,15 @@ describe("comparing two runs", () => {
     expect(nameFromChanges([])).toBeUndefined();
   });
 
+  it("shows a change in 4 significant digits, more only where the two would read the same", () => {
+    // app pass 2: a study's "13.980583 → 12.621359 Ah"
+    const found = snap((s) => Object.assign(el(s, "el-vehicle").parameterOverrides, { cd: 0.2712345, mass_kg: 1927.4 }));
+    expect(texts(snap(), found)).toEqual([
+      "Vehicle · Vehicle Mass 1,927 → 1,927.4 kg",
+      "Vehicle · Drag Coefficient (Cd) 0.27 → 0.2712",
+    ]);
+  });
+
   it("compares the value the solver used: a case override wins, and one equal to the part's is no change", () => {
     const point = snap((s) => (s.case.parameterOverrides = { "el-vehicle": { mass_kg: 1500 } }));
     expect(texts(snap(), point)).toEqual(["Vehicle · Vehicle Mass 1,927 → 1,500 kg"]);
@@ -182,7 +191,7 @@ describe("comparing two runs", () => {
     // one the run did not make (it has the run's note) is marked so, as Run info's list marks it
     const deferred = snap((s) => (s.liveEdits = [{ t: 203.5, elementId: "el-vehicle", key: "mass_kg", value: 2400, note: "next run" }]));
     expect(texts(snap(), deferred)).toEqual([
-      "Live edit in this run at t ≈ 204 s: Vehicle · Vehicle Mass = 2,400 kg (not made: on the next run)",
+      "Live edit in this run at t ≈ 204 s: Vehicle · Vehicle Mass = 2,400 kg (not made in this run: it takes effect on the next run)",
     ]);
     const three = [{ text: "a", short: "A" }, { text: "b", short: "B" }, { text: "c", short: "C" }];
     expect(nameFromChanges(three)).toBe("A +2 more");

@@ -55,7 +55,7 @@ import {
   type Place,
 } from "../components/canvas/portPlaces";
 import { formatNumber } from "../format";
-import { PLACE_GAP, freeSpot, type Rect } from "../components/canvas/addPart";
+import { PLACE_GAP, freeSpot, withName, type Rect } from "../components/canvas/addPart";
 
 export function uid(prefix: string): string {
   return `${prefix}-${Math.random().toString(36).slice(2, 9)}`;
@@ -98,6 +98,20 @@ function fromDisk(stored: api.StoredProject): {
 
 /** A project from before 0.3.0 may carry its studies; they now live with the
  *  runs (PLT-34). Returns the project without them, and them. */
+/** Why a file's text is not readable as a project, in plain words: where
+ *  it is damaged, from the parser's line and column or its position. */
+function damagedWords(name: string, text: string, why: string): string {
+  const lc = /line (\d+) column (\d+)/.exec(why);
+  const pos = /position (\d+)/.exec(why);
+  let at = "";
+  if (lc) at = ` at line ${lc[1]}, column ${lc[2]}`;
+  else if (pos) {
+    const before = text.slice(0, Number(pos[1]));
+    at = ` at line ${before.split("\n").length}, column ${before.length - before.lastIndexOf("\n")}`;
+  }
+  return `'${name}' is damaged: it stops being a project file${at}. Repair it there in a text editor, or open a saved copy.`;
+}
+
 function splitStudies(project: LegacyProject): { project: Project; studies: Study[] } {
   const { studies, ...rest } = project;
   return { project: rest, studies: Array.isArray(studies) ? studies : [] };
@@ -106,6 +120,23 @@ function splitStudies(project: LegacyProject): { project: Project; studies: Stud
 /** What a project opened afresh starts with: no studies (they load with its
  *  runs), not a file outside the projects folder, not read-only. */
 const NO_FILE = { studies: [] as Study[], filePath: null, readOnly: null };
+
+/** Nothing of another project's runs: its runs and studies, the run shown,
+ *  the last values its run put on the diagram's parts, and the notice of
+ *  how its last run ended (an imported project may keep the same id). */
+const NO_RUNS = {
+  runs: [] as SimRun[],
+  storedRunCount: 0,
+  runIndex: [] as StoredRunInfo[],
+  runsLoading: false,
+  activeRunId: null,
+  overlayRunIds: [] as string[],
+  studies: [] as Study[],
+  liveValues: {} as Record<string, number>,
+  liveT: 0,
+  livePct: 0,
+  finishNotice: null,
+};
 
 // Saves run one after another, so a second Save starts from the revision the
 // first one returned instead of looking like a conflict with it.
@@ -210,7 +241,7 @@ function groupOffset(
   const size = { w: Math.max(...boxes.map((b) => b.x + b.w)) - x0, h: Math.max(...boxes.map((b) => b.y + b.h)) - y0 };
   const g = PLACE_GAP / 2;
   const taken = (project.systems.find((s) => s.id === systemId)?.elements ?? []).map((e) => {
-    const b = partBox(e, libraryById);
+    const b = withName(partBox(e, libraryById));
     return { x: b.x - g, y: b.y - g, w: b.w + 2 * g, h: b.h + 2 * g };
   });
   const spot = freeSpot(at ?? { x: x0 + 28, y: y0 + 28 }, size, [...taken, ...avoid], PLACE_GAP);
@@ -301,6 +332,9 @@ export interface FinishNotice {
   studyId?: string;
 }
 let noticeSeq = 0;
+/** How long a run's success notice stays, ms: the result is in Results
+ *  and the line in Messages. */
+export const SUCCESS_NOTICE_MS = 8000;
 
 /** An AI agent's change to the open project's file, for its notice. */
 export interface AgentChange {
@@ -662,9 +696,11 @@ export interface ProjectState {
   exportProject: () => Promise<void>;
   /** Open a project file's JSON as a new, unsaved project (upgraded by the
    *  engine to the current format first). */
-  importProject: (json: string) => Promise<void>;
+  /** Open a project file's text (`name`: the file's, for the words); the
+   *  reason it was not opened, in words, or null */
+  importProject: (json: string, name?: string) => Promise<string | null>;
   /** Open a zip bundle (a project with its attached files). */
-  importBundle: (zip: Blob) => Promise<void>;
+  importBundle: (zip: Blob, name?: string) => Promise<string | null>;
   /** Attach a file to the project (STD-02); resolves with its path, or null. */
   attachFile: (file: File) => Promise<string | null>;
   /** Remove an attached file from the project and its resources folder. */
@@ -1039,15 +1075,10 @@ export const useProjectStore = create<ProjectState>((set, get) => {
       exampleId: null,
       activeSystemId: project.systems.find((s) => s.parentId === null)?.id ?? project.systems[0]?.id,
       activeCaseId: project.cases[0]?.id ?? null,
-      activeRunId: null,
-      overlayRunIds: [],
       selectedElementId: null,
       past: [],
       future: [],
-      runs: [],
-      storedRunCount: 0,
-      runIndex: [],
-      runsLoading: false,
+      ...NO_RUNS,
       ...NO_FILE,
       readOnly,
       dataChecks: null,
@@ -1318,7 +1349,14 @@ export const useProjectStore = create<ProjectState>((set, get) => {
     if (notice.show === "results" && ui.ribbonTab === "results") return;
     // (the page first: arriving on Results puts a notice of results away)
     if (notice.show === "results" && ui.resultsAfterRun) ui.setRibbonTab("results");
-    set({ finishNotice: { ...notice, seq: ++noticeSeq } });
+    const seq = ++noticeSeq;
+    set({ finishNotice: { ...notice, seq } });
+    // a success says itself and goes; anything else stays until closed, the
+    // next run or another project
+    if (notice.level === "info")
+      setTimeout(() => {
+        if (get().finishNotice?.seq === seq) set({ finishNotice: null });
+      }, SUCCESS_NOTICE_MS);
   }
 
   /** A sweep's or study's progress as its points end (STU-17). */
@@ -2096,15 +2134,10 @@ export const useProjectStore = create<ProjectState>((set, get) => {
         exampleId: null,
         activeSystemId: rootId,
         activeCaseId: caseId,
-        activeRunId: null,
-        overlayRunIds: [],
         selectedElementId: null,
         past: [],
         future: [],
-        runs: [],
-        storedRunCount: 0,
-        runIndex: [],
-        runsLoading: false,
+        ...NO_RUNS,
         ...NO_FILE,
         dataChecks: null,
         checksError: null, refused: null,
@@ -2128,15 +2161,10 @@ export const useProjectStore = create<ProjectState>((set, get) => {
           exampleId: null,
           activeSystemId: project.systems.find((s) => s.parentId === null)?.id ?? project.systems[0]?.id,
           activeCaseId: project.cases[0]?.id ?? null,
-          activeRunId: null,
-          overlayRunIds: [],
           selectedElementId: null,
           past: [],
           future: [],
-          runs: [],
-          storedRunCount: 0,
-          runIndex: [],
-          runsLoading: false,
+          ...NO_RUNS,
           ...NO_FILE,
           dataChecks: null,
           checksError: null, refused: null,
@@ -2168,15 +2196,10 @@ export const useProjectStore = create<ProjectState>((set, get) => {
         exampleId: null,
         activeSystemId: rootSystemOf(project).id,
         activeCaseId: project.cases[0]?.id ?? null,
-        activeRunId: null,
-        overlayRunIds: [],
         selectedElementId: null,
         past: [],
         future: [],
-        runs: [],
-        storedRunCount: 0,
-        runIndex: [],
-        runsLoading: false,
+        ...NO_RUNS,
         dataChecks: null,
         checksError: null, refused: null,
         dirty: true,
@@ -2200,15 +2223,10 @@ export const useProjectStore = create<ProjectState>((set, get) => {
         exampleId: id,
         activeSystemId: rootSystemOf(project).id,
         activeCaseId: project.cases[0]?.id ?? null,
-        activeRunId: null,
-        overlayRunIds: [],
         selectedElementId: null,
         past: [],
         future: [],
-        runs: [],
-        storedRunCount: 0,
-        runIndex: [],
-        runsLoading: false,
+        ...NO_RUNS,
         ...NO_FILE,
         dataChecks: null,
         checksError: null, refused: null,
@@ -2284,7 +2302,10 @@ export const useProjectStore = create<ProjectState>((set, get) => {
           log("error", `Not saved: ${readOnly}`);
           return;
         }
-        const where = filePath ? ` to ${filePath}` : " to the server";
+        // a file the user chose is named; otherwise the app's own project
+        // store, which a user of the desktop app knows as nothing ("the
+        // server" said there was one, app pass 2)
+        const where = filePath ? ` to ${filePath}` : "";
         try {
           const res = await api.saveProject(project, revision);
           void approveTypedScripts(project);
@@ -2379,7 +2400,7 @@ export const useProjectStore = create<ProjectState>((set, get) => {
           readOnly: null,
           exampleId: null,
           dirty: s.project !== project,
-          ...(sameProject ? {} : { runs: [], storedRunCount: 0, runIndex: [], studies: [], activeRunId: null, overlayRunIds: [] }),
+          ...(sameProject ? {} : NO_RUNS),
         }));
         if (trustedProject === project.id) trustedProject = picked.id;
         log(
@@ -2483,17 +2504,17 @@ export const useProjectStore = create<ProjectState>((set, get) => {
       log("info", `Project exported as ${projectFileName(project)}.`);
     },
 
-    importProject: async (json) => {
+    importProject: async (json, name = "The file") => {
       const { log, offline } = get();
+      const fail = (words: string) => (log("error", words), words);
       let raw: api.StoredProject;
       try {
         raw = JSON.parse(json) as api.StoredProject;
-        if (!raw || typeof raw !== "object" || !raw.id || !Array.isArray(raw.systems)) {
-          throw new Error("not a LightSim project file");
-        }
       } catch (e) {
-        log("error", `Import failed: ${(e as Error).message}`);
-        return;
+        return fail(damagedWords(name, json, (e as Error).message));
+      }
+      if (!raw || typeof raw !== "object" || !raw.id || !Array.isArray(raw.systems)) {
+        return fail(`'${name}' is not a LightSim project file: it has no parts or no project id.`);
       }
       // a file saved from the engine's API may carry bookkeeping: drop it
       const { project: parsed } = fromDisk(raw);
@@ -2502,27 +2523,29 @@ export const useProjectStore = create<ProjectState>((set, get) => {
         try {
           reply = await api.upgradeProject(parsed);
         } catch (e) {
-          log("error", `Import failed: ${(e as Error).message}`);
-          return;
+          return fail(`'${name}' could not be opened: ${(e as Error).message}`);
         }
       }
       // offline (no engine): open it as it is; the engine upgrades it on save
       const { project, studies } = reply ? { project: reply.project, studies: reply.studies } : splitStudies(parsed);
       openImported(project, studies, reply?.readOnly ?? null, `Project '${project.name}' imported.`);
       noteFormat(project.name, reply?.upgradedFrom ?? null, reply?.readOnly ?? null);
+      return null;
     },
 
-    importBundle: async (zip) => {
+    importBundle: async (zip, name = "The file") => {
       let reply: api.UpgradeReply;
       try {
         reply = await api.importBundle(zip);
       } catch (e) {
-        get().log("error", `Import failed: ${(e as Error).message}`);
-        return;
+        const words = `'${name}' could not be opened: ${(e as Error).message}`;
+        get().log("error", words);
+        return words;
       }
       const n = reply.project.attachments?.length ?? 0;
       openImported(reply.project, reply.studies, reply.readOnly, `Project '${reply.project.name}' imported with ${countOf(n, "attached file")}.`);
       noteFormat(reply.project.name, reply.upgradedFrom, reply.readOnly);
+      return null;
     },
 
     attachFile: async (file) => {
@@ -2573,15 +2596,10 @@ export const useProjectStore = create<ProjectState>((set, get) => {
         exampleId: null,
         activeSystemId: rootSystemOf(project).id,
         activeCaseId: project.cases[0]?.id ?? null,
-        activeRunId: null,
-        overlayRunIds: [],
         selectedElementId: null,
         past: [],
         future: [],
-        runs: [],
-        storedRunCount: 0,
-        runIndex: [],
-        runsLoading: false,
+        ...NO_RUNS,
         ...NO_FILE,
         dataChecks: null,
         checksError: null, refused: null,
@@ -2712,7 +2730,7 @@ export const useProjectStore = create<ProjectState>((set, get) => {
       if (!project) return [];
       set({ checking: true });
       try {
-        const checks = await api.validateProject(project);
+        const checks = checksToShow(project, await api.validateProject(project));
         set({ dataChecks: checks, checking: false, checksError: null, refused: null });
         if (get().project !== project) scheduleRecheck(); // edited while it checked
         const errors = checks.filter((c) => c.level === "error").length;
@@ -2775,11 +2793,12 @@ export const useProjectStore = create<ProjectState>((set, get) => {
           log("error", said ? `'${name}' failed.` : `'${name}' failed; the engine gave no reason.`, false);
           tell({ level: "error", text: `'${name}' failed: see Messages.`, show: "messages" });
         } else {
+          const stopped = incompleteReason(result);
+          const ended = stopped ?? (result.status === "warning" ? "finished with warnings" : "finished");
           log(
             result.status === "warning" ? "warning" : "info",
-            `Simulation finished with status '${result.status}'. ${countOf(result.channels.length, "channel")} available in Results.`,
+            `'${name}' ${ended}: ${countOf(result.channels.length, "channel")} in Results.`,
           );
-          const stopped = incompleteReason(result);
           tell(
             stopped
               ? { level: "warning", text: `'${name}' ${stopped}.`, show: "results" }
@@ -2903,7 +2922,7 @@ export const useProjectStore = create<ProjectState>((set, get) => {
       // the points are in Cases & Parameters, on the model's page: shown
       // there when the user is on it (UX-21)
       const ui = useUIStore.getState();
-      if (!failed && ui.ribbonTab !== "results" && ui.ribbonTab !== "start") ui.focusPanel("cases");
+      if (!failed && ui.ribbonTab !== "results" && ui.ribbonTab !== "start") showFsPoints();
       log("info", "Formula Student events run: their points are in Cases & Parameters → Formula Student points.");
       announce(
         failed
@@ -2927,13 +2946,17 @@ export const useProjectStore = create<ProjectState>((set, get) => {
       updateProject((draft) => {
         if (!task && driver) {
           const sys = draft.systems.find((x) => x.id === driver.sys.id);
-          sys?.elements.push({
+          const added: ElementInstance = {
             id: taskId,
             componentDefId: "signal.driving_task",
             label: "Imported lap",
             position: { x: driver.e.position.x - 200, y: driver.e.position.y },
             parameterOverrides: {},
-          });
+          };
+          // left of the Driver, or the nearest free room (it covered Brake FL)
+          const off = groupOffset(project, driver.sys.id, [added], get().libraryById, added.position);
+          added.position = { x: added.position.x + off.x, y: added.position.y + off.y };
+          sys?.elements.push(added);
           // its target into the Driver, unless something already feeds it
           const fed = draft.dataBusConnections.some(
             (d) =>
@@ -2965,7 +2988,9 @@ export const useProjectStore = create<ProjectState>((set, get) => {
         "info",
         `Imported lap added as case '${name}': ${formatNumber(lap.duration_s, "en", { maximumFractionDigits: 1 })} s, ` +
           `${formatNumber(lap.distance_m / 1000, "en", { maximumFractionDigits: 3 })} km` +
-          `${lap.repeated > 1 ? ` (${lap.repeated} laps)` : ""}; source file SHA-256 ${sha256}. ` +
+          // the file's fingerprint, short: enough to tell two files apart,
+          // not 64 characters of noise in Messages (app pass 2)
+          `${lap.repeated > 1 ? ` (${lap.repeated} laps)` : ""}; file fingerprint ${sha256.slice(0, 8)}. ` +
           "Its speed comes from the file: LightSim gives the energy and the loads for that speed, not the cornering.",
       );
     },
@@ -3303,6 +3328,10 @@ export const useProjectStore = create<ProjectState>((set, get) => {
     passesRunGate: async (caseId) => {
       const { project, log } = get();
       if (!project) return false;
+      if (!hasParts(project)) {
+        log("error", EMPTY_RUN);
+        return false;
+      }
       if (!(await trustsCode(project))) {
         log("warning", "Run cancelled: the project's code was not trusted. Run again to be asked again.");
         return false;
@@ -3362,8 +3391,9 @@ export const useProjectStore = create<ProjectState>((set, get) => {
         title: when === "open" ? `This project contains ${scripts} you have not approved` : `Run ${scripts} you have not approved?`,
         message:
           "Scripts are Python code that runs while the model simulates. " +
-          (n === 1 ? "This one came" : "These came") +
-          " with the project, from another computer or changed since you last approved them. " +
+          (n === 1
+            ? "This script is new to this computer: it came with the project, or its code changed since you approved it. "
+            : "These scripts are new to this computer: they came with the project, or their code changed since you approved them. ") +
           "Read the code and run it only if you trust where the project came from.",
         note:
           report.mode === "always-prompt"
@@ -3396,7 +3426,7 @@ export const useProjectStore = create<ProjectState>((set, get) => {
       activeStudy?.cancel();
       if (activeRun) {
         activeRun.cancel();
-        get().log("info", "Stop requested — waiting for the solver to wind down …");
+        get().log("info", "Stopping the run at its next step …");
       }
     },
 
@@ -3556,7 +3586,7 @@ async function recheck(): Promise<void> {
     return;
   }
   try {
-    const checks = await api.validateProject(project);
+    const checks = checksToShow(project, await api.validateProject(project));
     // an edit made meanwhile has a re-check of its own coming
     if (useProjectStore.getState().project === project) useProjectStore.setState({ dataChecks: checks, checksError: null, refused: null });
   } catch (e) {
@@ -3583,6 +3613,13 @@ export async function confirmReplaceProject(action: string): Promise<boolean> {
 
 // -- convenience selectors ----------------------------------------------------
 
+/** An empty diagram has nothing to check yet: no part badge, Problems row or
+ *  status-bar count. The engine's own "The diagram is empty" error still
+ *  refuses every run of it; a run started in the app says why in one line. */
+const hasParts = (p: Project) => p.systems.some((s) => s.elements.length > 0);
+const checksToShow = (p: Project, checks: DataCheck[]) => (hasParts(p) ? checks : []);
+export const EMPTY_RUN = "Nothing to run yet: the diagram is empty. Add parts from Components, or start from an example.";
+
 /** "1 error", "2 errors". */
 export function countOf(n: number, noun: string): string {
   return `${n} ${noun}${n === 1 ? "" : "s"}`;
@@ -3607,6 +3644,9 @@ export interface Problem {
   paramKey?: string | null;
   /** the case it is about (a case's own value): a click makes it active */
   caseId?: string | null;
+  /** the signal input with no source it is about (its port id, of the first
+   *  part): a click opens Data Bus Connections at it */
+  portId?: string | null;
   /** the engine's own words for it (codes, paths), for a report */
   code?: string;
   /** Data Checks, or the run it came from; `changedSince` counts the changes
@@ -3668,13 +3708,17 @@ export function problemsOf(
     // engines before 0.3 name one part at most
     elementIds: (c.elementIds?.length ? c.elementIds : c.elementId ? [c.elementId] : []).filter((id) => ids.has(id)),
     paramKey: c.paramKey,
+    portId: c.portId,
     caseId: c.caseId,
     source: "check" as const,
   }));
   if (run) {
     const source = { caseName: run.caseName, startedAt: run.startedAt, changedSince: changesSince(run, project, lib).changes.length };
     for (const m of runProblemsOf(dataChecks, run)) {
-      out.push({ level: m.level, text: m.text, elementIds: partsNamed(m.text, elements), source });
+      // (a message about one part's table: its window opens at that table)
+      const own = m.elementId && ids.has(m.elementId) ? [m.elementId] : [];
+      const named = partsNamed(m.text, elements).filter((id) => !own.includes(id));
+      out.push({ level: m.level, text: m.text, elementIds: [...own, ...named], paramKey: own.length ? m.paramKey : undefined, source });
     }
   }
   const rank = { error: 0, warning: 1, info: 2 };
@@ -3720,6 +3764,18 @@ export function openStudyCharts(studyId: string): void {
   ui.setRibbonTab("results");
 }
 
+/** Cases & Parameters at its Formula Student points, which sit far down the
+ *  panel: what the events' notice offers. */
+function showFsPoints(): void {
+  useUIStore.getState().focusPanel("cases");
+  // (a panel brought to the front draws on the next frame)
+  requestAnimationFrame(() =>
+    requestAnimationFrame(() =>
+      document.querySelector("[aria-label='Formula Student points']")?.scrollIntoView?.({ block: "start" }),
+    ),
+  );
+}
+
 /** Do what a finish notice's button offers (UX-21), and put the notice away. */
 export function followNotice(target: "show" | "study"): void {
   const { finishNotice: n, dismissFinishNotice } = useProjectStore.getState();
@@ -3730,14 +3786,11 @@ export function followNotice(target: "show" | "study"): void {
   else if (n.show === "results") ui.setRibbonTab("results");
   else {
     if (ui.ribbonTab === "results" || ui.ribbonTab === "start") ui.setRibbonTab("home");
-    ui.focusPanel(n.show === "cases" ? "cases" : "messages");
+    if (n.show === "cases") showFsPoints();
+    else ui.focusPanel("messages");
   }
 }
 
-// a notice about a run of the project open before has nothing to show here
-useProjectStore.subscribe((s, prev) => {
-  if (s.finishNotice && prev.finishNotice && s.project?.id !== prev.project?.id) useProjectStore.setState({ finishNotice: null });
-});
 // going to the Results page shows what a notice of results offered
 useUIStore.subscribe((s, prev) => {
   if (s.ribbonTab === "results" && prev.ribbonTab !== "results" && useProjectStore.getState().finishNotice?.show === "results")
