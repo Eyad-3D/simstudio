@@ -155,7 +155,7 @@ def model_differences(a: Optional[tuple[Project, SimCase]], b: Optional[tuple[Pr
                       limit: int = 60) -> list[str]:
     """What differs between the models and cases two runs were made with."""
     if a is None or b is None:
-        return ["One of the runs keeps no copy of its model (runs from before 0.3.0), "
+        return ["One of the runs keeps no copy of its model (an earlier version made it), "
                 "so the model differences are unknown."]
     (pa, ca), (pb, cb) = a, b
     out: list[str] = []
