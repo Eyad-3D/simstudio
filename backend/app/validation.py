@@ -20,7 +20,15 @@ from . import cycles
 from .fmu.block import COMPONENT_ID as FMU_COMPONENT
 from .fmu.block import problems as fmu_problems
 from .library import library_by_id
-from .schemas import TABLE_TYPES, ComponentDef, DataCheck, ElementInstance, ParameterDef, Project, SimCase
+from .schemas import (
+    TABLE_TYPES,
+    ComponentDef,
+    DataCheck,
+    ElementInstance,
+    ParameterDef,
+    Project,
+    SimCase,
+)
 from .solver import (
     Model,
     ModelError,

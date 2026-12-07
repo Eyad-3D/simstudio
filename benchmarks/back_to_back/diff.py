@@ -300,7 +300,8 @@ FIELDS = {
                   "solverOptions": "text", "liveEdits": "text", "scriptRunners": "text"},
     # (each live edit within its list's text)
     "LiveEdit": {"t": "text", "elementId": "text", "key": "text", "value": "text", "note": "text"},
-    "SimMessage": {"level": "own", "text": "own"},
+    # (the part and table a stopped run's error is about: where Problems opens)
+    "SimMessage": {"level": "own", "text": "own", "elementId": "text", "paramKey": "text"},
     "Channel": {"elementId": "key", "portId": "key", "label": "text", "unit": "text",
                 "timeSeries": "own", "min": "own", "max": "own", "mean": "own"},
     "SummaryValue": {"key": "key", "label": "text", "value": "unit", "unit": "text",
