@@ -2,7 +2,7 @@ import { useId } from "react";
 import { Plus, Trash2 } from "lucide-react";
 import { gapText, GRADE_TEXT, gradeTitle } from "../../references";
 import { useProjectStore } from "../../store/projectStore";
-import type { ReferenceCheck, ReferenceGrade, ReferenceValue, SimCase } from "../../types";
+import type { ReferenceCheck, ReferenceGrade, ReferenceValue, SimCase, SimRun } from "../../types";
 import { formatNumber } from "../../format";
 
 const GRADE_CLASS: Record<ReferenceGrade, string> = {
@@ -44,16 +44,43 @@ function CheckLine({ c }: { c: ReferenceCheck }) {
   );
 }
 
+type Judged = Pick<SimRun, "sweepValue" | "sweepParam" | "sweepUnit" | "snapshot">;
+
+/** Why the case's expected values do not judge this run, or null: they are
+ *  numbers for the case as it is, and a sweep point or a live edit ran it
+ *  with another value. (Hand calculations come from the run's own model,
+ *  so they still apply.) */
+export function unjudgedWhy(run: Judged | null | undefined): string | null {
+  if (!run) return null;
+  if (run.sweepValue != null) {
+    const value = `${formatNumber(run.sweepValue)}${run.sweepUnit ? ` ${run.sweepUnit}` : ""}`;
+    return `Not judged: this run sets ${run.sweepParam ?? "a value"} to ${value}, and the expected values are for the case as it is.`;
+  }
+  if (run.snapshot?.liveEdits.some((e) => !e.note))
+    return "Not judged: a value was changed while this run ran, and the expected values are for the case as it is.";
+  return null;
+}
+
 /** The run's expected values and hand calculations (VAL-35), as Results and
- *  Run info show them: the user's first, the automatic ones after. */
-export function ReferenceList({ checks, compact = false }: { checks: ReferenceCheck[]; compact?: boolean }) {
+ *  Run info show them: the user's first, the automatic ones after. A run
+ *  the expected values do not judge (`unjudged`) says why in their place. */
+export function ReferenceList({
+  checks,
+  compact = false,
+  unjudged = null,
+}: {
+  checks: ReferenceCheck[];
+  compact?: boolean;
+  unjudged?: string | null;
+}) {
   const mine = checks.filter((c) => !c.automatic);
   const auto = checks.filter((c) => c.automatic);
   if (checks.length === 0) return null;
   const failed = auto.filter((c) => c.grade !== "within");
   return (
     <div className="text-meta" role="region" aria-label="Expected values">
-      {mine.length > 0 && (
+      {mine.length > 0 && unjudged && <p className="m-0 text-[color:var(--ss-text-dim)]">{unjudged}</p>}
+      {mine.length > 0 && !unjudged && (
         <ul className="m-0 flex list-none flex-col gap-0.5 p-0">
           {mine.map((c, i) => (
             <CheckLine key={i} c={c} />

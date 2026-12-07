@@ -5,7 +5,7 @@ import { confirmReplaceProject, countOf, useProjectStore } from "../../store/pro
 import { useUIStore } from "../../store/uiStore";
 import type { SimRun } from "../../types";
 import { fmtNum } from "./chartUtils";
-import { ReferenceList } from "./ExpectedValues";
+import { ReferenceList, unjudgedWhy } from "./ExpectedValues";
 import { RunSourcesView } from "./RunSourcesView";
 import { formatNumber } from "../../format";
 
@@ -161,7 +161,7 @@ export function RunInfo({ run }: { run: SimRun }) {
           <>
             <dt>Expected</dt>
             <dd>
-              <ReferenceList checks={run.result.references} />
+              <ReferenceList checks={run.result.references} unjudged={unjudgedWhy(run)} />
             </dd>
           </>
         )}
