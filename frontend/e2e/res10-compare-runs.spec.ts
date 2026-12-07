@@ -47,7 +47,7 @@ test("RES-10: a re-run is named by its change and compared with the run before",
   await expect(baseline.locator("option").first()).toHaveText(/^Previous run of this case \(\d/);
 
   // every number against the baseline: heavier uses more, drives as far
-  await expect(headlineTile(page, "Consumption")).toContainText(/\+\d+(\.\d+)? \(\+\d+\.\d %\) vs baseline/);
+  await expect(headlineTile(page, "Consumption")).toContainText(/\+\d+\.\d+ % vs baseline/);
   await openSummary(page);
   const header = page.getByRole("region", { name: "Summary" }).getByRole("row").first();
   await expect(header).toContainText("Change");

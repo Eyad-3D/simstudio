@@ -1,7 +1,7 @@
 // Results-side defects the second pass through the app found (app pass 2,
 // 7 Dec), each checked where a person sees it.
 import { expect, test } from "@playwright/test";
-import { openApp, openFromMenu, ribbonTab, showPanel } from "./app";
+import { openApp, openFromMenu, ribbonTab, runActiveCase, runButton, showPanel } from "./app";
 
 test("app pass 2 #7: the X axis box keeps its width when Distance is off", async ({ page }) => {
   await page.setViewportSize({ width: 1366, height: 768 });
@@ -25,4 +25,24 @@ test("app pass 2 #23: coming back to Messages shows the newest message", async (
   await showPanel(page, "Problems");
   await showPanel(page, "Messages");
   await expect(page.getByText(/^Example 'P2 Hybrid Car' opened as a copy/).last()).toBeInViewport();
+});
+
+test("app pass 2 crowding 4: the result cards show their change whole, under the label Estimates", async ({ page }) => {
+  test.setTimeout(180_000);
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await openApp(page);
+  await openFromMenu(page, "FS Electric (generic)");
+  // a run of the first case (Acceleration 75 m), against its stored result
+  await runActiveCase(page);
+  await expect(runButton(page)).toBeEnabled({ timeout: 150_000 });
+  const cards = page.getByRole("definition").filter({ hasText: "vs baseline" }).filter({ visible: true });
+  await expect(cards.first()).toBeVisible();
+  const cut = await page.locator("dl[aria-label='Headline results'] .truncate").evaluateAll((els) =>
+    els.filter((e) => e.textContent?.includes("vs baseline") && e.scrollWidth > e.clientWidth).map((e) => e.textContent),
+  );
+  expect(cut).toEqual([]);
+  // the word labels the row: it stands before the cards
+  const label = page.getByTitle(/results are estimates/).filter({ hasText: /^Estimates$/ });
+  const row = page.locator("dl[aria-label='Headline results']").filter({ visible: true });
+  expect((await label.boundingBox())!.x).toBeLessThan((await row.boundingBox())!.x);
 });

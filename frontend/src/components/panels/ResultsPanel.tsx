@@ -1385,6 +1385,12 @@ export function ResultsPanel() {
         {/* the run's headline numbers, each with its marks, in view at once */}
         {headline.length > 0 && !figures && (
           <div className="flex shrink-0 items-center gap-1 border-b border-[color:var(--ss-border)] p-1">
+            {/* (the row's label, before the cards it is about) */}
+            {estimate && (
+              <span className="shrink-0 px-1 text-meta text-[color:var(--ss-text-dim)]" title={ESTIMATE}>
+                Estimates
+              </span>
+            )}
             <dl aria-label="Headline results" className="m-0 flex min-w-0 flex-1 flex-wrap gap-1">
               {headline.map((s, i) => {
                 const ch = baseline && changeOf(s, baseline.result.summary.find((b) => sameFigure(b, s)));
@@ -1408,7 +1414,8 @@ export function ResultsPanel() {
                               : `${ch.diff} (${ch.pct}) against the baseline, ${runTitle(baseline)}`
                           }
                         >
-                          {ch.noise ? "~ 0" : `${ch.diff} (${ch.pct})`} vs baseline
+                          {/* (the share fits a 128 px card; the tooltip gives both) */}
+                          {ch.noise ? "~ 0" : ch.pct === "—" ? ch.diff : ch.pct} vs baseline
                         </div>
                       )}
                     </dd>
@@ -1416,11 +1423,6 @@ export function ResultsPanel() {
                 );
               })}
             </dl>
-            {estimate && (
-              <span className="shrink-0 px-1 text-meta text-[color:var(--ss-text-dim)]" title={ESTIMATE}>
-                estimates
-              </span>
-            )}
           </div>
         )}
 

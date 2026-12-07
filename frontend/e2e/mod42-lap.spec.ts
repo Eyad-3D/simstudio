@@ -36,7 +36,7 @@ test("MOD-42: a lap case on the Skidpad gives its lap and sector times as estima
 
   await runActiveCase(page);
   await expect(headlineTile(page, "Lap time")).toBeVisible();
-  await expect(page.getByTitle(/results are estimates/).filter({ hasText: /^estimates$/ })).toBeVisible();
+  await expect(page.getByTitle(/results are estimates/).filter({ hasText: /^Estimates$/ })).toBeVisible();
   await openSummary(page);
   await expect(page.getByRole("row", { name: /^Lap time/ })).toBeVisible();
   await expect(page.getByRole("row", { name: /^Sector 2 time/ })).toBeVisible();
