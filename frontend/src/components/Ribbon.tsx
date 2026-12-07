@@ -82,9 +82,9 @@ const TABS: { id: RibbonTab; label: string }[] = [
 
 function RibbonGroup({ label, children }: { label: string; children: React.ReactNode }) {
   return (
-    <div className="flex flex-col border-r border-[color:var(--ss-border)] px-2 last:border-r-0">
+    <div data-ribbon-group className="flex flex-col border-r border-[color:var(--ss-border)] px-2 last:border-r-0">
       <div className="flex flex-1 items-center gap-1">{children}</div>
-      <div className="pb-0.5 text-center text-meta leading-3 text-[color:var(--ss-text-dim)]">
+      <div data-ribbon-caption className="pb-0.5 text-center text-meta leading-3 text-[color:var(--ss-text-dim)]">
         {label}
       </div>
     </div>
@@ -482,7 +482,10 @@ function SimulationsTab() {
   return (
     <>
       <RibbonGroup label="Cases">
-        <div className="flex flex-col justify-center gap-1 py-1">
+        {/* two rows within the band's 72 px with the caption under them: with
+            27 px rows, 4 px apart and 4 px above and below, the caption fell
+            below the band, half under the First steps bar */}
+        <div className="flex flex-col justify-center gap-0.5">
           <div className="flex items-center gap-1">
             <select
               className="ss-input w-[150px]"
@@ -527,7 +530,7 @@ function SimulationsTab() {
                 : "—"}
             </span>
             <button
-              className="ss-toolbtn border border-[color:var(--ss-border)] px-1.5 text-meta"
+              className="ss-toolbtn min-h-[22px] border border-[color:var(--ss-border)] px-1.5 py-0 text-meta"
               title="Edit duration, step, decimation and pacing in the Cases & Parameters panel"
               onClick={() => useUIStore.getState().focusPanel("cases")}
             >
@@ -1265,7 +1268,10 @@ export function Ribbon() {
       </div>
       {/* the Start page has no commands of its own: no band */}
       {tab !== "start" && (
-        <div className="flex h-[72px] items-stretch border-t border-[color:var(--ss-border)] bg-[color:var(--ss-panel)] px-1">
+        <div
+          data-ribbon-band
+          className="flex h-[72px] items-stretch border-t border-[color:var(--ss-border)] bg-[color:var(--ss-panel)] px-1"
+        >
           {tab === "home" && <HomeTab />}
           {tab === "simulations" && <SimulationsTab />}
           {tab === "results" && <ResultsTab />}
