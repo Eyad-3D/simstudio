@@ -52,19 +52,27 @@ test("UX-09: problems show and clear by themselves, and a row shows its parts", 
   await expect(row).toHaveAccessibleName(/^Error E-Motor /); // not only a red icon
   await expect(row).toContainText("How to fix: In Data Bus Connections, pick a source for E-Motor · Traction Command");
 
-  // a click, or Enter on the row, selects the part and brings it into view
+  // a click, or Enter on the row, selects the part, brings it into view and
+  // opens Data Bus Connections at the input with no source, its source box
+  // focused (app pass 2, slow task 1); Data Bus Connections shares the
+  // Problems tab, so the list is back with the error count
+  const source = page.getByRole("combobox", { name: "Source of E-Motor · Traction Command", exact: true });
   await lookAway(page);
   await row.click();
   await expect.poll(() => inView(page, "E-Motor"), { timeout: 1000 }).toBe(true);
   await expect(motor).toHaveClass(/selected/);
+  await expect(source).toBeFocused();
+  await count.click();
   await lookAway(page);
   await row.focus();
   await page.keyboard.press("Enter");
   await expect.poll(() => inView(page, "E-Motor"), { timeout: 1000 }).toBe(true);
+  await expect(source).toBeFocused();
 
   // a check about the whole model names, selects and shows every part involved
   await showPanel(page, "Components");
   await page.locator("[data-component-id='vehicle.body']").dblclick();
+  await count.click();
   const vehicles = page.getByRole("button", { name: /Vehicle, Vehicle 2.*Only one Vehicle element/ });
   await vehicles.click();
   await expect(page.locator(".react-flow__node.selected")).toHaveCount(2);

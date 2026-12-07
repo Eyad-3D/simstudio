@@ -3,7 +3,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { onAppKey } from "../appKeys";
 import { closeHelp, openHelpWindow, useHelpStore } from "../help";
-import { useParamWindows } from "../paramWindows";
+import { showParam, useParamWindows } from "../paramWindows";
 import { useProjectStore } from "../store/projectStore";
 import { useUIStore } from "../store/uiStore";
 import type { ComponentDef, Project } from "../types";
@@ -167,6 +167,21 @@ test("opened at a parameter (a Problems row), the window shows it and marks it a
   // asked again for the open window: marked again
   open("m1", "power");
   expect(row.classList.contains("ss-param-mark")).toBe(true);
+});
+
+test("opened at a table, the cursor is in its grid, not in a box above it", () => {
+  Element.prototype.scrollIntoView = vi.fn();
+  const form = document.createElement("div");
+  form.innerHTML =
+    '<div data-param="drag_torque"><select aria-label="Outside its data"><option>clamp</option></select>' +
+    '<div class="ss-grid-frame" tabindex="0"></div></div>';
+  document.body.append(form);
+  try {
+    showParam(form, "drag_torque");
+    expect(document.activeElement).toBe(form.querySelector(".ss-grid-frame"));
+  } finally {
+    form.remove();
+  }
 });
 
 test("an edit in the window is in the project at once, and an edit elsewhere shows in the window", () => {
