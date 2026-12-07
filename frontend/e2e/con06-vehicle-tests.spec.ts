@@ -18,4 +18,19 @@ test("CON-06: chosen vehicle tests give their figures and what limits the top sp
   // splitter lay over the dialog (app pass 2, defect 17)
   await dialog.getByRole("button", { name: "Close" }).click({ timeout: 5000 });
   await expect(dialog).toHaveCount(0);
+  // opened again on the unchanged model: the same figures, with their time,
+  // and the same tests chosen (app pass 2, slow task 10)
+  await page.getByRole("button", { name: "Vehicle tests" }).click();
+  await expect(dialog.getByRole("cell", { name: /^7\.1\d* s$/ })).toBeVisible();
+  await expect(dialog.getByText(/^Run at \d{1,2}:\d{2}.* on the model as it is now\.$/)).toBeVisible();
+  await expect(dialog.getByRole("checkbox", { name: "80-120 km/h" })).not.toBeChecked();
+  await dialog.getByRole("button", { name: "Close" }).click();
+  // a changed model: the figures no longer hold, so they are gone
+  await ribbonTab(page, "Home").click();
+  await page.locator("[data-component-id]", { hasText: "Power Consumer" }).first().click();
+  await page.keyboard.press("Enter");
+  await ribbonTab(page, "Simulations").click();
+  await page.getByRole("button", { name: "Vehicle tests" }).click();
+  await expect(dialog.getByRole("cell", { name: "0-100 km/h", exact: true })).toHaveCount(0);
+  await expect(dialog.getByText(/^Run at /)).toHaveCount(0);
 });

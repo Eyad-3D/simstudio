@@ -15,12 +15,19 @@ const TESTS: [string, string][] = [
 
 const fmt = (v: number) => formatNumber(v, "en", { maximumSignificantDigits: 4 });
 
+/** The last tests' figures, kept while the app is open: the dialog shows them
+ *  again as long as the model is unchanged (app pass 2: closing the dialog
+ *  lost minutes of work). `model` is the project's content when they ran. */
+let last: { model: string; rows: api.VehicleTestRow[]; at: Date; chosen: Set<string> } | null = null;
+
 /** CON-06: one-click vehicle tests on the model as it is. */
 export function VehicleTestsDialog({ onClose }: { onClose: () => void }) {
   const project = useProjectStore((s) => s.project);
-  const [chosen, setChosen] = useState<Set<string>>(new Set(TESTS.map(([id]) => id)));
+  const [kept] = useState(() => (project && last?.model === JSON.stringify(project) ? last : null));
+  const [chosen, setChosen] = useState<Set<string>>(kept?.chosen ?? new Set(TESTS.map(([id]) => id)));
   const [busy, setBusy] = useState(false);
-  const [rows, setRows] = useState<api.VehicleTestRow[] | null>(null);
+  const [rows, setRows] = useState<api.VehicleTestRow[] | null>(kept?.rows ?? null);
+  const [at, setAt] = useState<Date | null>(kept?.at ?? null);
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
@@ -35,7 +42,12 @@ export function VehicleTestsDialog({ onClose }: { onClose: () => void }) {
     setRows(null);
     try {
       const ids = TESTS.map(([id]) => id).filter((id) => chosen.has(id));
-      setRows((await api.vehicleTests(project, ids)).rows);
+      const model = JSON.stringify(project);
+      const { rows } = await api.vehicleTests(project, ids);
+      // kept even if the dialog was closed while they ran
+      last = { model, rows, at: new Date(), chosen };
+      setRows(rows);
+      setAt(last.at);
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     } finally {
@@ -80,6 +92,11 @@ export function VehicleTestsDialog({ onClose }: { onClose: () => void }) {
           {error && (
             <p role="alert" className="text-red-600">
               {error}
+            </p>
+          )}
+          {rows && at && (
+            <p className="text-meta text-[color:var(--ss-text-dim)]">
+              Run at {at.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })} on the model as it is now.
             </p>
           )}
           {rows && (
