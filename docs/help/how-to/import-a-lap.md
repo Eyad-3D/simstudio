@@ -32,7 +32,9 @@ work out the cornering speed here: the speed comes from your file. (A
 
 LightSim adds a *Cycle* case that drives the lap with a step of 0.1 s.
 If your car has no *Driving Task*, one named *Imported lap* is added and
-wired to the Driver. **Undo** takes the import back. The *Messages* panel
+wired to the Driver. A lap that starts at speed (a flying lap) starts the
+car at the lap's first speed: the case gets its own value of the
+Vehicle's *Initial Speed*. **Undo** takes the import back. The *Messages* panel
 records the source file's SHA-256 fingerprint, so you can tell later which
 file a case came from.
 
