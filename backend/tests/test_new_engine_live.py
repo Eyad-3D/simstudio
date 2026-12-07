@@ -210,16 +210,16 @@ def test_a_live_edit_is_made_at_the_next_output_time_and_replayed_exactly():
     made, deferred = result.liveEdits
     assert (made.elementId, made.key, made.value, made.note) == ("el-vehicle", "cd", 0.35, None)
     assert 300.0 <= made.t < 1800.0
-    told = ("'Final Drive.ratio' changed — structural parameters take effect on the next run "
-            "[NEW-LIVE-NEXT-RUN].")
+    told = ("Final Drive · Transmission Ratio set to 9: the run builds this value into its model as it "
+            "starts, so it takes effect on the next run [NEW-LIVE-NEXT-RUN].")
     assert (deferred.elementId, deferred.key, deferred.note) == ("el-final-drive", "ratio", told)
     assert {"type": "message", "level": "info", "text": told} in live.stream
     assert [m.text for m in result.messages].count(told) == 1
     table = {"type": "set_param", "elementId": "el-climate", "key": "demand_table",
              "value": {"-20": 6.0, "40": 4.0}}
     later = _Live(at=10.0, then=[table])
-    told = ("'Climate Control.demand_table' changed — a table takes effect on the next run on the "
-            "new engine [NEW-LIVE-NEXT-RUN].")
+    told = ("Climate Control · Heating/Cooling Demand changed: a table is read as the run starts, so it "
+            "takes effect on the next run [NEW-LIVE-NEXT-RUN].")
     tabled = simulate(project, "case-city", later.emit, later.control)
     # (a live edit holds a scalar, and the app sends no table: its note is the live log's)
     assert tabled.liveEdits == [] and {"type": "message", "level": "info", "text": told} in later.stream
@@ -284,7 +284,7 @@ def test_an_edit_the_new_engine_builds_another_model_for_is_for_the_next_run():
     project = load_example("bev-car")
     live = _Live(at=100.0, then=[_set("el-diff", "locked", True)])
     result = simulate(project, "case-city", live.emit, live.control)
-    told = ("'Differential.locked' changed — the new engine builds another model for it: it takes "
+    told = ("Differential · locked set to on: it gives the engine another model to run, so it takes "
             "effect on the next run [NEW-LIVE-NEXT-RUN].")
     assert [(e.key, e.value, e.note) for e in result.liveEdits] == [("locked", True, told)]
     assert [m.text for m in result.messages].count(told) == 1
@@ -305,8 +305,8 @@ CHECKED = [
     ("fs-electric", "case-accel-75m", "el-battery", "voltage_class_V", 480),  # its checks
     ("fs-electric", "case-accel-75m", "el-vehicle", "cg_height_m", 0.4),  # a lift
 ]
-CHECKS_NOTE = ("the new engine's checks after its run read it as it was at the run's start: it "
-               "takes effect on the next run [NEW-LIVE-NEXT-RUN].")
+CHECKS_NOTE = ("the checks after the run read it as it was at the run's start, so it takes effect on "
+               "the next run [NEW-LIVE-NEXT-RUN].")
 
 
 @pytest.mark.parametrize("example,case_id,el_id,key,value", CHECKED)
@@ -319,7 +319,7 @@ def test_each_value_the_checks_after_the_run_read_is_an_edit_for_the_next_run(
     project = load_example(example)
     built = lightsim_engine.build(project.model_dump_json(), case_id, cycles_dir=str(cycles.DIR))
     edits = new_engine._Edits(project, case_id, built)
-    with pytest.raises(new_engine._Later, match="checks after its run read it"):
+    with pytest.raises(new_engine._Later, match="checks after the run read it"):
         edits.changes(el_id, key, value)
     assert edits.changes("el-vehicle", "cd", 0.4)  # (one they do not read is made)
 
@@ -335,7 +335,7 @@ def test_an_edit_the_checks_after_the_run_read_is_not_made(el_id, key, value):
     live = _Live(at=200.0, then=[_set(el_id, key, value)])
     result = simulate(project, "case-city", live.emit, live.control)
     (taken,) = result.liveEdits
-    assert taken.note == f"'{taken.note.split(chr(39))[1]}' changed — {CHECKS_NOTE}"
+    assert taken.note.startswith("HV Battery Pack · ") and taken.note.endswith(f": {CHECKS_NOTE}")
     assert taken.note in [m.text for m in result.messages]
     plain = simulate(project, "case-city")
     assert [(s.key, s.value, s.notValid) for s in result.summary] == [
@@ -374,14 +374,14 @@ def test_an_edit_too_late_for_the_run_is_listed_with_its_note():
     live = _Live(at=20.0, then=[_set("el-vehicle", "cd", 0.35)])
     result = simulate(project, "case-city", live.emit, live.control)
     (late,) = result.liveEdits
-    assert late.note and late.note.startswith("'Vehicle.cd' changed") and late.note.endswith(
+    assert late.note and late.note.startswith("Vehicle · Drag Coefficient (Cd) set to 0.35: ") and late.note.endswith(
         "[NEW-LIVE-NEXT-RUN].") and late.note in [m.text for m in result.messages]
     assert [m for m in live.stream if m["type"] == "message"] == [
         {"type": "message", "level": "info", "text": late.note}]
     assert _sha(_replayed(project, "case-city", result)) == _sha(result)
     model = new_engine._context(project, "case-city").model
-    told = "'Vehicle.cd' changed too late in the run to take effect: it takes effect on the next run " \
-           "[NEW-LIVE-NEXT-RUN]."
+    told = "Vehicle · Drag Coefficient (Cd) set to 0.35: it came too late in the run, so it takes effect " \
+           "on the next run [NEW-LIVE-NEXT-RUN]."
     (e,) = new_engine._made([("el-vehicle", "cd", 0.35, 19.5, True, None)], [], model)
     assert (e.t, e.note) == (19.5, told)
     # (whether the engine takes an edit given at its last step is a race: what made() says, alone)

@@ -834,8 +834,7 @@ def _made(taken: list[tuple], report_edits: list, model) -> list[LiveEdit]:
         if given:
             m = next(report, None)
             if m is None:
-                note = (f"'{model.elements[el_id].label}.{key}' changed too late in the run to "
-                        f"take effect: it takes effect on the next run [{NEXT_RUN}].")
+                note = _next_run_note(model, el_id, key, value, "it came too late in the run")
             else:
                 t = float(m["t"])
         out.append(LiveEdit(t=t, elementId=el_id, key=key, value=value, note=note))
@@ -854,6 +853,24 @@ def _notes(edits: list[LiveEdit]) -> list[SimMessage]:
 # (and a paced run's engine is held near the clock)
 LIVE_QUEUE = 2
 POLL_S = 0.02  # how often a live run's control is read, s
+
+
+def _next_run_note(model, el_id: str, key: str, value, why: str) -> str:
+    """The note of a live edit the run did not make, as the app names it:
+    the part and parameter, the value with its unit, and why it waits for the
+    next run, then the code tests and Help find it by."""
+    pdef = next((p for p in model.cdef_of[el_id].parameters if p.key == key), None)
+    what = f"{model.elements[el_id].label} · {pdef.label if pdef is not None else key}"
+    if isinstance(value, bool):
+        what += f" set to {'on' if value else 'off'}"
+    elif isinstance(value, (int, float)):
+        unit = f" {pdef.unit}" if pdef is not None and pdef.unit not in ("", "-") else ""
+        what += f" set to {value:,.6g}{unit}"
+    elif isinstance(value, str):
+        what += f" set to {value}"
+    else:
+        what += " changed"
+    return f"{what}: {why}, so it takes effect on the next run [{NEXT_RUN}]."
 
 
 class _Later(Exception):
@@ -986,20 +1003,18 @@ class _Edits:
                                       cycles_dir=str(cycles.DIR), texts=self.texts)
             checked = _checked(_context(trial, self.case_id))
         except Exception as e:  # noqa: BLE001 — the engine's refusal of the value
-            raise _Later(f"the new engine takes it on the next run ({e})") from e
+            raise _Later(f"the engine cannot change it during a run ({e})") from e
         new = b.params()
         if (b.report["structure_key"] != self.built.report["structure_key"]
                 or new.keys() != self.params.keys()):
-            raise _Later("the new engine builds another model for it: it takes effect on the "
-                         "next run")
+            raise _Later("it gives the engine another model to run")
         if checked != self.checked:
-            raise _Later("the new engine's checks after its run read it as it was at the run's "
-                         "start: it takes effect on the next run")
+            raise _Later("the checks after the run read it as it was at the run's start")
         changes = {n: v for n, v in new.items()
                    if v != self.params[n] and not (math.isnan(v) and math.isnan(self.params[n]))}
         if not changes and b.report["cache_key"] != self.key:
-            raise _Later("the new engine builds it into the model as data, not a value it can "
-                         "change during a run: it takes effect on the next run")
+            raise _Later("the engine builds it into the model as data, not a value it can "
+                         "change during a run")
         self.trial_key = b.report["cache_key"]
         return changes
 
@@ -1165,19 +1180,17 @@ class _Live:
         t = 0.0 if start else self.rc.t
         try:
             if pdef is not None and pdef.variability == "fixed":
-                raise _Later("structural parameters take effect on the next run")
+                raise _Later("the run builds this value into its model as it starts")
             if model.cdef_of[el_id].id == FMU_COMPONENT:  # (its worker read them at its start)
-                raise _Later("FMU start values take effect on the next run" if key != "sample_time_s"
-                             else "an FMU's Communication Step takes effect on the next run on the "
-                                  "new engine")
+                raise _Later("the FMU reads its start values as the run starts" if key != "sample_time_s"
+                             else "the FMU's Communication Step is set as the run starts")
             if not isinstance(value, (bool, int, float, str)):  # (the app sends no other)
-                raise _Later("a table takes effect on the next run on the new engine")
+                raise _Later("a table is read as the run starts")
             kind = model.cdef_of[el_id].id
             if key == "sample_time_s" and kind in HELD and isinstance(value, (int, float)):
                 case = next(c for c in self.edits.project.cases if c.id == self.edits.case_id)
                 if _sampling(kind, _sample_time(self.edits.project, case, el_id)) != _sampling(kind, value):
-                    raise _Later("a Sample Time that changes when it samples takes effect on the next "
-                                 "run (the new engine samples at the times the run started with)")
+                    raise _Later("the run samples at the times its Sample Time had at the start")
             changes = self.edits.changes(el_id, key, value)
             if changes:
                 try:
@@ -1185,13 +1198,13 @@ class _Live:
                     if not start:
                         self.given.append((t, changes))
                 except ValueError as e:  # the engine's words
-                    raise _Later(f"the new engine takes it on the next run ({e})") from e
+                    raise _Later(f"the engine cannot change it during a run ({e})") from e
             # (one made at the start the model runs from: not the run's
             # control's to make, so not among the edits its report lists)
             self.taken.append((el_id, key, value, t, bool(changes) and not start, None))
             self.edits.keep(el_id, key, value, changes)
         except _Later as e:
-            note = f"'{model.elements[el_id].label}.{key}' changed — {e} [{NEXT_RUN}]."
+            note = _next_run_note(model, el_id, key, value, str(e))
             if isinstance(value, (bool, int, float, str)):  # (a LiveEdit holds a scalar)
                 self.taken.append((el_id, key, value, t, False, note))
             self._say(note)

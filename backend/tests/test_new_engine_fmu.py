@@ -269,8 +269,8 @@ def test_an_acceleration_tests_second_run_starts_the_fmu_again(test_fmu):
 
 
 @needs_engine
-@pytest.mark.parametrize("key,words", [("start:k", "FMU start values take effect on the next run"),
-                                       ("sample_time_s", "Communication Step takes effect on the next run")])
+@pytest.mark.parametrize("key,words", [("start:k", "the FMU reads its start values as the run starts"),
+                                       ("sample_time_s", "Communication Step is set as the run starts")])
 def test_a_live_edit_of_an_fmu_is_for_the_next_run(test_fmu, key, words):
     """Guard: the FMU's worker read its start values (and the engine its
     Communication Step) at the start, so a live edit of one is not made:
