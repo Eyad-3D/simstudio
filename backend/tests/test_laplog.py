@@ -106,7 +106,10 @@ def test_semicolons_decimal_commas_and_spikes():
     out = laplog.read_lap("\n".join(rows), "Generic",
                           columns={"time": "Zeit", "speed": "Geschw"})
     assert out.points[-1][0] == pytest.approx(9.9, abs=0.01)  # the trace's own end
-    assert any("2.5 g" in w for w in out.warnings)
+    # a spike up and back down, said in plain words (app pass 2: "1 steps change
+    # speed faster than 2.5 g")
+    assert "At 2 points the speed changes faster than a car can (more than 2.5 g): check " \
+        "the speed column there, for wheel spin or a lost GPS fix." in out.warnings
 
 
 def test_every_layout_finds_the_speed_calibrate_lap_finds_or_gives_columns_to_pick():

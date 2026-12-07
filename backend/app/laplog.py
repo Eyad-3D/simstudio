@@ -205,6 +205,11 @@ def _table(text: str) -> tuple[list[str], dict[str, str], list[list[Optional[flo
     return header, units, data
 
 
+def _count(n: int, thing: str) -> str:
+    """"1 point", "3 points"."""
+    return f"{n} {thing}{'' if n == 1 else 's'}"
+
+
 def find_column(header: list[str], role: str, first: list[str] = ()) -> Optional[str]:
     """The column for ``role`` (time, distance, speed or lap): by the names
     in ``first`` (a layout's own), then by the shared NAMES."""
@@ -324,8 +329,8 @@ def read_lap(text: str, preset: str = "Generic", columns: Optional[dict] = None,
             raise LapLogError("The time column goes backwards: pick a lap, or another column.")
         gaps = sum(1 for a, b in zip(ts, ts[1:]) if b - a > GAP_S)
         if gaps:
-            warnings.append(f"{gaps} gaps longer than {GAP_S:g} s in the time column were "
-                            f"bridged with a straight line.")
+            warnings.append(f"{_count(gaps, 'gap')} of more than {GAP_S:g} s in the time "
+                            f"{'was' if gaps == 1 else 'were'} filled in with a straight line.")
         t0 = ts[0]
         tv = [(x - t0, v) for x, v, _, _ in recs]
     else:
@@ -345,8 +350,9 @@ def read_lap(text: str, preset: str = "Generic", columns: Optional[dict] = None,
     spikes = sum(1 for (ta, va), (tb, vb) in zip(tv, tv[1:])
                  if tb > ta and abs(vb - va) / (tb - ta) > ACCEL_SPIKE)
     if spikes:
-        warnings.append(f"{spikes} steps change speed faster than 2.5 g: check the speed "
-                        f"column for spikes (wheel spin or a lost GPS fix).")
+        warnings.append(f"At {_count(spikes, 'point')} the speed changes faster than a car "
+                        f"can (more than 2.5 g): check the speed column there, for wheel "
+                        f"spin or a lost GPS fix.")
     # resample every STEP_S, and at the trace's own end (the last part of a
     # step, cut off, lost up to 0.2 s of driving: 8 % of a 75 m run)
     pts: list[tuple[float, float]] = []
