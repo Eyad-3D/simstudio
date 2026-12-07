@@ -20,7 +20,7 @@ from . import cycles
 from .fmu.block import COMPONENT_ID as FMU_COMPONENT
 from .fmu.block import problems as fmu_problems
 from .library import library_by_id
-from .schemas import TABLE_TYPES, DataCheck, ElementInstance, ParameterDef, Project, SimCase
+from .schemas import TABLE_TYPES, ComponentDef, DataCheck, ElementInstance, ParameterDef, Project, SimCase
 from .solver import (
     Model,
     ModelError,
@@ -1142,7 +1142,7 @@ def _plausibility_checks(model: Model, add: Add) -> None:
                                f"its unit.", el, param="power_kW")
         elif cdef.id in ("motor.emotor", "engine.combustion") and any(
                 (num(p, k) or 100.0) != 100.0 for k in scale_keys(cdef.id)):
-            _scale_checks(cdef.id, p, el, add)
+            _scale_checks(cdef, p, el, add)
         elif cdef.id == "electric.climate" and model.ambient is None:
             add("info", f"'{el.label}' takes the outside temperature from an Ambient, and the "
                         f"model has none: it runs at 20 °C, where it neither heats nor cools. "
@@ -1215,9 +1215,20 @@ def _tyre_checks(model: Model, wheels: list, add: Add) -> None:
                                f"index, or check the Vehicle Mass and the load shares.", el)
 
 
-def _scale_checks(part: str, p: dict, el, add: Add) -> None:
+def _scale_checks(cdef: ComponentDef, p: dict, el, add: Add) -> None:
     """A resized motor or engine (MOD-47): the scaled machine next to the
     original (info), and scales outside the range the rules hold for."""
+    part = cdef.id
+    limits = {d.key: d for d in cdef.parameters}
+    for key in scale_keys(part):
+        # a scale its limits refuse (Torque Scale -50 %) is an error with the
+        # other parameters, and the machine is not resized by it: no note
+        try:
+            v = float(p.get(key, 100))
+        except (TypeError, ValueError):
+            return
+        if key in limits and limits[key].range_problem(v):
+            return
     lo, hi = VALID_RANGE
     for key in scale_keys(part):
         try:

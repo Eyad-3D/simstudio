@@ -136,3 +136,11 @@ def test_scaled_maps_pass_the_map_edge_checks():
 def test_scales_outside_the_rules_range_warn():
     checks = validate_project(_bev(torque_scale_pct=300))
     assert any("outside the 50–200 %" in c.text for c in checks if c.level == "warning")
+
+
+def test_a_refused_scale_gives_its_error_and_no_resized_note():
+    # app pass 2, defect 21: Torque Scale -50 % said 'resized ... (was 310)'
+    checks = validate_project(_bev(torque_scale_pct=-50))
+    assert any("Torque Scale" in c.text and "must be above 0" in c.text
+               for c in checks if c.level == "error"), [c.text for c in checks]
+    assert not [c.text for c in checks if "is resized" in c.text]
