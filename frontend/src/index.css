@@ -339,6 +339,30 @@ body,
   scale: max(1, calc(1 / var(--ss-zoom, 1)));
   transform-origin: top center;
 }
+/* a name's room on the diagram: 96 px of text at 100 %; zoomed out, never
+   wider on the diagram than its part and a 16 px gap (nor than the 128 px
+   free-space placement keeps for it), so it narrows on the screen instead
+   of running into its neighbour's (app pass 2: names overlapped at 39 to
+   50 %; the examples' closest parts side by side are 115 px apart) */
+.ss-node-name-room {
+  width: calc(min(96px, min(128px, var(--ss-box-w, 92px) + 16px) * min(1, var(--ss-zoom, 1))));
+}
+/* below 70 % (TopologyCanvas sets data-names-short) a name keeps one line,
+   cut with "…"; the selected part's name is shown whole, and every part's
+   is in its tooltip */
+[data-names-short] .ss-node-label:not([data-selected]) {
+  margin-top: 1px;
+  line-height: 1.15;
+}
+[data-names-short] .ss-node-label:not([data-selected]) [data-node-name] {
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+[data-names-short] .ss-node-label[data-selected] .ss-node-name-room {
+  width: 96px;
+}
 /* node resize handles (visible on the selected node) */
 .react-flow__resize-control.handle.ss-resize-handle {
   width: 7px;
