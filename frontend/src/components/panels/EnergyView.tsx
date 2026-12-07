@@ -6,6 +6,7 @@ import { downloadText, energyCsv, runFileStem, sankeyLayout, type SankeyNode } f
 import { useProjectStore } from "../../store/projectStore";
 import { useUIStore } from "../../store/uiStore";
 import { fmtPct } from "./chartUtils";
+import { isQuickRun } from "./runRows";
 import type { SimRun } from "../../types";
 import { fixedNumber, formatNumber } from "../../format";
 
@@ -59,9 +60,11 @@ export function EnergyView({ run }: { run: SimRun }) {
       <div className="flex h-full min-h-[200px] items-center justify-center px-4 text-center text-body text-[color:var(--ss-text-dim)]">
         {run.status === "running"
           ? "The energy report comes when the run finishes."
-          : off
-            ? "This case's Energy report is off: tick Energy report in the Cases tab and run it again."
-            : "This run has no energy report: it failed, or it was made before LightSim 0.3. Run the case again."}
+          : isQuickRun(run)
+            ? "A quick run keeps no energy report. Set the case's Run mode to Full in the Cases tab and run it again for one."
+            : off
+              ? "This case's Energy report is off: tick Energy report in the Cases tab and run it again."
+              : "This run has no energy report: it failed, or an earlier version made it. Run the case again."}
       </div>
     );
   }

@@ -54,7 +54,7 @@ import { MeasurePanel, cursorsIn, measurePlugin } from "./Measure";
 import { Plot, axisStyle, syncX, type PlotHandle, type PlotOptions } from "./Plot";
 import { RunChanges, RunInfo, runLabel, runShort, runTime } from "./RunInfo";
 import { RunsTable } from "./RunsTable";
-import { isShipped, ranText, runRows, type RunRow } from "./runRows";
+import { isQuickRun, isShipped, ranText, runRows, type RunRow } from "./runRows";
 import { DiffStrip, type DiffLook } from "./DiffStrip";
 import { DutyView } from "./DutyView";
 import { EnergyView } from "./EnergyView";
@@ -1120,7 +1120,9 @@ export function ResultsPanel() {
                     ? "running…"
                     : activeRun?.incomplete
                       ? `incomplete (${activeRun.incomplete})`
-                      : result.status}
+                      : result.status === "success" && isQuickRun(activeRun)
+                        ? "success · quick"
+                        : result.status}
                 </b>
               </>
             )}

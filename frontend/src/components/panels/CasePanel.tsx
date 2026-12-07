@@ -478,7 +478,10 @@ function CaseForms() {
             Energy report
             <input
               type="checkbox"
-              checked={activeCase.energyReport ?? true}
+              // a quick run keeps no energy report, ticked or not
+              disabled={activeCase.mode === "quick"}
+              title={activeCase.mode === "quick" ? "A quick run keeps no energy report: set Run mode to Full for one." : undefined}
+              checked={(activeCase.energyReport ?? true) && activeCase.mode !== "quick"}
               onChange={(e) => setCaseField(activeCase.id, { energyReport: e.target.checked })}
             />
           </label>
