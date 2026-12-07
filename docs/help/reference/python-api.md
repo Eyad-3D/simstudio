@@ -7,29 +7,16 @@ and save it, so you can try variants in a loop. Everything runs inside
 your Python process: no server, no window, nothing on the network.
 
 The [command-line tool](command-line.md) does the same from a terminal.
-The files it reads and writes are described in the
-[file format specification](../../spec/README.md).
+The files it reads and writes are specified in the `docs/spec` folder of
+the source code.
 
 ## Get it
 
-The package is the `backend/` folder of the LightSim repository, with
-Python 3.11 or newer:
-
-```text
-cd backend
-pip install -r requirements.txt
-python -c "import lightsim; print(lightsim.__version__)"
-```
-
-Run your scripts from `backend/`, or put `backend/` on `PYTHONPATH`. Every
-case runs on LightSim's engine, a Rust module (`lightsim_engine`) that you
-build once; the repository's README shows how. Or build the wheels and
-install them in any Python 3.11 environment: the engine's wheel (`cd
-engine`, then `maturin build --release -m crates/lsim-py/Cargo.toml --out
-../dist-wheel`) and the package's (`python scripts/build-wheel.py --out
-dist-wheel`), then `pip install --find-links dist-wheel
-dist-wheel/lightsim-*.whl`, which takes the engine's wheel from that folder
-and also gives you the `lightsim` command. LightSim is not on PyPI yet (see
+The package comes with LightSim's source code, not with the installed app.
+It needs Python 3.11 or newer, and the engine's module built once; the
+[repository's README](../../../README.md#developing) gives the steps, also
+for building a package to install in any Python 3.11 environment. LightSim is
+not on PyPI yet (see
 [Known issues](../../KNOWN-LIMITS.md)). `pandas` is optional: it gives
 you the results as a table (`Result.df`).
 
@@ -57,7 +44,7 @@ A `Result` has:
 | `time`, `channels` | The times (s) and the recorded signals by `"elementId:portId"`; `channel(ref)` finds one by key or label |
 | `messages`, `checks` | What the run reported, and the Data Checks when they stopped it |
 | `to_csv(path)`, `to_mat(path)`, `to_json(path)` | Write the results as CSV, a MATLAB MAT-file or JSON |
-| `to_parquet(path)` | Write the results as an Apache Parquet file: a `time` column and one per channel, units in each column's metadata. Needs `pip install pyarrow`, which LightSim does not include |
+| `to_parquet(path)` | Write the results as an Apache Parquet file: a `time` column and one per channel, units in each column's metadata. Needs the `pyarrow` package, which LightSim does not include |
 | `df` | The channels as a pandas table, with the units in `df.attrs["units"]` |
 
 A `Project` has `get`, `set`, `unit`, `add`, `remove`, `connect`,
@@ -71,8 +58,7 @@ Errors raise `ls.LightSimError` with a message that says what exists:
 
 ## Examples
 
-Each example runs as it stands from `backend/`; LightSim's tests run them
-all.
+Each example runs as it stands.
 
 ### 1. Run a case
 

@@ -53,10 +53,10 @@ minus Vehicle Mass 1,927 kg*. The strip zooms and reads out with the chart.
   *This run*, *Baseline*, *Change* and *% change*.
 - A change of 1 % or more is in bold.
 - *~ 0* means the change is no larger than the rounding the value is
-  stored with: treat it as no change (see
-  [Known issues](../../KNOWN-LIMITS.md)). Runs from LightSim 0.3 on keep
-  every digit, so *~ 0* shows only next to a run from an earlier version;
-  a change too small for the 3 decimals shown reads +0.000.
+  stored with: treat it as no change (see [Known
+  issues](../../KNOWN-LIMITS.md)). New runs keep every digit, so *~ 0*
+  shows only next to a run from an earlier version; a change too small for
+  the 3 decimals shown reads +0.000.
 - A dash means there is nothing to compare: the baseline has no such
   value, or, for *% change*, its value is 0.
 - *% change* is a share of the baseline's value, also for a value in %:

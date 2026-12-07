@@ -8,7 +8,7 @@ updates once a day?*
 
 - **Yes**: once a day LightSim asks GitHub, where its downloads are,
   whether a newer version exists. It sends only its version number and
-  platform (for example *LightSim/0.3.0 (win32-x64)*). GitHub also sees
+  platform (for example *LightSim/0.2.0 (win32-x64)*). GitHub also sees
   your computer's internet address, as with any download.
 - **No**: LightSim never checks.
 - **Ask later**: LightSim asks again the next time it opens.

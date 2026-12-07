@@ -4,9 +4,8 @@ Which file formats and standards LightSim works with today, which are
 planned, and which are built only when someone asks for them. Each
 release's notes update this page.
 
-- **Works**: in this release, with an automatic test in LightSim's CI that
-  writes the format and reads it back (or reads a reference file). The
-  *Tested by* column names the test.
+- **Works**: in this release, with an automatic test that writes the
+  format and reads it back (or reads a reference file).
 - **Partial**: some of it works, or it works without such a test yet.
 - **Planned**: on the roadmap, not built yet.
 - **On request**: not planned; built if users need it. Tell us.
@@ -44,11 +43,11 @@ Last updated for version 0.3.0.
 
 | Format | What works | What is missing |
 |---|---|---|
-| FMU (`.fmu`): Co-Simulation FMUs of FMI 2.0 and 3.0, read; no FMU is written | The *FMU* block runs them with the rest of the model; CI runs the Modelica Association's Reference FMUs against FMPy's own results (`backend/tests/test_fmu.py::test_reference_fmu_matches_fmpy`) | Model Exchange FMUs do not run ([Known issues](KNOWN-LIMITS.md)) |
+| FMU (`.fmu`): Co-Simulation FMUs of FMI 2.0 and 3.0, read; no FMU is written | The *FMU* block runs them with the rest of the model; the tests run the Modelica Association's Reference FMUs against FMPy's own results (`backend/tests/test_fmu.py::test_reference_fmu_matches_fmpy`) | Model Exchange FMUs do not run ([Known issues](KNOWN-LIMITS.md)) |
 | A lap from a data logger or a lap simulator (CSV, read by *Import lap*, and by *Calibrate lap* with lateral acceleration), in the layouts Generic, GPS logger, MoTeC i2, AiM Race Studio, OpenLAP and TUM laptime-simulation | The Generic, MoTeC i2, OpenLAP and TUM layouts, read from files made up in those layouts (`backend/tests/test_laplog.py`; none from the tools themselves is bundled) | A test of the GPS logger and AiM Race Studio layouts; any file written by those tools: all the layouts are LightSim's reading of them, not checked against their files |
 | Paste a table from a spreadsheet | The table editor takes a pasted block of cells | A test of the paste |
 | The energy-flow chart as an SVG picture, the duty table as CSV, a study's table as CSV | The *Energy*, *Duty* and study views of the *Results* tab and the studies list in *Cases & Parameters* save them | A test that reads the files back |
-| Results as Apache Parquet | `Result.to_parquet` and `lightsim run -o x.parquet` in the Python package, when pyarrow is installed (`backend/tests/test_python_api.py::test_parquet_round_trips_through_pyarrow`) | pyarrow is not in LightSim's installer or its CI, so the app cannot write it and the test runs only where pyarrow is installed |
+| Results as Apache Parquet | `Result.to_parquet` and `lightsim run -o x.parquet` in the Python package, when pyarrow is installed (`backend/tests/test_python_api.py::test_parquet_round_trips_through_pyarrow`) | pyarrow is not in LightSim's installer<!-- developers --> or its CI<!-- /developers -->, so the app cannot write it<!-- developers --> and the test runs only where pyarrow is installed<!-- /developers --> |
 
 ## Planned
 

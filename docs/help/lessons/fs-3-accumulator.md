@@ -75,8 +75,8 @@ CSV for a spreadsheet; [export results](../how-to/export-results.md) says
 how to save the chart and a run's channels too. **Save** keeps the
 project with its studies.
 
-A single design-review pack, with the model, its values and the results
-in one file, is not in LightSim yet (roadmap RES-14).
+A single design-review pack, with the model, its values and the results in
+one file, is not in LightSim yet.
 
 ## What you learnt
 

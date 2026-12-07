@@ -14,7 +14,7 @@ export const componentHelpPage = (defId: string) => `reference/components/${defI
 export const PANEL_HELP: Record<string, string> = {
   components: "reference/components/index.html",
   elements: "reference/components/index.html",
-  topology: "tutorials/first-electric-car.html",
+  topology: "how-to/build-the-diagram.html",
   monitors: "glossary.html#monitor",
   properties: "reference/components/index.html",
   cases: "how-to/parameter-sweep.html",

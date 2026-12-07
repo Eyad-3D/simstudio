@@ -21,27 +21,28 @@ fifteen minutes. Formula Student teams can go on with the three
   [how to use results in MATLAB and Python](how-to/use-results-in-matlab-and-python.md).
 - **Examples** describe the cars that come with LightSim and the results
   to expect from them.
-- **Reference** lists every [part in the library](reference/components/index.md)
-  with its ports and parameters, the [drive cycles](reference/drive-cycles.md),
-  the [keyboard shortcuts](reference/keyboard-shortcuts.md), the
-  [Script API](reference/script-api.md), the
-  [Python API](reference/python-api.md) and
-  [command-line tool](reference/command-line.md) for running models without
-  the app, the [file formats LightSim reads and writes](../FORMATS.md) and
-  their [specification](../spec/README.md), and the engine's API.
+- **Reference** lists every [part in the
+  library](reference/components/index.md) with its ports and parameters,
+  the [drive cycles](reference/drive-cycles.md), the [keyboard
+  shortcuts](reference/keyboard-shortcuts.md), the [Script
+  API](reference/script-api.md), the [Python API](reference/python-api.md)
+  and [command-line tool](reference/command-line.md) for running models
+  without the app, and the [file formats LightSim reads and
+  writes](../FORMATS.md).
 - **Theory** explains how the solver works through a run, step by step.
-- **Validation**, **Known issues**, **Release notes** and **Data sources**
-  are the documents that come with every release.
+- **Validation**, **Known issues** and **Release notes** are the documents
+  that come with every release.
 - The [Glossary](glossary.md) explains the words LightSim uses.
 
 ## Before you rely on a number
 
 LightSim is an early version. The physics of its parts are simplified,
-nothing has been checked against measured vehicles yet, and some results
-are known to be wrong. Use it to learn and to compare versions of one
-model with each other. [Known issues](../KNOWN-LIMITS.md) lists what can be
-wrong today and what to do about it; [Validation](../VALIDATION-STATUS.md)
-says what the automatic tests check.
+only the energy use of four electric cars on EPA's two test cycles has
+been compared with official results, and some results are known to be
+wrong. Use it to learn and to compare versions of one model with each
+other. [Known issues](../KNOWN-LIMITS.md) lists what can be wrong today
+and what to do about it; [Validation](../VALIDATION-STATUS.md) says what
+the automatic tests check.
 
 ## Opening this help
 
@@ -67,5 +68,5 @@ serves the help from your computer: it needs no internet connection. To
 find a page, type any words from it into **Search the help** at the top
 left of the page.
 
-This help is new in LightSim 0.3 and still a first draft. If a page does
-not match what you see in the app, the app is right.
+This help is still a first draft. If a page does not match what you see in
+the app, the app is right.

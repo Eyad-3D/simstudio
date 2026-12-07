@@ -35,7 +35,7 @@ test("LRN-04: the help works offline, has every section, searches fast and carri
   expect(sections.sort()).toEqual(
     [
       "Get started", "Tutorials", "How-to guides", "Examples", "Reference", "Theory",
-      "Validation", "Known issues", "Release notes", "Data sources", "Glossary",
+      "Validation", "Known issues", "Release notes", "Glossary",
     ].sort(),
   );
   expect(broken).toEqual([]);

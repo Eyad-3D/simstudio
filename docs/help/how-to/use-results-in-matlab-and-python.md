@@ -102,10 +102,9 @@ still returns the table.
 The `lightsim` Python package also writes a run as an Apache Parquet file,
 which pandas, Polars, DuckDB and MATLAB's `parquetread` read:
 `r.to_parquet("city.parquet")`, or `lightsim run … --out city.parquet`. It
-needs the `pyarrow` package (`pip install pyarrow`), which LightSim does
-not include, so the app and its engine write `.mat` and `.csv` only. The
-file has a `time` column and one per channel; each column's unit is in its
-metadata ([Runs and results](../../spec/results.md#parquet)).
+needs the `pyarrow` package, which LightSim does not include, so the app
+and its engine write `.mat` and `.csv` only. The file has a `time` column
+and one per channel; each column's unit is in its metadata.
 
 ## The same from the command line
 

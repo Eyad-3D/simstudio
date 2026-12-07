@@ -8,6 +8,11 @@
 // pages, the examples, components.json and cycles.json. A link to a page or
 // heading that does not exist, or a README section that was renamed, stops
 // the build. Each page's Markdown is written beside its HTML.
+//
+// The app's copy holds only what a user needs (forUsers below), and the
+// developer pages (DEVELOPER) are built, so links in the repo's pages still
+// resolve, but not listed or searched; a user page that links to one shows
+// the words without the link.
 // ponytail: substring search over the whole text (help.js); MiniSearch (MIT)
 // once the help passes a few hundred pages or ranking starts to matter.
 import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
@@ -27,9 +32,47 @@ const cell = (s) => String(s ?? "").replace(/\|/g, "\\|").replace(/\n/g, " ");
 const SECTIONS = ["Get started", "Tutorials", "How-to guides", "Examples", "Reference", "Theory",
   "Validation", "Known issues", "Release notes", "Data sources", "Glossary"];
 
+// Pages for people who work on LightSim or write its files by program, and
+// the README's quick start, which begins with building the installer.
+const DEVELOPER = /^(reference\/(spec\/.*|api\.md|file-format\.md)|data-sources\.md|quick-start\.md)$/;
+
+// What the repo's pages keep for developers: passages marked
+// <!-- developers --> … <!-- /developers -->, roadmap ids, and the table
+// columns that name roadmap items or tests.
+const ROADMAP = "(?:AI|CON|DR|ENG|GUI|LRN|MOD|PLT|RES|STD|STU|UX|VAL)-\\d{2}";
+const IDS = `${ROADMAP}(?:(?:,\\s+|\\s+and\\s+)${ROADMAP})*`;
+const DEV_COLUMNS = ["Roadmap", "Test file", "Tested by", "Tests that fail when it is undone"];
+function forUsers(md) {
+  const text = md.replace(/^<!-- developers -->\n[\s\S]*?^<!-- \/developers -->\n/gm, "")
+    .replace(/<!-- developers -->[\s\S]*?<!-- \/developers -->/g, "")
+    // the stamp the tests hold to the release notes: not the installed app's version
+    .replace(/, for version \d+\.\d+\.\d+(?=\.)/g, "")
+    .replace(/ ?Last updated for version \d+\.\d+\.\d+\./g, "")
+    // "(`backend/tests/x.py::name`)", "(`backend/tests/x.py`; …"
+    .replace(/\s*\(`(?:backend\/tests|frontend\/(?:e2e|src))\/[^`]*`\)/g, "")
+    .replace(/\(`(?:backend\/tests|frontend\/(?:e2e|src))\/[^`]*`; /g, "(")
+    // "*Roadmap:* …", to the end of its paragraph or list item
+    .replace(/[ \t]*\*Roadmap:\*[\s\S]*?(?=\n[ \t]*\n|\n[ \t]*[-*] |\n#|\n\||$)/g, "")
+    // "(RES-14)", "(ENG-16, above)", "(**Calibrate lap**, VAL-38)", "(ENG-05; …"
+    .replace(new RegExp(`\\s*\\((?:roadmap )?${IDS}\\)`, "g"), "")
+    .replace(new RegExp(`\\((?:roadmap )?${IDS}, (above|below)\\)`, "g"), "($1)")
+    .replace(new RegExp(`, ${IDS}(?=\\))`, "g"), "")
+    .replace(new RegExp(`\\(${IDS}; `, "g"), "(")
+    // "(JSON, [spec](…))": a "spec" link says nothing without its page
+    .replace(/\s*\(\[spec\]\([^)]*\)\)|, \[spec\]\([^)]*\)/g, "");
+  let drop = [];
+  return text.split("\n").map((line, i, lines) => {
+    if (!line.startsWith("|")) return (drop = []), line;
+    const cells = line.split(/(?<!\\)\|/);
+    if (/^\|[-| :]+\|$/.test(lines[i + 1] ?? "")) drop = cells.map((c, k) => (DEV_COLUMNS.includes(c.trim()) ? k : -1)).filter((k) => k >= 0);
+    return cells.filter((_, k) => !drop.includes(k)).join("|");
+  }).join("\n");
+}
+
 /** { sec, path: the page's .md path in the help, md, from: its source in the repo, ids } */
 const pages = [];
-const add = (sec, path, md, from = `docs/help/${path}`, ids = []) => pages.push({ sec, path, md, from, ids });
+const add = (sec, path, md, from = `docs/help/${path}`, ids = []) =>
+  pages.push({ sec, path, md: DEVELOPER.test(path) ? md : forUsers(md), from, ids });
 
 // A README section, from its heading to the next heading of the same or a
 // higher level, with its headings moved up so that it becomes the page title.
@@ -139,10 +182,10 @@ const traceFigures = (id) => {
 add("Reference", "reference/drive-cycles.md", "# Drive cycles\n\nThe standard cycles LightSim includes. Pick one in a Driving Task's " +
   "**Drive Cycle** field ([how](../how-to/pick-a-drive-cycle.md)); a Road Profile's **Grade From Cycle** takes the road grade of a cycle that has one. " +
   "Each cycle comes from an official text whose terms allow LightSim to ship it, or from a permissive copy checked against one. " +
-  "Where each trace comes from, and on what terms: [Data sources](../../DATA-REGISTER.md), by the register row in the last column.\n\n" +
-  "| Cycle | Id | Region | Duration | Distance | Top speed | Phases | Source | Row |\n|---|---|---|---|---|---|---|---|---|\n" + Object.entries(cycles).map(([id, c]) => {
+  "\n\n" +
+  "| Cycle | Id | Region | Duration | Distance | Top speed | Phases | Source |\n|---|---|---|---|---|---|---|---|\n" + Object.entries(cycles).map(([id, c]) => {
     const f = traceFigures(id);
-    return `| ${c.name}${f.grade ? " (with grade)" : ""} | \`${id}\` | ${c.region} | ${f.s.toLocaleString("en")} s | ${f.km.toFixed(2)} km | ${f.vmax.toFixed(1)} km/h | ${c.phases.map((p) => p[0]).join(", ") || "none"} | ${cell(c.source)} | ${c.register} |`;
+    return `| ${c.name}${f.grade ? " (with grade)" : ""} | \`${id}\` | ${c.region} | ${f.s.toLocaleString("en")} s | ${f.km.toFixed(2)} km | ${f.vmax.toFixed(1)} km/h | ${c.phases.map((p) => p[0]).join(", ") || "none"} | ${cell(c.source)} |`;
   }).join("\n") + "\n");
 
 // ---- anchors: heading ids as GitHub makes them, so links match the repo ----
@@ -178,6 +221,8 @@ function resolve(tok) {
   if (tok.type === "image" && existsSync(join(root, abs))) {
     images.set(`images/${posix.basename(abs)}`, abs);
     tok.href = posix.relative(posix.dirname(page.path), `images/${posix.basename(abs)}`);
+  } else if (to && (!frag || byPath.get(to).anchors.has(frag)) && DEVELOPER.test(to) && !DEVELOPER.test(page.path)) {
+    tok.href = ""; // a developer page: the link's words stay (renderer below)
   } else if (to && (!frag || byPath.get(to).anchors.has(frag))) {
     tok.href = (to === page.path && frag ? "" : posix.relative(posix.dirname(page.path), to).replace(/\.md$/, ".html")) + (frag ? `#${frag}` : "");
   } else if (!to && existsSync(join(root, abs)) && !abs.startsWith("..")) {
@@ -187,14 +232,15 @@ function resolve(tok) {
 let slug;
 marked.use({
   walkTokens: (tok) => (tok.type === "link" || tok.type === "image") && resolve(tok),
-  renderer: { heading({ tokens, depth, text }) { return `<h${depth} id="${slug(text)}">${this.parser.parseInline(tokens)}</h${depth}>\n`; } },
+  renderer: { link({ href, tokens }) { return href ? false : this.parser.parseInline(tokens); },
+    heading({ tokens, depth, text }) { return `<h${depth} id="${slug(text)}">${this.parser.parseInline(tokens)}</h${depth}>\n`; } },
 });
 
 // ---- render ----------------------------------------------------------------
 rmSync(out, { recursive: true, force: true });
 const title = (md) => /^# (.+)$/m.exec(md)?.[1] ?? "Untitled";
-const inNav = (p) => !p.path.startsWith("reference/components/") || p.path.endsWith("index.md");
-const used = SECTIONS.filter((s) => pages.some((p) => p.sec === s));
+const inNav = (p) => !DEVELOPER.test(p.path) && (!p.path.startsWith("reference/components/") || p.path.endsWith("index.md"));
+const used = SECTIONS.filter((s) => pages.some((p) => p.sec === s && inNav(p)));
 const index = [];
 for (page of pages) {
   slug = slugger();
@@ -218,7 +264,8 @@ ${body}</main>
   mkdirSync(dirname(file), { recursive: true });
   writeFileSync(file, html);
   writeFileSync(join(out, page.path), page.md);
-  index.push({ u: page.path.replace(/\.md$/, ".html"), t: title(page.md), s: page.sec, x: body.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim() });
+  if (!DEVELOPER.test(page.path))
+    index.push({ u: page.path.replace(/\.md$/, ".html"), t: title(page.md), s: page.sec, x: body.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim() });
 }
 if (broken.length) throw new Error(`Broken links in the help:\n${broken.join("\n")}`);
 mkdirSync(join(out, "images"), { recursive: true });

@@ -8,9 +8,8 @@ same from Python.
 
 ## Where it is
 
-- **From the repository**: in `backend/`, with Python 3.11 or newer and
-  `pip install -r requirements.txt` and the engine's Rust module built
-  (see the [Python API](python-api.md)), run `python -m lightsim …`.
+- **From the source code** (see the [Python API](python-api.md)): run
+  `python -m lightsim …`.
 - **In the desktop app**: the engine program,
   `resources\backend\lightsim-backend.exe` in the folder LightSim is
   installed in, takes the same commands except four, which are the
@@ -62,13 +61,10 @@ change a project).
 |---|---|
 | `--case NAME`, `-c` | The case, by name or id |
 | `--all-cases` | Runs every case; put `{case}` in each `--out` name |
-| `--out FILE`, `-o` | Writes the results: `.csv`, `.mat` (MATLAB, Octave), `.json` or `.parquet` (Parquet needs `pip install pyarrow`, so the Python package's `lightsim` writes it and the app's own engine does not); repeat for several |
+| `--out FILE`, `-o` | Writes the results: `.csv`, `.mat` (MATLAB, Octave), `.json` or `.parquet` (Parquet needs the `pyarrow` package, so the Python package's `lightsim` writes it and the app's own engine does not); repeat for several |
 | `--set PART.KEY=VALUE` | Changes a value for this run only, with its unit: `--set "Vehicle.mass_kg=1.9 t"`. It also replaces the case's own value, if the case sets one |
 | `--no-check` | Skips the Data Checks |
 | `--time-limit S` | Stops the run after S seconds of wall-clock time |
-
-The files' contents are described in
-[Runs and results](../../spec/results.md#exports).
 
 **Script blocks and FMUs.** `run`, and the engine program's own `run`,
 work hands-off, as the connection for AI apps does
