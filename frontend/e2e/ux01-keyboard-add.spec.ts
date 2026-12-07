@@ -56,6 +56,26 @@ test("UX-01: every library part can be added with the keyboard alone", async ({ 
   await expect(page.locator("[aria-live=polite]", { hasText: /^Added / })).toHaveCount(1);
 });
 
+// App pass 2, defect 15: the empty diagram's "Add a part" puts the cursor in
+// the search, where Enter and the Down arrow did nothing
+test("UX-01: Add a part, a few letters and Enter adds the first part found; Down, Enter too", async ({ page }) => {
+  await openApp(page);
+  await newProject(page);
+  await page.getByRole("button", { name: "Add a part" }).click();
+  const search = page.getByPlaceholder("Search components…");
+  await expect(search).toBeFocused();
+  await search.fill("vehi");
+  await page.keyboard.press("Enter");
+  await expect(nodes(page)).toHaveCount(1);
+  await expect(page.locator(".react-flow__node.selected")).toContainText("Vehicle");
+  await search.fill("brake");
+  await search.press("ArrowDown");
+  await expect(row(page, "mech.brake")).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(nodes(page)).toHaveCount(2);
+  await expect(page.locator(".react-flow__node.selected")).toContainText("Brake");
+});
+
 test("UX-01: search matches descriptions and other names, at word starts", async ({ page }) => {
   await openApp(page);
   const search = page.getByPlaceholder("Search components…");

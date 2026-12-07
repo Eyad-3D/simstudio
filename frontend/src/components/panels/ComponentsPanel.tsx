@@ -54,6 +54,31 @@ export function ComponentsPanel() {
     );
   };
 
+  const insertCycle = (c: (typeof cycles)[number]) => {
+    if (!task) return;
+    // the new task is selected once it is on the diagram
+    insert(task, () => {
+      const st = useProjectStore.getState();
+      if (st.selectedElementId) st.setDrivingCycle(st.selectedElementId, c.id);
+    });
+  };
+
+  // in the search field: Enter adds the first part listed (or the first drive
+  // cycle when only cycles match), Down moves to the first part in the list
+  const onSearchKeyDown = (e: React.KeyboardEvent) => {
+    if (e.key === "ArrowDown") {
+      const first = listRef.current?.querySelector<HTMLButtonElement>("button[data-component-id], button[data-cycle-id]");
+      if (!first) return;
+      e.preventDefault();
+      first.focus();
+    } else if (e.key === "Enter" && searchTerms(query).length) {
+      e.preventDefault();
+      const first = groups[0]?.[1][0];
+      if (first) insert(first);
+      else if (cycleHits[0]) insertCycle(cycleHits[0]);
+    }
+  };
+
   // arrow keys move between the rows (and category headers) of the list
   const onListKeyDown = (e: React.KeyboardEvent) => {
     if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
@@ -74,6 +99,7 @@ export function ComponentsPanel() {
           aria-label="Search components"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
+          onKeyDown={onSearchKeyDown}
         />
       </div>
       <div ref={listRef} className="min-h-0 flex-1 overflow-y-auto py-1" onKeyDown={onListKeyDown}>
@@ -149,17 +175,14 @@ export function ComponentsPanel() {
               return (
                 <button
                   key={c.id}
+                  data-cycle-id={c.id}
                   className="ss-tree-row pl-6"
                   aria-label={`Add a Driving Task on ${cycleText(c)}`}
                   title={`Adds a Driving Task that drives ${cycleText(c)} (${c.region})`}
                   onClick={(e) => {
                     // one task per double-click: its second click adds nothing
                     if (e.detail > 1) return;
-                    // the new task is selected once it is on the diagram
-                    insert(task, () => {
-                      const st = useProjectStore.getState();
-                      if (st.selectedElementId) st.setDrivingCycle(st.selectedElementId, c.id);
-                    });
+                    insertCycle(c);
                   }}
                 >
                   <Icon size={14} strokeWidth={1.6} className="shrink-0 text-[color:var(--ss-node-icon)]" />
@@ -176,7 +199,7 @@ export function ComponentsPanel() {
         )}
       </div>
       <div className="border-t border-[color:var(--ss-border)] px-2 py-1 text-meta text-[color:var(--ss-text-dim)]">
-        Drag, double-click or press Enter to add; or click a part, then the diagram.
+        Type a name and press Enter, drag, or double-click to add; or click a part, then the diagram.
       </div>
       <div className="sr-only" aria-live="polite">
         {announcement}
