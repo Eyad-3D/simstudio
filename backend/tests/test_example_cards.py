@@ -132,5 +132,10 @@ def test_the_app_gets_the_stored_runs_of_an_example():
     speed = next(c for c in runs[0]["result"]["channels"] if c["portId"] == "sig_speed"
                  and c["elementId"] == "el-vehicle")
     assert len(speed["timeSeries"]) == 601  # 600 s, every second
+    # a 4 s sprint keeps its shape: the run's own points (every 0.01 s), not 5
+    accel = next(r for r in client.get("/api/examples/fs-electric/reference").json()
+                 if r["caseId"] == "case-accel-75m")
+    power = next(c for c in accel["result"]["channels"] if c["portId"] == "sig_power")
+    assert len(power["timeSeries"]) > 300
     assert runs[0]["result"]["messages"][0]["text"].startswith("Stored result")
     assert client.get("/api/examples/nothing/reference").status_code == 404

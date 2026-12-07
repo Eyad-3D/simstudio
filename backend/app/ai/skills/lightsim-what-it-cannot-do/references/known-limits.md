@@ -82,7 +82,7 @@ A part's parameters, tables, help card and limit messages show the unit chosen f
 
 ### An example's stored result holds a few signals
 
-An example opened from **Open** or the *Start* page shows its stored results (CON-15), named *Stored result*: the summary, the expected values and seven comparison signals (vehicle speed and target, battery SOC and power, motor speed and torque, engine fuel rate) every second.
+An example opened from **Open** or the *Start* page shows its stored results (CON-15), named *Stored result*: the summary, the expected values and seven comparison signals (vehicle speed and target, battery SOC and power, motor speed and torque, engine fuel rate) every second, or 600 times in a run shorter than ten minutes, such as an acceleration test.
 
 ### Component models with known errors
 

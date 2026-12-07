@@ -177,7 +177,27 @@ def test_an_imported_lap_runs_as_a_cycle_through_the_app():
     drv = next(e for e in proj.systems[0].elements if e.componentDefId == "driver.driver")
     proj.dataBusConnections.append(dbc(99, "task", "sig_demand", drv.id, "sig_target_in"))
     case.parameterOverrides = {task.id: {"profile": body["profile"], "cycle": ""}}
+    # (a flying lap: Add as case starts the car at the lap's first speed,
+    # as its own value of the Vehicle's Initial Speed; app pass 2, defect 8)
+    v0 = float(body["profile"].split(";")[0].split(":")[1])
+    veh = next(e for e in proj.systems[0].elements if e.componentDefId == "vehicle.body")
+    case.parameterOverrides[veh.id] = {"initial_speed_kmh": v0}
     r = simulate(proj, case.id)
     assert r.status == "success", [m.text for m in r.messages if m.level != "info"]
     rows = {s.label: s.value for s in r.summary}
     assert rows["Accumulator — energy delivered"] > 0
+    # the run starts at the lap's speed, the wheels and the motor with it
+    assert series(r, veh.id, "sig_speed")[0]["value"] == pytest.approx(v0, abs=1e-9)
+    assert series(r, task.id, "sig_demand")[0]["value"] == pytest.approx(v0, abs=1e-9)
+    wheel = next(e for e in proj.systems[0].elements if e.componentDefId == "propulsion.wheel")
+    assert series(r, wheel.id, "sig_speed")[0]["value"] == pytest.approx(
+        v0 / 3.6 / wheel.parameterOverrides["radius_m"] * 30 / math.pi, rel=1e-9)
+    # and the speed it starts with is in the books: the Vehicle's stored
+    # energy is its kinetic energy at the end less that at the start, and the
+    # energy closes within its documented range
+    v = [p["value"] / 3.6 for p in series(r, veh.id, "sig_speed")]
+    body = next(p for p in r.energy.parts if p.elementId == veh.id)
+    assert body.storedKWh == pytest.approx(
+        0.5 * veh.parameterOverrides["mass_kg"] * (v[-1] ** 2 - v[0] ** 2) / 3.6e6, rel=1e-6)
+    assert r.energy.balanceErrorPct is not None and abs(r.energy.balanceErrorPct) < 1e-6
+    assert abs(r.energy.remainderPct) < 1e-3
