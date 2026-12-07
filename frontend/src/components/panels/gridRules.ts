@@ -28,8 +28,10 @@ export function nextAxisKey(keys: string[], fallback: number): number {
   return last + (step || fallback);
 }
 
+// (the right-click menu's own words: Set to…, Multiply by…, Add…, Interpolate)
 export const GRID_HINT =
-  "Type or double-click to edit a cell · drag or Shift+click to select a range · Copy and Paste (Ctrl+C, Ctrl+V) work with Excel";
+  "Type or double-click to edit a cell · drag or Shift+click to select a range · right-click it to set, " +
+  "multiply, add to or interpolate · Copy and Paste (Ctrl+C, Ctrl+V) work with Excel";
 
 /** Whether a grid selection is one cell. */
 export const oneCell = (r: GridRange | null) => !!r && r.r0 === r.r1 && r.c0 === r.c1;
