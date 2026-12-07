@@ -64,7 +64,9 @@ export function ComponentsPanel() {
   };
 
   // in the search field: Enter adds the first part listed (or the first drive
-  // cycle when only cycles match), Down moves to the first part in the list
+  // cycle when only cycles match), Down moves to the first part in the list.
+  // The search lists the best name first, so its category comes first too
+  // ("brake": Wheels & Brakes, with Brake at the top, before Driver).
   const onSearchKeyDown = (e: React.KeyboardEvent) => {
     if (e.key === "ArrowDown") {
       const first = listRef.current?.querySelector<HTMLButtonElement>("button[data-component-id], button[data-cycle-id]");

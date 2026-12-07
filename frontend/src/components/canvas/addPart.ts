@@ -1,7 +1,7 @@
 // Adding a part from the diagram (the add-a-part box): which parts a wire
 // dragged from a port may reach, and which of their ports it goes to.
 // Plain functions, so they unit-test without a browser.
-import { searchLibrary, searchTerms } from "../../componentSearch";
+import { searchLibrary } from "../../componentSearch";
 import type { ComponentDef, PortDef } from "../../types";
 
 /** Whether two ports may be joined by a wire on the diagram: the canvas's
@@ -85,21 +85,9 @@ export function freeSpot(
   return start;
 }
 
-/** The parts the box lists for a search: those the search finds (the
- *  Components panel's matching), and with a dragged wire only those it may
- *  connect to. Enter takes the first, so parts whose name holds every word
- *  come first (a name that starts with the search before the rest), then
- *  those found by their description or other names; each group keeps the
- *  library's order. "brake" gives Brake first, not Driver, whose
- *  description mentions braking. */
+/** The parts the box lists for a search: those the search finds, in its
+ *  order (the Components panel's matching, best name first), and with a
+ *  dragged wire only those it may connect to. */
 export function partsFor(library: ComponentDef[], query: string, from?: PortDef | null): ComponentDef[] {
-  const found = searchLibrary(library, query).filter((d) => !from || wirePort(d, from) !== null);
-  const terms = searchTerms(query);
-  if (!terms.length) return found;
-  const q = terms.join(" ");
-  const rank = (d: ComponentDef) => {
-    const name = d.name.toLowerCase();
-    return name.startsWith(q) ? 0 : terms.every((t) => name.includes(t)) ? 1 : 2;
-  };
-  return found.map((d, i) => ({ d, i, r: rank(d) })).sort((a, b) => a.r - b.r || a.i - b.i).map((x) => x.d);
+  return searchLibrary(library, query).filter((d) => !from || wirePort(d, from) !== null);
 }

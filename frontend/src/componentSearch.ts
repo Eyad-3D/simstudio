@@ -39,8 +39,23 @@ export function matchesSearch(def: ComponentDef, terms: string[]): boolean {
   return terms.every((t) => direct.includes(t) || words.some((w) => w.startsWith(t)));
 }
 
-/** The parts a search finds, in the library's order (all of them for an empty search). */
+/** The parts a search finds (all of them, in the library's order, for an
+ *  empty search). Enter and the Down arrow take the first, so parts whose
+ *  name holds every word come first (a name that starts with the search
+ *  before the rest), then those found by category, id, description or other
+ *  names; each group keeps the library's order. "brake" gives Brake first,
+ *  not Driver, whose description mentions braking. */
 export function searchLibrary(library: ComponentDef[], query: string): ComponentDef[] {
   const terms = searchTerms(query);
-  return terms.length ? library.filter((c) => matchesSearch(c, terms)) : library;
+  if (!terms.length) return library;
+  const q = terms.join(" ");
+  const rank = (d: ComponentDef) => {
+    const name = d.name.toLowerCase();
+    return name.startsWith(q) ? 0 : terms.every((t) => name.includes(t)) ? 1 : 2;
+  };
+  return library
+    .filter((c) => matchesSearch(c, terms))
+    .map((d, i) => ({ d, i, r: rank(d) }))
+    .sort((a, b) => a.r - b.r || a.i - b.i)
+    .map((x) => x.d);
 }
