@@ -219,6 +219,12 @@ interface UIState {
   /** Data Bus Connections: list only the selected part's signals. */
   busSelectedOnly: boolean;
   setBusSelectedOnly: (on: boolean) => void;
+  /** An input ("elementId:portId") Data Bus Connections is to show, its
+   *  source box focused (a Problems row about an input with no source); a
+   *  new object each time. The panel clears it once shown. */
+  busInput: { key: string } | null;
+  showBusInput: (elementId: string, portId: string) => void;
+  busInputShown: () => void;
 
   /** Live-value overlay chips on canvas nodes (fed from the live run stream). */
   showLiveValues: boolean;
@@ -346,6 +352,12 @@ export const useUIStore = create<UIState>((set, get) => ({
   setRevealElements: (fn) => set({ revealElements: fn }),
   busSelectedOnly: false,
   setBusSelectedOnly: (on) => set({ busSelectedOnly: on }),
+  busInput: null,
+  showBusInput: (elementId, portId) => {
+    get().focusPanel("data-bus");
+    set({ busInput: { key: `${elementId}:${portId}` } });
+  },
+  busInputShown: () => set({ busInput: null }),
 
   showLiveValues: true,
   toggleLiveValues: () => set((s) => ({ showLiveValues: !s.showLiveValues })),

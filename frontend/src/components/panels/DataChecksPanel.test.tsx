@@ -5,6 +5,7 @@ import { useProjectStore } from "../../store/projectStore";
 import { useUIStore } from "../../store/uiStore";
 import libraryJson from "../../data/componentLibrary.json";
 import type { ComponentDef, Project, SimRun } from "../../types";
+import { DataBusPanel } from "./DataBusPanel";
 import { DataChecksPanel } from "./DataChecksPanel";
 import { MessagesPanel } from "./MessagesPanel";
 
@@ -127,6 +128,61 @@ it("a Data Check about one parameter opens the part's window at it; one about no
   expect(open).toHaveBeenLastCalledWith("el-1", "mass_kg");
   act(() => rows[1].click());
   expect(open).toHaveBeenCalledTimes(1);
+});
+
+it("a run stopped on a part's table opens the part's window at that table (app pass 2, defect 13)", async () => {
+  const open = vi.spyOn(useUIStore.getState(), "openParamDialog").mockImplementation(() => {});
+  const text = "E-Motor 'Vehicle' Power Loss: Speed 4000 1/min is outside its data (0 to 4000 1/min) at t = 24.41 s";
+  const run = {
+    id: "r",
+    caseId: "c",
+    caseName: "City",
+    startedAt: 0,
+    status: "failed",
+    result: { caseId: "c", status: "failed", channels: [], summary: [], messages: [{ level: "error", text, elementId: "el-1", paramKey: "power_loss" }] },
+  } as unknown as SimRun;
+  useProjectStore.setState({ project: project(1500), dataChecks: [], runs: [run] });
+  const host = await show(<DataChecksPanel />);
+  const row = host.querySelector("li button") as HTMLButtonElement;
+  expect(row.textContent).toContain("Speed 4000 1/min is outside its data");
+  act(() => row.click());
+  expect(open).toHaveBeenLastCalledWith("el-1", "power_loss");
+});
+
+it("a missing signal opens Data Bus Connections at the empty input, its source box focused (app pass 2, slow task 1)", async () => {
+  const p = project(1500);
+  p.systems[0].elements.push(
+    { id: "el-2", componentDefId: "driver.driver", label: "Driver", position: { x: 0, y: 0 }, parameterOverrides: {} },
+  );
+  useProjectStore.setState({
+    project: p,
+    libraryById,
+    dataChecks: [
+      { level: "error", text: "Driver 'Driver' has no Target Speed signal.", elementIds: ["el-2"], portId: "sig_target_in" },
+    ],
+  });
+  useUIStore.setState({ busSelectedOnly: false, busInput: null });
+  const host = await show(
+    <>
+      <DataChecksPanel />
+      <DataBusPanel />
+    </>,
+  );
+  // a search that would hide the input is cleared
+  const search = host.querySelector<HTMLInputElement>('input[aria-label="Search signals"]')!;
+  act(() => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(search, "vehicle");
+    search.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  expect(host.querySelector('[data-bus-input="el-2:sig_target_in"]')).toBeNull();
+  const row = [...host.querySelectorAll("li button")].find((b) => b.textContent?.includes("Target Speed signal")) as HTMLButtonElement;
+  expect(row.title).toBe("Open Data Bus Connections at this input");
+  act(() => row.click());
+  const input = host.querySelector<HTMLElement>('[data-bus-input="el-2:sig_target_in"]')!;
+  expect(search.value).toBe("");
+  expect(input.classList.contains("ss-param-mark")).toBe(true);
+  expect(document.activeElement).toBe(input.querySelector("input"));
+  expect(useUIStore.getState().busInput).toBeNull();
 });
 
 it("a Data Check about a case's own value makes that case active and opens the part's window at the value", async () => {

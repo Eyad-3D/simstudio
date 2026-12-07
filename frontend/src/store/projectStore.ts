@@ -3607,6 +3607,9 @@ export interface Problem {
   paramKey?: string | null;
   /** the case it is about (a case's own value): a click makes it active */
   caseId?: string | null;
+  /** the signal input with no source it is about (its port id, of the first
+   *  part): a click opens Data Bus Connections at it */
+  portId?: string | null;
   /** the engine's own words for it (codes, paths), for a report */
   code?: string;
   /** Data Checks, or the run it came from; `changedSince` counts the changes
@@ -3668,13 +3671,17 @@ export function problemsOf(
     // engines before 0.3 name one part at most
     elementIds: (c.elementIds?.length ? c.elementIds : c.elementId ? [c.elementId] : []).filter((id) => ids.has(id)),
     paramKey: c.paramKey,
+    portId: c.portId,
     caseId: c.caseId,
     source: "check" as const,
   }));
   if (run) {
     const source = { caseName: run.caseName, startedAt: run.startedAt, changedSince: changesSince(run, project, lib).changes.length };
     for (const m of runProblemsOf(dataChecks, run)) {
-      out.push({ level: m.level, text: m.text, elementIds: partsNamed(m.text, elements), source });
+      // (a message about one part's table: its window opens at that table)
+      const own = m.elementId && ids.has(m.elementId) ? [m.elementId] : [];
+      const named = partsNamed(m.text, elements).filter((id) => !own.includes(id));
+      out.push({ level: m.level, text: m.text, elementIds: [...own, ...named], paramKey: own.length ? m.paramKey : undefined, source });
     }
   }
   const rank = { error: 0, warning: 1, info: 2 };

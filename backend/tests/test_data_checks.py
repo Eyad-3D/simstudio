@@ -128,6 +128,18 @@ def test_a_model_that_cannot_drive_is_blocked(name, fault, expected):
     assert any(e.startswith(expected) for e in errors), errors
 
 
+@pytest.mark.parametrize("fault, part, port", [
+    ("db-1", "el-driver", "sig_target_in"),
+    ("db-2", "el-motor", "sig_demand_in"),
+    ("db-3", "el-brake-fl", "sig_demand_in"),
+])
+def test_a_missing_signal_names_its_input_for_problems_to_open_it(fault, part, port):
+    # (app pass 2, slow task 1: Problems opens Data Bus Connections at the input)
+    found = [c for c in validate_project(_without("bev-car", fault)) if " signal" in c.text]
+    assert found and found[0].elementIds[0] == part, found
+    assert found[0].portId == port
+
+
 @pytest.mark.parametrize("name, fault, expected", [
     ("bev-car", "el-brake-rl", "'Wheel RL' is not connected to anything"),
     ("bev-car", "c-3", "'Power Consumer' has nothing connected to its Positive Terminal (+)"),

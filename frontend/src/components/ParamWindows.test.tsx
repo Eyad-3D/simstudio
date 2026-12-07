@@ -159,6 +159,8 @@ test("opened at a parameter (a Problems row), the window shows it and marks it a
   expect(row.contains(powerInput(opened[0]))).toBe(true);
   expect(row.classList.contains("ss-param-mark")).toBe(true);
   expect(shown).toHaveBeenCalledWith({ block: "center" });
+  // the cursor in the value, not in Name (app pass 2, slow task 3)
+  expect(opened[0].document.activeElement).toBe(powerInput(opened[0]));
   // the mark goes when its moment is over
   act(() => row.dispatchEvent(new Event("animationend")));
   expect(row.classList.contains("ss-param-mark")).toBe(false);

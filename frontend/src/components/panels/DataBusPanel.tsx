@@ -9,6 +9,7 @@ import {
   planMatchingNames,
   type BulkPlan,
 } from "../../dataBusBulk";
+import { mark } from "../../paramWindows";
 import { countOf, portsOf, useProjectStore } from "../../store/projectStore";
 import { useUIStore } from "../../store/uiStore";
 import type { PortDef } from "../../types";
@@ -422,6 +423,27 @@ export function DataBusPanel() {
   const filters = JSON.stringify([query, freeOnly, selectedOnly, selectedId]);
   const [picked, setPicked] = useState({ filters, keys: [] as string[] });
   if (picked.filters !== filters) setPicked({ filters, keys: [] });
+  // a Problems row about an input with no source: that input listed (the
+  // search cleared), in view, its source box focused and the row marked
+  const busInput = useUIStore((s) => s.busInput);
+  const [served, setServed] = useState<typeof busInput>(null);
+  if (busInput && busInput !== served) {
+    setServed(busInput);
+    setQuery("");
+    setPicked({ filters: JSON.stringify(["", freeOnly, selectedOnly, selectedId]), keys: [busInput.key] });
+  }
+  const listRef = useRef<HTMLUListElement>(null);
+  useEffect(() => {
+    if (!served) return;
+    useUIStore.getState().busInputShown();
+    const row = [...(listRef.current?.querySelectorAll<HTMLElement>("[data-bus-input]") ?? [])].find(
+      (li) => li.dataset.busInput === served.key,
+    );
+    if (!row) return;
+    row.scrollIntoView({ block: "center" });
+    row.querySelector<HTMLElement>("input")?.focus({ preventScroll: true });
+    mark(row);
+  }, [served]);
   const kept = picked.keys;
   const shown = rows.filter(
     (r) =>
@@ -480,7 +502,7 @@ export function DataBusPanel() {
           onClose={() => setBulk(false)}
         />
       )}
-      <ul className="min-h-0 flex-1 overflow-y-auto">
+      <ul ref={listRef} className="min-h-0 flex-1 overflow-y-auto">
         {shownBroken.map((b) => (
           <li
             key={b.id}
@@ -495,6 +517,7 @@ export function DataBusPanel() {
         {shown.map((r) => (
           <li
             key={r.key}
+            data-bus-input={r.key}
             className="flex items-start gap-1 border-b border-[color:var(--ss-td-border)] px-2 py-[3px] text-meta"
           >
             <SourcePicker

@@ -208,7 +208,8 @@ export function setWindowTitle(win: Window, title: string): void {
 
 /** Show parameter `key` of a part's form (a Problems row or a table's button
  *  opened the window at it): in view (a table from its top, a value's row in
- *  the middle) and marked a moment so the eye finds it. */
+ *  the middle), marked a moment so the eye finds it, and the cursor in it (a
+ *  value's box, a table's grid), not in the form's first field. */
 export function showParam(form: HTMLElement | null, key: string): void {
   // (compared, not put into a selector: a key from a damaged file may hold a quote)
   const el = [...(form?.querySelectorAll<HTMLElement>("[data-param]") ?? [])].find((e) => e.dataset.param === key);
@@ -218,6 +219,7 @@ export function showParam(form: HTMLElement | null, key: string): void {
   if (section) section.open = true;
   el.scrollIntoView({ block: el.tagName === "TR" ? "center" : "start" });
   mark(el);
+  el.querySelector<HTMLElement>("input:not([type=search]), select, textarea, .ss-grid-frame")?.focus({ preventScroll: true });
 }
 
 /** The name the desktop shell knows the main window by, to raise it. */
@@ -240,7 +242,7 @@ export function showCaseValue(elementId: string, key: string): void {
 }
 
 /** Marked a moment so the eye finds it. */
-function mark(el: HTMLElement): void {
+export function mark(el: HTMLElement): void {
   el.classList.remove("ss-param-mark");
   void el.offsetWidth; // (so a second request marks it again)
   el.classList.add("ss-param-mark");

@@ -144,10 +144,13 @@ def validate_project(project: Project) -> list[DataCheck]:
 
     def add(level: str, text: str, el: ElementInstance | None = None, *,
             ids: Iterable[str | None] = (), fix: str | None = None,
-            case: SimCase | None = None, param: str | None = None) -> None:
+            case: SimCase | None = None, param: str | None = None,
+            port: str | None = None) -> None:
         # every part it is about, `el` first; `case`: the case it is about
         # (it stops only that case's runs); `param`: the key of the one
-        # parameter of `el` it is about (the Problems list opens its window there)
+        # parameter of `el` it is about (the Problems list opens its window there);
+        # `port`: the signal input of `el` with no source (it opens Data Bus
+        # Connections there)
         about = list(dict.fromkeys(i for i in (el.id if el else None, *ids) if i in all_elements))
         first = el or (all_elements[about[0]] if about else None)
         checks.append(DataCheck(
@@ -159,6 +162,7 @@ def validate_project(project: Project) -> list[DataCheck]:
             fix=fix,
             caseId=case.id if case is not None else None,
             paramKey=param,
+            portId=port,
         ))
 
     all_elements = {el.id: el for s in project.systems for el in s.elements}
@@ -613,11 +617,11 @@ def _drive_checks(project: Project, model: Model, case_models: dict[str, Model |
     def of_type(*types: str) -> list[str]:
         return [e for e, c in cdef_of.items() if c.id in types]
 
-    def err(el_id: str, text: str, fix: str | None = None) -> None:
-        add("error", text, elements[el_id], fix=fix)
+    def err(el_id: str, text: str, fix: str | None = None, port: str | None = None) -> None:
+        add("error", text, elements[el_id], fix=fix, port=port)
 
-    def warn(el_id: str, text: str, fix: str | None = None) -> None:
-        add("warning", text, elements[el_id], fix=fix)
+    def warn(el_id: str, text: str, fix: str | None = None, port: str | None = None) -> None:
+        add("warning", text, elements[el_id], fix=fix, port=port)
 
     vehicle_model = model.vehicle is not None
     sources = of_type(*PROPULSION)
@@ -797,7 +801,7 @@ def _drive_checks(project: Project, model: Model, case_models: dict[str, Model |
             warn(b, f"Brake '{elements[b].label}' has no Brake Command signal — it will "
                     f"never apply.",
                  fix=f"In Data Bus Connections, pick the Driver's Brake Command as the source "
-                     f"of {elements[b].label} · Brake Command.")
+                     f"of {elements[b].label} · Brake Command.", port="sig_demand_in")
 
     # -- commands: a speed demand must reach the motors and engines ----------------
     fed_by: dict[str, list[tuple[str, str]]] = defaultdict(list)  # element → inputs it feeds
@@ -821,7 +825,7 @@ def _drive_checks(project: Project, model: Model, case_models: dict[str, Model |
         if (src, port) not in route:
             err(src, f"{kind} '{elements[src].label}' has no {name} signal — {effect}.",
                 fix=f"In Data Bus Connections, pick a source for {elements[src].label} · {name} "
-                    f"(usually the Driver's Traction Command, or a controller's output).")
+                    f"(usually the Driver's Traction Command, or a controller's output).", port=port)
     tasks = of_type("signal.driving_task")
     drv = model.driver
     if drv is not None:
@@ -835,12 +839,12 @@ def _drive_checks(project: Project, model: Model, case_models: dict[str, Model |
                    f"of {label} · Target Speed.")
             if len(readers) == len(project.cases):
                 err(drv, f"Driver '{label}' has no Target Speed signal — it will hold 0 km/h, "
-                         f"so the vehicle will not move.", fix=fix)
+                         f"so the vehicle will not move.", fix=fix, port="sig_target_in")
             for c in readers if len(readers) < len(project.cases) else ():
                 add("error", f"Driver '{label}' has no Target Speed signal, which case "
                              f"'{c.name}' ({CASE_KINDS.get(c.kind, c.kind)}) reads — it will "
                              f"hold 0 km/h, so the vehicle will not move.",
-                    elements[drv], fix=fix, case=c)
+                    elements[drv], fix=fix, case=c, port="sig_target_in")
         if demands & route.keys() and not commanded(drv) & demands:
             err(drv, f"Driver '{label}' does not command any E-Motor or Engine — wire its "
                      f"Traction Command to them, directly or through a controller.")
@@ -872,13 +876,13 @@ def _drive_checks(project: Project, model: Model, case_models: dict[str, Model |
             warn(g, f"Gearbox '{elements[g].label}' has no Gear Select signal — it stays in "
                     f"gear {gear} for the whole run.",
                  fix=f"In Data Bus Connections, pick a source for {elements[g].label} · Gear "
-                     f"Select (a Script, Lookup Table or Constant).")
+                     f"Select (a Script, Lookup Table or Constant).", port="sig_gear_in")
     for c in of_type("mech.clutch"):
         if c in dl_of and (c, "sig_engage_in") not in route:
             warn(c, f"Clutch '{elements[c].label}' has no Engagement signal — it stays fully "
                     f"engaged for the whole run.",
                  fix=f"In Data Bus Connections, pick a source for {elements[c].label} · "
-                     f"Engagement, or leave it engaged.")
+                     f"Engagement, or leave it engaged.", port="sig_engage_in")
     for blk in model.signal_blocks:
         t = typ(blk)
         if t == "signal.road_profile":
@@ -889,11 +893,12 @@ def _drive_checks(project: Project, model: Model, case_models: dict[str, Model |
             ins = [p for p in ins if p.id != "sig_y_in"]
         loose = [p.name for p in ins if (blk, p.id) not in route]
         if loose:
+            first = next(p.id for p in ins if (blk, p.id) not in route)
             names = ", ".join(f"'{n}'" for n in loose)
             warn(blk, f"'{elements[blk].label}' input{'s' if len(loose) > 1 else ''} {names} "
                       f"{'are' if len(loose) > 1 else 'is'} not connected — it reads 0 there.",
                  fix=f"In Data Bus Connections, pick a source for each (search the list for "
-                     f"{elements[blk].label}).")
+                     f"{elements[blk].label}).", port=first)
     return replaced
 
 
