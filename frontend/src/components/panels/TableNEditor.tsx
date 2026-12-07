@@ -11,7 +11,7 @@ import { Columns3, Plus, Rows3, Trash2 } from "lucide-react";
 import { SpreadsheetGrid, type GridCell, type GridIssue, type GridLine, type GridRange } from "../SpreadsheetGrid";
 import { TableUnits, type UnitColumn } from "../UnitChooser";
 import { TablePlot } from "../TablePlot";
-import { alternatives, cellReader, mapTable, reinterpret, toStored, type UnitSlot } from "../../units";
+import { alternatives, cellReader, convert, mapTable, reinterpret, toStored, type UnitSlot } from "../../units";
 import {
   getAt,
   gridKeys,
@@ -23,7 +23,7 @@ import {
   type Grid,
 } from "../../tableN";
 import { continueKeys, newBreakpoint } from "../gridTools";
-import { GRID_HINT, axisIssue, cellText, nextAxisKey, numberIssue, oneCell, pastedAxisIssue } from "./gridRules";
+import { GRID_HINT, axisIssue, axisText, cellText, nextAxisKey, numberIssue, oneCell, pastedAxisIssue } from "./gridRules";
 
 /** An axis or a table's values as the editor shows them: the unit the numbers
  *  are stored in (`lib`) and the one they are shown in. */
@@ -83,8 +83,10 @@ export function TableNEditor({
   const keys = gridKeys(tables[outputs[0].key] ?? {}, depth);
   const hidden = axes.map((_, j) => j).filter((j) => j !== rowAxis && j !== colAxis);
   const heldKey = (j: number) => (keys[j].includes(held[j]) ? held[j] : keys[j][0]);
-  const show = (j: number, k: string) => cellText(k, axes[j].lib, axes[j].unit);
-  const keyReader = (j: number) => cellReader(keys[j].map(Number), axes[j].lib, axes[j].unit);
+  const keyTexts = axes.map((a, j) => axisText(keys[j], a.lib, a.unit));
+  const show = (j: number, k: string) => keyTexts[j](k);
+  const exact = (j: number, k: string) => convert(Number(k), axes[j].lib, axes[j].unit);
+  const keyReader = (j: number) => cellReader(keys[j].map(Number), axes[j].lib, axes[j].unit, keyTexts[j]);
   const table = tables[out.key] ?? {};
   const readV = cellReader(gridValues(table), out.lib, out.unit);
   const rowKeys = keys[rowAxis];
@@ -125,17 +127,17 @@ export function TableNEditor({
             { text: title(out), kind: "colHeader", readOnly: true },
           ],
           ...rowKeys.map((k, i): GridCell[] => [
-            { text: show(rowAxis, k), kind: "body", axis: true },
+            { text: show(rowAxis, k), kind: "body", axis: true, exact: exact(rowAxis, k) },
             { text: valueAt(i, 0), kind: "body" },
           ]),
         ]
       : [
           [
             { text: title(out), kind: "corner", readOnly: true },
-            ...colKeys.map((k): GridCell => ({ text: show(colAxis, k), kind: "colHeader" })),
+            ...colKeys.map((k): GridCell => ({ text: show(colAxis, k), kind: "colHeader", exact: exact(colAxis, k) })),
           ],
           ...rowKeys.map((k, i): GridCell[] => [
-            { text: show(rowAxis, k), kind: "rowHeader" },
+            { text: show(rowAxis, k), kind: "rowHeader", exact: exact(rowAxis, k) },
             ...colKeys.map((_, j): GridCell => ({ text: valueAt(i, j), kind: "body" })),
           ]),
         ];

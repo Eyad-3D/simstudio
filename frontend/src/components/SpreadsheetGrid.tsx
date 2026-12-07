@@ -25,6 +25,9 @@ export interface GridCell {
   /** a breakpoint in a body column (a single curve's first column): not a
    *  value, and its right-click inserts or deletes its row */
   axis?: boolean;
+  /** a breakpoint's exact number in the unit shown, when its text is
+   *  rounded: what the right-click interpolation weighs by */
+  exact?: number;
 }
 
 /** A row or a column of the grid, as the right-click on its header names it. */
@@ -284,7 +287,7 @@ export function SpreadsheetGrid({
   /** Where a row and a column sit on their axes (their breakpoints as
    *  shown), for interpolating; their places in order when not numbers. */
   const coords = (idx: number[], at: (i: number) => GridCell | undefined) => {
-    const n = idx.map((i) => Number(at(i)?.text.trim() || "x"));
+    const n = idx.map((i) => at(i)?.exact ?? Number(at(i)?.text.trim() || "x"));
     return n.every(Number.isFinite) ? n : idx.map((_, k) => k);
   };
   const rowCoords = (rs: number[]) =>

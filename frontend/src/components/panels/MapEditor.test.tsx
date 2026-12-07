@@ -252,7 +252,7 @@ test("units per input and per output: shown in another unit, stored as they are"
   expect(cell(2, 2).textContent).toBe("3000");
 });
 
-test("a port's unit is picked from the units: the same quantity shows it, another keeps the numbers", () => {
+test("a port's unit is picked from the units: the same quantity shows it, another keeps the numbers", async () => {
   mapOf3();
   const port = (id: string) => part().dynamicPorts!.find((p) => p.id === id)!;
   const loss = maps().loss;
@@ -261,7 +261,12 @@ test("a port's unit is picked from the units: the same quantity shows it, anothe
   expect(port("speed").unitGroup).toBe("Rotational Speed");
   expect(part().displayUnits?.maps?.axes).toEqual([null, "rad/s", null]);
   expect(maps().loss).toEqual(loss);
-  expect(cell(0, 2).textContent).toBe("5.23598775598");
+  expect(cell(0, 2).textContent).toBe("5.236"); // 4 digits, as the plot says it (app pass 2, defect 20)
+  // a paste in that slice writes the whole grid back: the breakpoints stay exactly as they were
+  down(cell(1, 1));
+  clip = "0";
+  await press(button(/^Paste/));
+  expect(maps().loss).toEqual(loss);
   // W for Loss: shown in W
   choose("Unit of Loss", "Power|W");
   expect(part().displayUnits?.maps?.outputs).toEqual({ loss: "W" });

@@ -20,6 +20,7 @@ import { TablePlot } from "../TablePlot";
 import {
   alternatives,
   cellReader,
+  convert,
   convertProse,
   reinterpret,
   shownUnit,
@@ -36,6 +37,7 @@ import {
   GRID_HINT,
   OUTSIDE_LABELS,
   axisIssue,
+  axisText,
   cellText,
   nextAxisKey,
   numberIssue,
@@ -108,12 +110,10 @@ function Table1DEditor({
   // what the cells show, and how their text reads back (units.ts)
   const xUnit = units.axes[0] ?? axis.unit;
   const yUnit = units.value;
-  const pairs: [string, string][] = keys.map((k) => [
-    cellText(k, axis.unit, xUnit),
-    cellText(value[k], valueUnit, yUnit),
-  ]);
+  const keyText = axisText(keys, axis.unit, xUnit);
+  const pairs: [string, string][] = keys.map((k) => [keyText(k), cellText(value[k], valueUnit, yUnit)]);
   const shownKeys = pairs.map((p) => p[0]);
-  const readX = cellReader(keys.map(Number), axis.unit, xUnit);
+  const readX = cellReader(keys.map(Number), axis.unit, xUnit, keyText);
   const readY = cellReader(Object.values(value), valueUnit, yUnit);
   const columns: UnitColumn[] = [
     { slot: 0, label: axis.name, what: `the ${axis.name} axis`, lib: axis.unit, unit: xUnit },
@@ -138,8 +138,8 @@ function Table1DEditor({
       { text: `${valueLabel} (${yUnit})`, kind: "colHeader", readOnly: true },
     ],
     ...pairs.map(
-      ([x, y]): GridCell[] => [
-        { text: x, kind: "body", axis: true },
+      ([x, y], i): GridCell[] => [
+        { text: x, kind: "body", axis: true, exact: convert(Number(keys[i]), axis.unit, xUnit) },
         { text: y, kind: "body" },
       ],
     ),
@@ -314,11 +314,11 @@ function Table2DEditor({
   const innerKeys = [...innerSet].sort((a, b) => Number(a) - Number(b));
   // what the cells show, and how their text reads back (units.ts)
   const [cUnit, rUnit] = [units.axes[0] ?? axes[0].unit, units.axes[1] ?? axes[1].unit];
-  const showC = (k: string) => cellText(k, axes[0].unit, cUnit);
-  const showR = (k: string) => cellText(k, axes[1].unit, rUnit);
+  const showC = axisText(outerKeys, axes[0].unit, cUnit);
+  const showR = axisText(innerKeys, axes[1].unit, rUnit);
   const showV = (v: number | undefined) => (v === undefined ? "" : cellText(v, valueUnit, units.value));
-  const readC = cellReader(outerKeys.map(Number), axes[0].unit, cUnit);
-  const readR = cellReader(innerKeys.map(Number), axes[1].unit, rUnit);
+  const readC = cellReader(outerKeys.map(Number), axes[0].unit, cUnit, showC);
+  const readR = cellReader(innerKeys.map(Number), axes[1].unit, rUnit, showR);
   const readV = cellReader(tableNumbers(value, "value"), valueUnit, units.value);
   const columns: UnitColumn[] = [
     { slot: 0, label: `Columns: ${axes[0].name}`, what: `the ${axes[0].name} axis`, lib: axes[0].unit, unit: cUnit },
@@ -367,9 +367,12 @@ function Table2DEditor({
     return true;
   };
   const matrix: GridCell[][] = [
-    [corner, ...outerKeys.map((k): GridCell => ({ text: showC(k), kind: "colHeader" }))],
+    [
+      corner,
+      ...outerKeys.map((k): GridCell => ({ text: showC(k), kind: "colHeader", exact: convert(Number(k), axes[0].unit, cUnit) })),
+    ],
     ...innerKeys.map((ik): GridCell[] => [
-      { text: showR(ik), kind: "rowHeader" },
+      { text: showR(ik), kind: "rowHeader", exact: convert(Number(ik), axes[1].unit, rUnit) },
       ...outerKeys.map((ok): GridCell => ({ text: showV(value[ok]?.[ik]), kind: "body" })),
     ]),
   ];

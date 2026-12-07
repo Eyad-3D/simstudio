@@ -72,10 +72,16 @@ export function reinterpret(v: number, lib: string, unit: string, to: string): n
 }
 
 /** Reads a table cell's text as a stored value: a text that shows one of
- *  `stored` gives that value exactly (an edit elsewhere in the table does not
- *  move the cells left alone), any other is converted once. */
-export function cellReader(stored: number[], lib: string, unit: string): (text: string) => number {
-  const known = new Map(stored.map((v) => [showNumber(v, lib, unit), v]));
+ *  `stored` (as `show` writes it) gives that value exactly (an edit elsewhere
+ *  in the table does not move the cells left alone), any other is converted
+ *  once. */
+export function cellReader(
+  stored: number[],
+  lib: string,
+  unit: string,
+  show = (v: number) => showNumber(v, lib, unit),
+): (text: string) => number {
+  const known = new Map(stored.map((v) => [show(v), v]));
   return (text) => {
     const t = String(text).trim();
     return known.get(t) ?? toStored(Number(t), lib, unit);
