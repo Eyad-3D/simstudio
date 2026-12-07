@@ -93,6 +93,15 @@ describe("comparing two runs", () => {
     expect(nameFromChanges([])).toBeUndefined();
   });
 
+  it("shows a change in 4 significant digits, more only where the two would read the same", () => {
+    // app pass 2: a study's "13.980583 → 12.621359 Ah"
+    const found = snap((s) => Object.assign(el(s, "el-vehicle").parameterOverrides, { cd: 0.2712345, mass_kg: 1927.4 }));
+    expect(texts(snap(), found)).toEqual([
+      "Vehicle · Vehicle Mass 1,927 → 1,927.4 kg",
+      "Vehicle · Drag Coefficient (Cd) 0.27 → 0.2712",
+    ]);
+  });
+
   it("compares the value the solver used: a case override wins, and one equal to the part's is no change", () => {
     const point = snap((s) => (s.case.parameterOverrides = { "el-vehicle": { mass_kg: 1500 } }));
     expect(texts(snap(), point)).toEqual(["Vehicle · Vehicle Mass 1,927 → 1,500 kg"]);

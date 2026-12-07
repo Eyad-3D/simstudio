@@ -40,15 +40,27 @@ export interface ModelChange {
   elementId?: string;
 }
 
-// (a run's name is stored with it, so its numbers do not follow the locale)
-const num = (v: number) => formatNumber(v, "en-US", { maximumFractionDigits: 6 });
+// (a run's name is stored with it, so its numbers do not follow the locale);
+// in `digits` significant digits, the whole part always whole, at most 6 decimals
+const num = (v: number, digits = 6) =>
+  formatNumber(v, "en-US", {
+    maximumFractionDigits: v === 0 ? 0 : Math.min(6, Math.max(0, digits - 1 - Math.floor(Math.log10(Math.abs(v))))),
+  });
 const unitOf = (u?: string) => (u && u !== "-" ? ` ${u}` : "");
 /** A value short enough to print, else null (tables, scripts, long text). */
-function shown(v: unknown): string | null {
-  if (typeof v === "number") return num(v);
+function shown(v: unknown, digits = 4): string | null {
+  if (typeof v === "number") return num(v, digits);
   if (typeof v === "boolean") return v ? "on" : "off";
   if (typeof v === "string" && v.length <= 24) return v;
   return null;
+}
+
+/** A change's two values in 4 significant digits, more only where they
+ *  would read the same (a study's 13.980583 → 12.621359 is 13.98 → 12.62). */
+function shownPair(a: unknown, b: unknown): [string | null, string | null] {
+  let d = 4;
+  while (d < 10 && shown(a, d) === shown(b, d)) d++;
+  return [shown(a, d), shown(b, d)];
 }
 
 /** Case settings as the case form names them, with their unit and the value
@@ -100,7 +112,7 @@ export function diffSnapshots(base: RunSnapshot, next: RunSnapshot, lib: Record<
       const [a, b] = [value(base, old, p.key), value(next, e, p.key)];
       // a table's outside-the-data setting changes what it gives too
       if (canonicalJson([a, old.tableOutside?.[p.key]]) === canonicalJson([b, e.tableOutside?.[p.key]])) continue;
-      const [sa, sb] = [shown(a), shown(b)];
+      const [sa, sb] = shownPair(a, b);
       const unit = unitOf(p.unit);
       out.push(
         sa !== null && sb !== null
@@ -137,8 +149,8 @@ export function diffSnapshots(base: RunSnapshot, next: RunSnapshot, lib: Record<
     const a = caseValue(k, (bc as unknown as Record<string, unknown>)[k] ?? absent);
     const b = caseValue(k, (nc as unknown as Record<string, unknown>)[k] ?? absent);
     if (canonicalJson(a) === canonicalJson(b)) continue;
-    const sb = shown(b) ?? "—";
-    out.push({ text: `Case · ${label} ${shown(a) ?? "—"} → ${sb}${unit}`, short: `${label} ${sb}${unit}` });
+    const [sa, sb] = shownPair(a, b).map((s) => s ?? "—");
+    out.push({ text: `Case · ${label} ${sa} → ${sb}${unit}`, short: `${label} ${sb}${unit}` });
   }
 
   const edits = (s: RunSnapshot, which: string, parts: Map<string, ElementInstance>) =>
