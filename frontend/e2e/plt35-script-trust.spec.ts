@@ -21,6 +21,10 @@ test("PLT-35: scripts from elsewhere never run before the user approves them", a
   await importProject(page, project);
   const dialog = page.getByRole("dialog", { name: /contains 1 script you have not approved/ });
   await expect(dialog).toBeVisible();
+  // why it asks, in one reading (app pass 2, message 11)
+  await expect(dialog).toContainText(
+    "This script is new to this computer: it came with the project, or its code changed since you approved it.",
+  );
   await expect(dialog.getByRole("figure").filter({ hasText: script.label })).toContainText(marker);
   await dialog.getByRole("button", { name: "Open without running scripts" }).click();
   await expect(dialog).toHaveCount(0);

@@ -3380,8 +3380,9 @@ export const useProjectStore = create<ProjectState>((set, get) => {
         title: when === "open" ? `This project contains ${scripts} you have not approved` : `Run ${scripts} you have not approved?`,
         message:
           "Scripts are Python code that runs while the model simulates. " +
-          (n === 1 ? "This one came" : "These came") +
-          " with the project, from another computer or changed since you last approved them. " +
+          (n === 1
+            ? "This script is new to this computer: it came with the project, or its code changed since you approved it. "
+            : "These scripts are new to this computer: they came with the project, or their code changed since you approved them. ") +
           "Read the code and run it only if you trust where the project came from.",
         note:
           report.mode === "always-prompt"
