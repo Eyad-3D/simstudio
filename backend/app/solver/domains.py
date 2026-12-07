@@ -31,7 +31,7 @@ from ..fmu import FmuError, FmuFileError
 from .battery import CELLS, PACK, CellPack, rc_horizon
 from .climate import ClimateState, climate_power
 from .energy import FUEL_LHV_MJ, H2_LHV_J_PER_KG, ROAD_TERMS, EnergyBook, book_linear
-from .maps import Map, MapUse, TableError, interp1, parse_table1d, parse_table2d
+from .maps import Map, MapUse, TableError, interp1, parse_table1d, parse_table2d, past_value
 from .network import ROAD_LOAD_ABC, BrakeRef, Driveline, Joint, Model, Segment, SourceRef
 from .profiles import distance_axis, interp_profile, parse_profile
 from .runtime import (
@@ -673,7 +673,9 @@ class RunContext:
                    else "its edge value is held")
             self.rt.message(
                 "info",
-                f"{m.name}: {use.axis} {use.value:.6g} {use.unit} is past the edge of its data "
+                f"{m.name}: {use.axis} "
+                f"{past_value(use.value, use.edge, use.unit, use.value > use.edge)} "
+                f"is past the edge of its data "
                 f"({use.edge:g} {use.unit}) at t = {use.t:.2f} s — {how} there. The run "
                 f"summary says for how long and how far.")
 

@@ -132,7 +132,7 @@ it("a Data Check about one parameter opens the part's window at it; one about no
 
 it("a run stopped on a part's table opens the part's window at that table (app pass 2, defect 13)", async () => {
   const open = vi.spyOn(useUIStore.getState(), "openParamDialog").mockImplementation(() => {});
-  const text = "E-Motor 'Vehicle' Power Loss: Speed 4000 1/min is outside its data (0 to 4000 1/min) at t = 24.41 s";
+  const text = "E-Motor 'Vehicle' Power Loss: Speed just above 4000 1/min is outside its data (0 to 4000 1/min) at t = 24.41 s";
   const run = {
     id: "r",
     caseId: "c",
@@ -144,7 +144,7 @@ it("a run stopped on a part's table opens the part's window at that table (app p
   useProjectStore.setState({ project: project(1500), dataChecks: [], runs: [run] });
   const host = await show(<DataChecksPanel />);
   const row = host.querySelector("li button") as HTMLButtonElement;
-  expect(row.textContent).toContain("Speed 4000 1/min is outside its data");
+  expect(row.textContent).toContain("Speed just above 4000 1/min is outside its data");
   act(() => row.click());
   expect(open).toHaveBeenLastCalledWith("el-1", "power_loss");
 });

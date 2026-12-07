@@ -64,7 +64,7 @@ from bisect import bisect_left, bisect_right
 from dataclasses import dataclass, field
 from typing import Callable, Iterable
 
-from .maps import MapUse
+from .maps import MapUse, past_value
 from .profiles import distance_axis
 from .runtime import TerminalCheck
 
@@ -476,7 +476,7 @@ def beyond_data(uses: Iterable[MapUse], duration_s: float,
         limit = ("its maximum speed is" if use.what == "maximum speed"
                  else f"its data {'ends' if up else 'starts'} at")
         out.append((f"{reason} of {_num(duration_s)} s ({use.axis} {'up' if up else 'down'} to "
-                    f"{_num(use.value)} {use.unit} at t = {use.t:.1f} s; {limit} "
+                    f"{past_value(use.value, use.edge, use.unit, up, _num)} at t = {use.t:.1f} s; {limit} "
                     f"{_num(use.edge)} {use.unit}). Consumption figures per distance are not "
                     f"valid.", reason))
     return out
