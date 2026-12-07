@@ -1,11 +1,11 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, expect, test } from "vitest";
-import { confirmDialog, noticeDialog } from "../dialog";
+import { noticeDialog } from "../dialog";
 import { askToAllow } from "../fmu";
 import { useParamWindows, type ParamWindow } from "../paramWindows";
 import { useUIStore } from "../store/uiStore";
-import { DialogHost } from "./DialogHost";
+import { DialogHost, userWindow } from "./DialogHost";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -42,13 +42,11 @@ test("a question asked from a part's window is drawn there, not behind it in the
 test("a question with no window given goes to the part's window that has the focus, else the main window", () => {
   const focused = { closed: false, document: { hasFocus: () => true } } as unknown as Window;
   const other = { closed: false, document: { hasFocus: () => false } } as unknown as Window;
-  void confirmDialog({ title: "Main?" });
-  expect(useUIStore.getState().dialog?.win).toBeUndefined();
+  expect(userWindow()).toBeUndefined();
   useParamWindows.setState({
     windows: [{ win: other } as ParamWindow, { win: focused } as ParamWindow],
   });
-  void confirmDialog({ title: "Here?" });
-  expect(useUIStore.getState().dialog?.win).toBe(focused);
+  expect(userWindow()).toBe(focused);
 });
 test("a notice (a file that could not be opened) has only OK", async () => {
   root = createRoot(document.body.appendChild(document.createElement("div")));

@@ -1,6 +1,14 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { useParamWindows } from "../paramWindows";
 import { useUIStore, type DialogRequest } from "../store/uiStore";
+
+/** The window the user is in: a part's window that has the focus, else the
+ *  main window (undefined). A question asked from a part's window (an FMU
+ *  chosen there) is drawn there, not behind it in the main window. */
+export function userWindow(): Window | undefined {
+  return useParamWindows.getState().windows.find((w) => !w.win.closed && w.win.document.hasFocus())?.win;
+}
 
 /** Renders the styled confirm/prompt modal requested via dialog.ts helpers.
  *  Mounted once (in App), it draws the modal in the window it was asked in
@@ -15,9 +23,13 @@ export function DialogHost() {
   // seed the prompt input each time a dialog opens, while rendering, so the
   // new dialog never shows the last one's text
   const [seededFor, setSeededFor] = useState<DialogRequest | null>(null);
+  // the window it is asked in: the asker's, else the one the user is in
+  // as it is asked (found once, so it stays there)
+  const [askedIn, setAskedIn] = useState<Window | undefined>(undefined);
   if (dialog !== seededFor) {
     setSeededFor(dialog);
     setText(dialog?.defaultValue ?? "");
+    setAskedIn(dialog ? (dialog.win ?? userWindow()) : undefined);
   }
 
   // focus + select it
@@ -31,7 +43,7 @@ export function DialogHost() {
   }, [dialog]);
 
   // the window it is drawn in: the one it was asked in, while that is open
-  const win = dialog?.win && !dialog.win.closed ? dialog.win : window;
+  const win = askedIn && !askedIn.closed ? askedIn : window;
 
   useEffect(() => {
     if (!dialog) return;

@@ -2,22 +2,16 @@
 // replacement for window.confirm / window.prompt that matches the app chrome
 // (and works in embedded/preview contexts where native dialogs are blocked).
 // The modal itself is rendered by <DialogHost/> (mounted in App), in the
-// window the user is in: a part's window, or the main window.
+// window the user is in: a part's window, or the main window. (Which one
+// is found there: the project store imports this file, and the part
+// windows' module imports the store.)
 
-import { useParamWindows } from "./paramWindows";
 import { useUIStore, type DialogRequest } from "./store/uiStore";
 
-/** The window the user is in: a part's window that has the focus, else the
- *  main window (undefined). A question asked from a part's window (an FMU
- *  chosen there) is drawn there, not behind it in the main window. */
-function userWindow(): Window | undefined {
-  return useParamWindows.getState().windows.find((w) => !w.win.closed && w.win.document.hasFocus())?.win;
-}
-
 /** Open the modal, in `win` when given (the window the asking part is
- *  drawn in), else in the window the user is in. */
+ *  drawn in), else in the window the user is in (DialogHost). */
 function open(req: DialogRequest): void {
-  useUIStore.getState().openDialog({ ...req, win: req.win ?? userWindow() });
+  useUIStore.getState().openDialog(req);
 }
 
 export function confirmDialog(opts: {
