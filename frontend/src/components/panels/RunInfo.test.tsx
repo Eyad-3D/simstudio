@@ -46,5 +46,6 @@ it("names runs drawn together by their case when they are of more than one case"
     "WLTC Winter · Stored result",
   ]);
   // runs of one case (a sweep, a rerun) keep their short names
-  expect(runAmong(city, [city, { ...city, name: "18:24:21" }])).toBe("Stored result");
+  const rerun = { ...city, name: "18:24:21" };
+  expect(runAmong(city, [city, rerun])).toBe("Stored result");
 });
