@@ -18,8 +18,17 @@ test("app pass 2 #7: the X axis box keeps its width when Distance is off", async
 test("app pass 2 #23: coming back to Messages shows the newest message", async ({ page }) => {
   await page.setViewportSize({ width: 1366, height: 600 });
   await openApp(page);
+  // a few messages read from the panel's top, as before
+  await showPanel(page, "Messages");
+  const clear = page.getByTitle("Clear messages");
+  await clear.click();
+  await openFromMenu(page, "Efficient Electric Sedan");
+  await showPanel(page, "Messages");
+  const first = clear.locator("xpath=../..").locator(".flex-col-reverse > div > div").first();
+  await expect(first).toBeVisible();
+  expect((await first.boundingBox())!.y - (await clear.boundingBox())!.y).toBeLessThan(60);
   // more messages than the panel holds
-  for (const name of ["Efficient Electric Sedan", "P2 Hybrid Car", "FS Electric (generic)", "Battery Electric Car", "P2 Hybrid Car"])
+  for (const name of ["P2 Hybrid Car", "FS Electric (generic)", "Battery Electric Car", "P2 Hybrid Car"])
     await openFromMenu(page, name);
   await showPanel(page, "Messages");
   await showPanel(page, "Problems");

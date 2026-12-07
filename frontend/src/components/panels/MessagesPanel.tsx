@@ -35,9 +35,9 @@ export function MessagesPanel() {
       </div>
       {/* a column laid out from its end: the list starts at the newest
           message whenever it is shown (a hidden tab's scroll goes back to
-          its start, which here is the end) */}
+          its start, which here is the end); a short list stays at the top */}
       <div className="flex min-h-0 flex-1 flex-col-reverse overflow-y-auto font-mono text-meta">
-        <div>
+        <div className="mb-auto">
           {messages.map((m, i) => (
             <div
               key={i}
