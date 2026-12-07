@@ -1,7 +1,7 @@
 # Run a cycle in quick mode
 
 Quick mode answers "what would this cycle take?" in a fraction of a full
-run's time. It runs the new engine's fast mode: the cycle's speed is
+run's time. It runs the engine's fast mode: the cycle's speed is
 prescribed, so the car drives it exactly, and the Driver's pedal is worked
 out back from the motion. The parts' states (the battery's charge, its
 voltages, the temperatures) are stepped once a second. A limit the car
@@ -34,11 +34,11 @@ it.
 
 Its channels are recorded once a second.
 
-On the example cars' nine drive-cycle cases the charge used is within
-0.2 % of the full run's, the energy delivered within 0.5 % and the
-consumptions within 0.2 % (each phase's consumption within 0.31 %). The energy recuperated and the internal losses
-come out up to 1.8 % and 1.4 % lower than the full run's (measured on
-1 November 2026 by `python -m benchmarks.back_to_back`, its QUICK line).
+On the example cars' nine drive-cycle cases the charge used is within 0.2
+% of the full run's, the energy delivered within 0.5 % and the
+consumptions within 0.2 % (each phase's consumption within 0.31 %). The
+energy recuperated and the internal losses come out up to 1.8 % and 1.4 %
+lower than the full run's (measured on 1 November 2026).
 
 ## What it does not give
 
@@ -47,15 +47,14 @@ come out up to 1.8 % and 1.4 % lower than the full run's (measured on
   Driver, so quick mode leaves those rows out.
 - **No verdict on the speed trace.** The car drives the cycle exactly, so
   there is nothing to judge: a quick run never says *Cycle not followed*.
-  It does make today's checks of what the run read: an Ambient outside the
-  usual air, and a table read past its data (once a second, at its
-  points) for longer than the run allows, which marks the consumptions,
-  MPGe and the range not valid as a full run does. A table whose axis is
-  set to *Error* read past its data stops fast mode as it stops a full
-  run: the quick run fails (`QUICK-FAILED`, with `FAST-TABLE-ERROR`). So
-  does an E-Motor's loss map whose *Torque* axis is set to *Error* and
-  starts above 0 N·m, when the supply holds the motor back: a full run
-  reads it at 0 N·m there (`QUICK-FAILED`). The tables of a part connected to
+  It still checks what the run read: an Ambient outside the usual air, and
+  a table read past its data (once a second, at its points) for longer
+  than the run allows, which marks the consumptions, MPGe and the range
+  not valid as a full run does. A table whose axis is set to *Error* read
+  past its data stops fast mode as it stops a full run: the quick run
+  fails. So does an E-Motor's loss map whose *Torque* axis is set to
+  *Error* and starts above 0 N·m, when the supply holds the motor back: a
+  full run reads it at 0 N·m there. The tables of a part connected to
   nothing (a battery, a fuel cell, a motor or an engine) are not judged,
   as in a full run's verdict.
 - **No checks of the motion.** The wheels lifting off the road, an
@@ -73,21 +72,26 @@ come out up to 1.8 % and 1.4 % lower than the full run's (measured on
 ## When it does not run
 
 A case quick mode does not run fails with an error that starts *Not run in
-quick mode*, says why and *Set the case's mode to full to run it*, and ends
-with a code in brackets:
+quick mode*, says why and *Set the case's mode to full to run it*. The
+reasons:
 
-| Code | Why |
-|---|---|
-| `QUICK-KIND` | the case drives no cycle: an acceleration or performance test, a lap, a Formula Student event |
-| `QUICK-BALANCE` | a hybrid's charge-balanced case (set *Charge balance* off to run it once) |
-| `QUICK-END` | the case ends at a *Distance* or after a number of *Laps*: quick mode runs the cycle's whole duration |
-| `QUICK-SAMPLED` | the model has a Script, FMU or Traction Control part, which fast mode does not run, or a PID or Lookup block with a *Sample Time* longer than 10 ms, whose output a full run holds between samples |
-| `QUICK-LIMITS` | a value outside its parameter's limits (a study's point can hold one) |
-| `QUICK-MISSING` | the new engine is not installed |
-| `QUICK-BUILD` | the model could not be built, or a text component's file could not be read |
-| `QUICK-FAILED` | the new engine's fast mode refused the case or stopped; its own codes follow (`FAST-NO-CYCLE`, `FAST-SAMPLED-CONTROL`, `FAST-TABLE-ERROR` for a table whose axis is set to Error read past its data, where a full run stops too, …) |
-| `QUICK-TABLE-TIME` | a table was read past its data for a time too near what the run allows to judge at quick mode's points once a second: a full run times it exactly, from where it crosses the data's edge |
-| `QUICK-NOT-FOUND` | the case is not in the project |
-| `QUICK-ERROR` | a fault of LightSim's own: please report it |
+- the case drives no cycle: an acceleration or performance test, a lap, a
+  Formula Student event;
+- a hybrid's charge-balanced case (set *Charge balance* off to run it once);
+- the case ends at a *Distance* or after a number of *Laps*: quick mode runs
+  the cycle's whole duration;
+- the model has a Script, FMU or Traction Control part, which fast mode does
+  not run, or a PID or Lookup block with a *Sample Time* longer than 10 ms,
+  whose output a full run holds between samples;
+- a value is outside its parameter's limits (a study's point can hold one);
+- the simulation engine is not installed (install LightSim again);
+- the model could not be built, or a text component's file could not be read;
+- fast mode refused the case or stopped, for example at a table whose axis is
+  set to *Error* read past its data, where a full run stops too;
+- a table was read past its data for a time too near what the run allows to
+  judge at quick mode's points once a second: a full run times it exactly,
+  from where it crosses the data's edge;
+- the case is not in the project;
+- a fault of LightSim's own: please report it.
 
 [Known issues](../../KNOWN-LIMITS.md) lists what quick mode does not do.

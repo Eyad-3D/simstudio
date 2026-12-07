@@ -2,8 +2,11 @@
 
 Each release lists what changed, and above all **which results changed and
 why**, so that you can tell whether a number you got from an earlier version
-still holds. The full record of every change to the reference results is in
+still holds.
+<!-- developers -->
+The full record of every change to the reference results is in
 [`backend/tests/golden/CHANGES.md`](../backend/tests/golden/CHANGES.md).
+<!-- /developers -->
 
 ## 0.3.0 — first public release (not released yet)
 
@@ -28,7 +31,7 @@ sections.
 | Air drag uses the air density of the Ambient block's temperature and pressure, rho = p / (R · T) (the first Ambient, if a model has several); without one, 20 °C and 101.325 kPa give 1.204 kg/m³ instead of 1.2 | 0.34 % more drag without an Ambient: BEV City 11.11 → 11.12 and WLTC 14.03 → 14.05 kWh/100 km. With an Ambient, its air counts: −7 °C gives 11 % more drag than 23 °C, 35 °C at 85 kPa 20 % less than without one. If you scaled Cd for cold or thin air, as the 0.2.0 known limits advised, undo that when you add an Ambient | MOD-11 |
 | Slopes are exact: the weight pulls the car back with m·g·sin of the slope angle and presses on the road with m·g·cos (before: grade ÷ 100, and no cos) | On grades the slope force and rolling resistance are 0.5 % lower at 10 % and 3 % lower at 25 %, and so is the tyres' grip; flat roads do not change | MOD-11 |
 | The P2 Hybrid Car example takes its road load as EPA's own coefficients (A 68.64 N, B 0.9093 N/(km/h), C 0.025078 N/(km/h)²) with *Coefficients Include Driveline Losses* ticked, so the driveline drag they hold is no longer counted again in its final drive (98 %); its cases start at re-balanced charges (UDDS 56.74 %, HWFET 58.87 %, Mixed 51.92 %) | EPA city (UDDS) 2.94 → 2.84, highway (HWFET) 3.29 → 3.23, Mixed Cycle 2.93 → 2.88 l/100 km, against EPA's 2.91 and 2.94. The city figure is now below EPA's: the model has no cold start | MOD-11 |
-| The P2 Hybrid Car's control script starts or stops the engine only when asked for 0.2 s in a row (at standstill it still stops at once), so one step's reading of the input shaft, which rings for a few steps as the clutch closes, no longer switches it; its cases start at re-balanced charges (UDDS 56.34 %, HWFET 58.92 %, Mixed 51.96 %) | EPA city (UDDS) 2.84 l/100 km unchanged, with 30 engine starts instead of 32; highway (HWFET) 3.23 → 3.24, Mixed Cycle 2.88 l/100 km unchanged. The engine's starts no longer change with small changes to the model or the step (fuel still moves by up to about 0.004 l/100 km at the 10 ms step): with the example as MOD-18 left it, a brake inertia of 0.14 kg·m² or less added an engine start at the 10 ms step only | MOD-18 |
+| The P2 Hybrid Car's control script starts or stops the engine only when asked for 0.2 s in a row (at standstill it still stops at once), so one step's reading of the input shaft, which rings for a few steps as the clutch closes, no longer switches it; its cases start at re-balanced charges (UDDS 56.34 %, HWFET 58.92 %, Mixed 51.96 %) | EPA city (UDDS) 2.84 l/100 km unchanged, with 30 engine starts instead of 32; highway (HWFET) 3.23 → 3.24, Mixed Cycle 2.88 l/100 km unchanged. The engine's starts no longer change with small changes to the model or the step (fuel still moves by up to about 0.004 l/100 km at the 10 ms step): before this change, a brake inertia of 0.14 kg·m² or less added an engine start at the 10 ms step only | MOD-18 |
 | The E-Motor's and Engine's Speed, a clutch's Slip Speed and the battery's Terminal Voltage hold the state at their own time, as 0.2.0 promised for every channel (before: the state one solver step, 10 ms, earlier); a clutch that starts open shows its slip from t = 0 on, and a clutch's Torque now includes the part the solver adds as the clutch locks | These channels move by one solver step: a motor spun up from rest no longer reads 0 1/min at t = 0.01 s, and a battery's RC-branch voltage (and the open-circuit voltage's fall with SOC) shows in the step it happens instead of one step later; the R0 drop already did. Scripts and PIDs that read them get the current value, so the hybrid example's channels move slightly. No figure changes: the BEV's, and the hybrid's EPA city (2.84 l/100 km), highway (3.24) and Mixed Cycle (2.88), with the same engine starts | ENG-03 |
 | Shaft and Final Drive *Transmitted Power* is the power through that part (its input), not the total of every motor and engine on the driveline; Gearboxes, Differentials and Transfer Cases get the same channel, and each of them a *Losses* channel | In the P2 Hybrid Car's Mixed Cycle with a Shaft between the engine and the clutch, at t = 281 s the Shaft shows the engine's 9.75 kW and the Final Drive 8.88 kW, where both showed 9.2 kW; the Battery Electric Car's Final Drive shows what it did (one motor, no gears before it). No summary figure changes | MOD-10 |
 | A battery's *internal losses* include the loss in its RC pair (current × the RC pair's voltage), as well as in R0 | Only batteries with an RC pair change: their internal losses rise by about the RC pair's share of the voltage drop. The examples have none | MOD-10 |
@@ -41,8 +44,8 @@ sections.
 | Every part's energy books hold what the solver's step did: each torque as the step applied it, at the step's mean speed (before: the speed the step started with, while the step moved the speed to its end). A motor spinning up an inertia gave it T²·dt²/2J more per step than its books said | The *Energy balance residual* falls to rounding (about 1e-11 %; it was 0.011 % on the Battery Electric Car's City Cycle, 0.019 % on the hybrid's Mixed Cycle, 0.23 % on its EPA city cycle, 1.3 % for a motor spinning up a light inertia at 10 ms). A motor's or engine's shaft energy and loss move by the step's own error (the E-Motor's loss on the City Cycle 308.4 → 308.2 kJ); no speed, current or fuel figure changes | MOD-10 |
 | A car that coasts comes to a stop and stays there: rolling resistance acts in full to the stop (it faded out below 0.3 m/s, so a coasting car's speed decayed for ever and on a gentle downhill a car crept on, 0.53 km/h on 0.5 %); a car whose speed would pass through zero within a solver step stops in that step, and at rest the rolling resistance holds it until the tyres, less the slope, push harder. The distance driven is the trapezoid of each step's speeds | A coast-down from 108 km/h stops at 193.18 s, as the closed form says (it never stopped). At its stops the Battery Electric Car now stands exactly still, so its Driver's command is 0 and the inverter is off instead of burning the E-Motor's spin losses: City Cycle 11.121 → 11.114 kWh/100 km, WLTC 14.053 → 14.046; its 75 m from rest 5.527 → 5.533 s. The hybrid, the Efficient Electric Sedan and the FS Electric car move by under 0.05 % | ENG-09 |
 | A clutch is dry friction: it slips at its whole torque while its sides turn at different speeds, sticks in the solver step its slip would pass through zero, and once stuck holds its sides together (solved with the driveline) up to that torque, with no slip and no loss. It was a smooth band of 0.5 rad/s, explicit while slipping, so at the 10 ms step it could overshoot lock-up and ring, and locked it still slipped and lost a little | A clutch closing at the 10 ms step no longer rings (the benchmarks' lock-up: speeds exact to 2e-15 after it, its torque the 16 N·m it must pass, where it read −100 N·m one step after lock-up), and Data Checks no longer note that a clutch can ring. The P2 Hybrid Car: Mixed Cycle 2.875 → 2.870 l/100 km, now the same at the 10 and 5 ms steps; EPA city 2.829 → 2.827 (one more engine start at the 10 ms step than at 2.5 ms, see Known issues), highway 3.235 → 3.228; its 75 m from rest 6.314 s at 10 ms against 6.309 s at 1 ms (it was 6.474 against 6.344 s, with the clutch ringing in second gear) | ENG-09 |
-| Every case now runs on the new simulation engine, written in Rust, which replaces the older engine (written in Python): the app, the command line, studies, the AI tools and quick mode all use it, and nothing falls back to the older one. A case it cannot run fails at once with *Not run* and a reason code in brackets | The figures move a little, each inside the band of the older engine's own 10 ms and 1 ms runs: the Battery Electric Car's WLTC consumption 14.046 → 14.053 kWh/100 km and its final SOC 84.926 → 84.923 %, the Efficient Electric Sedan's UDDS 9.50 → 9.52 and WLTC 11.78 → 11.79 kWh/100 km, the P2 Hybrid Car's EPA city consumption 2.83 → 2.81 l/100 km (the older engine's own 1 ms run gives 2.81 too), FS Electric's 75 m time 3.751 → 3.754 s, its time to 100 km/h 2.945 → 2.963 s and its time held at the 80 kW limit 3.62 → 3.80 s (the older engine's own 1 ms run gives 2.963 s and 3.79 s: its 10 ms step was the outlier). On the reference suite the eight gaps to EPA are +5.3, +7.4, +0.9, +7.5, −1.0, +4.1, −6.6 and 0.0 % (mean 4.1 %, largest 7.5 %). A PID block now runs as a discrete controller, as the older engine's did, and no longer stops a run at its limit; a performance case (0-100 km/h) runs on it too, and a case that ends at a distance or a lap count ends where it should. Lap cases (the Race Track, Autocross, Skidpad, the endurance study) and the Formula Student events scored from a lap case (the skidpad, the autocross and the endurance) run on it too, with different lap times and energy than the older lap solver gave (see the next row and *New*). A battery built from cells runs on it (see *New*). A hybrid's charge-balanced case runs on it, as on the older engine: the P2 Hybrid Car's three cycle cases run and each settles in 1 run. A value outside its parameter's limits in a case, which the older engine clamped with a warning, is refused (`NEW-LIMITS`); a part with nothing connected to it is built, not left out, and can fail the run; quick mode refuses a case it cannot run instead of running it in full. [Known issues](KNOWN-LIMITS.md#does-not-run-in-this-version) lists each, with the other differences | ENG-16 |
-| Lap cases and the Formula Student events scored from a lap run on the new engine: each lap's speed profile is solved from the car as the engine models it, and the engine's energy pass drives it through the whole model. The brakes share the braking by their *Max Torque* (the older lap solver assumed an ideal balance), the car drives through its open differential, and its tyres slip (the older lap counted no slip loss) | Lap times and energy differ from the older lap solver's. The older solver braked with an ideal balance and held regeneration to the driven wheels' grip; the engine's brakes share the braking by their Max Torque and its regeneration comes first, up to the Driver's Recuperation Weight, on the driven axle, which can reach its grip first. The FS Electric example is set up for that: its brakes are 600/250 N·m (70.6 % at the front, what its weight transfer under braking asks for; 62.5 % before) and its Recuperation Weight 40 % (100 % before, which put up to 30 kW of regeneration on the rear axle, past its grip, and made the autocross lap 60.9 s). Its autocross's flying lap takes 59.0 s instead of 57.7 s (+2.2 %): the car brakes at up to 23.5 m/s² instead of 25 m/s², and the open differential's unloaded inner wheel costs about 0.4 s (up to 6 % on fast corners). Its energy is 0.419 kWh per lap instead of 0.397 (+5.5 %); the endurance (23 laps, 30 kW) takes 0.243 kWh per lap instead of 0.232 and 5.59 kWh in all instead of 5.33, recuperating 11 % of what it draws (18 % before), and its best lap is 63.1 s instead of 62.1 s. The tyres' slip losses now count: with the older solver's setup, its own speed profile driven through the new engine's energy pass takes 2.8 % more energy than the older solver says. The *Formula Student points* of these events move with the times | ENG-16 |
+| Every case now runs on a new simulation engine, written in Rust, which replaces the previous engine (written in Python): the app, the command line, studies, the AI tools and quick mode all use it, and nothing falls back to the previous one. A case it cannot run fails at once with *Not run* and a reason code in brackets | The figures move a little, each inside the band of the previous engine's own 10 ms and 1 ms runs: the Battery Electric Car's WLTC consumption 14.046 → 14.053 kWh/100 km and its final SOC 84.926 → 84.923 %, the Efficient Electric Sedan's UDDS 9.50 → 9.52 and WLTC 11.78 → 11.79 kWh/100 km, the P2 Hybrid Car's EPA city consumption 2.83 → 2.81 l/100 km (the previous engine's own 1 ms run gives 2.81 too), FS Electric's 75 m time 3.751 → 3.754 s, its time to 100 km/h 2.945 → 2.963 s and its time held at the 80 kW limit 3.62 → 3.80 s (the previous engine's own 1 ms run gives 2.963 s and 3.79 s: its 10 ms step was the outlier). On the reference suite the eight gaps to EPA are +5.3, +7.4, +0.9, +7.5, −1.0, +4.1, −6.6 and 0.0 % (mean 4.1 %, largest 7.5 %). A PID block now runs as a discrete controller, as the previous engine's did, and no longer stops a run at its limit; a performance case (0-100 km/h) runs on it too, and a case that ends at a distance or a lap count ends where it should. Lap cases (the Race Track, Autocross, Skidpad, the endurance study) and the Formula Student events scored from a lap case (the skidpad, the autocross and the endurance) run on it too, with different lap times and energy than the previous lap solver gave (see the next row and *New*). A battery built from cells runs on it (see *New*). A hybrid's charge-balanced case runs on it, as on the previous engine: the P2 Hybrid Car's three cycle cases run and each settles in 1 run. A value outside its parameter's limits in a case, which the previous engine clamped with a warning, is refused; a part with nothing connected to it is built, not left out, and can fail the run; quick mode refuses a case it cannot run instead of running it in full. [Known issues](KNOWN-LIMITS.md#does-not-run-in-this-version) lists each, with the other differences | ENG-16 |
+| Lap cases and the Formula Student events scored from a lap run on the engine: each lap's speed profile is solved from the car as the engine models it, and the engine's energy pass drives it through the whole model. The brakes share the braking by their *Max Torque* (the previous lap solver assumed an ideal balance), the car drives through its open differential, and its tyres slip (the previous lap counted no slip loss) | Lap times and energy differ from the previous lap solver's. The previous solver braked with an ideal balance and held regeneration to the driven wheels' grip; the engine's brakes share the braking by their Max Torque and its regeneration comes first, up to the Driver's Recuperation Weight, on the driven axle, which can reach its grip first. The FS Electric example is set up for that: its brakes are 600/250 N·m (70.6 % at the front, what its weight transfer under braking asks for; 62.5 % before) and its Recuperation Weight 40 % (100 % before, which put up to 30 kW of regeneration on the rear axle, past its grip, and made the autocross lap 60.9 s). Its autocross's flying lap takes 59.0 s instead of 57.7 s (+2.2 %): the car brakes at up to 23.5 m/s² instead of 25 m/s², and the open differential's unloaded inner wheel costs about 0.4 s (up to 6 % on fast corners). Its energy is 0.419 kWh per lap instead of 0.397 (+5.5 %); the endurance (23 laps, 30 kW) takes 0.243 kWh per lap instead of 0.232 and 5.59 kWh in all instead of 5.33, recuperating 11 % of what it draws (18 % before), and its best lap is 63.1 s instead of 62.1 s. The tyres' slip losses now count: with the previous solver's setup, its own speed profile driven through the engine's energy pass takes 2.8 % more energy than the previous solver says. The *Formula Student points* of these events move with the times | ENG-16 |
 
 ### New
 
@@ -58,12 +61,12 @@ sections.
   splits by their grip. The examples keep their open differentials and
   their figures. The FS Electric car with a typical limited-slip one (20
   N·m, 40 %, 25 %) laps the autocross in 58.48 s instead of 58.98 s. A
-  project saved with the Locked box ticked opens as Locked; the older
+  project saved with the Locked box ticked opens as Locked; the previous
   engine runs Open and Locked ones and refuses a Limited-slip one with a
   message.
 
 - **Lap cases and the Formula Student events scored from a lap run on the
-  new engine**: Autocross, Skidpad and custom tracks, the *Endurance
+  engine**: Autocross, Skidpad and custom tracks, the *Endurance
   energy* case and study, and the *FS events* button (the skidpad, the
   autocross and the endurance). Each lap's speed profile is solved from the
   car as the engine models it, one instant at a time at each track point
@@ -77,18 +80,18 @@ sections.
   row. In a lap case the battery's peak power, pack voltages and time at its
   limit are given per stretch of about 1 m, from the stretch means. Live
   edits are taken at the next lap's start. **Calibrate lap**'s check lap
-  gives its energy too. The lap changes the times and energy the older
+  gives its energy too. The lap changes the times and energy the previous
   lap solver gave, see *Your results will change*. The run stops, with the
   lap's rows marked not valid, where a battery gives less than the lap's
   start assumed and solving the rest of the lap again from there (up to 3
   times a lap) does not help.
-- **Calibrate lap runs again**, on the new engine: the fit and the check lap
-  use the engine's own lap profile of the car (the method of the older lap
+- **Calibrate lap runs again**, on the engine: the fit and the check lap
+  use the engine's own lap profile of the car (the method of the previous lap
   mode: cornering speeds, a forward pass at full acceleration and a
   backward pass at full braking, each point from the engine's model of the
   car). Its lap brakes as the car's brakes are set and drives through the
   differential as modelled (open), so on the FS Electric example the lap
-  is slower than the older lap mode's: the autocross from rest 62.2 s
+  is slower than the previous lap mode's: the autocross from rest 62.2 s
   against 59.1 s (+5.2 %; 2.7 s of it braking, where the rear tyres reach
   their grip first under its 62.5 % front brake bias), the skidpad +1.7 %
   (the open differential's unloaded inner wheel). The check lap's energy
@@ -123,39 +126,37 @@ sections.
   wire on a bus needs no second node. A node with the library's five (or
   four) terminals is the same model as before
   ([Your first electric car](help/tutorials/first-electric-car.md#4-wire-the-power-path)).
-- **Formula Student scoring without a lap** runs on the new engine: an
+- **Formula Student scoring without a lap** runs on the engine: an
   Acceleration case with its *FS event* set gets the event time, the rule
   checks (80 kW on the rules' 500 ms average, 500 A, 600 V) and the points
   estimate, and an endurance driven from a speed trace its energy and rule
   checks. On the FS Electric example's 75 m the event time is 3.7537 s,
-  against 3.7539 s from the older engine at its 1 ms step (3.7507 s at
+  against 3.7539 s from the previous engine at its 1 ms step (3.7507 s at
   10 ms); the rule checks agree to 0.002 %. The skidpad, the autocross and
-  the endurance are scored from lap cases, which run on the new engine
+  the endurance are scored from lap cases, which run on the engine
   too (see the first *New* item).
-- A **battery built from cells** (*Defined By: Cells*) runs on the new
-  engine, in a full run and in quick mode: the pack from a cell and its
+- A **battery built from cells** (*Defined By: Cells*) runs on the engine, in a full run and in quick mode: the pack from a cell and its
   Ns × Np layout, the cell's resistance by pulse length, charge and
   temperature, the interconnects and contactors, an optional weak element,
   and the cells' current and voltage limits, which now hold at every
-  instant (the older engine met them at the start of each 10 ms step). Its
-  figures are within the older engine's own spread: the Battery Electric
+  instant (the previous engine met them at the start of each 10 ms step). Its
+  figures are within the previous engine's own spread: the Battery Electric
   Car's WLTC on the library's cells, final SOC 84.255 → 84.252 % and
   battery losses 0.08362 → 0.08361 kWh. Where a limit holds the motors,
   the run summary's *time at … limit* rows are counted on the run's trace
   (every 0.1 s on a cycle), and the same rows now appear for a pack of
   pack values with a current or voltage limit or a derating band, which the
-  new engine left out before
+  engine left out before
   ([Known issues](KNOWN-LIMITS.md#battery-limits-are-a-battery-management-systems-tables-not-cell-physics)).
 - A table can have any number of axes, and the new **Map** block (in
-  *Driver & Signals*) reads one or more outputs from tables over inputs you
-  name and give units, any number of each. A table of three or more axes,
-  and a Map block's tables, are edited two axes at a time with the others
-  held at a breakpoint you pick; the parameter sheet holds them as a long
-  list. They run, in a full run and in quick mode: the engine reads a
-  table of any number of axes, straight lines along each axis between its
-  breakpoints and each axis's own rule past its data
-  ([Use a Map block](help/how-to/use-a-map-block.md),
-  [Tables and the Map block](spec/tables.md)).
+  *Driver & Signals*) reads one or more outputs from tables over inputs
+  you name and give units, any number of each. A table of three or more
+  axes, and a Map block's tables, are edited two axes at a time with the
+  others held at a breakpoint you pick; the parameter sheet holds them as
+  a long list. They run, in a full run and in quick mode: the engine reads
+  a table of any number of axes, straight lines along each axis between
+  its breakpoints and each axis's own rule past its data ([Use a Map
+  block](help/how-to/use-a-map-block.md)).
 - **Import a table in any layout**, from an Excel, CSV or text file
   (**Import…** in the table's toolbar) or by pasting cells copied in Excel:
   two columns, a matrix (pivot table) with or without names in its corner,
@@ -547,7 +548,7 @@ sections.
   case with *Charge balance* off the battery's energy change as a share of
   the fuel's and a *charge-corrected* fuel consumption from that one run
   (with it on, the default for a hybrid's cycle, charge balancing gives
-  them: see ENG-33); for a case on a cycle with phases each phase's
+  them<!-- developers -->: see ENG-33<!-- /developers -->); for a case on a cycle with phases each phase's
   distance and consumption (the WLTC's four phases add up to the whole;
   class 1's second Low phase is *Low (repeat)*, so each row has its name);
   and for the FTP-75 the bags weighted as EPA does. Help: *Consumption
@@ -826,7 +827,7 @@ sections.
   City Cycle the battery gave 0.881 kWh, the E-Motor lost 0.086, the Final
   Drive 0.017, the tyres' slip 0.004, air drag 0.242, rolling resistance
   0.421 and the 0.25 kW consumer 0.042 kWh. Results → **Energy** (RES-22)
-  draws the car's energy as flows; an energy audit table is VAL-03. Bookkeeping
+  draws the car's energy as flows<!-- developers -->; an energy audit table is VAL-03<!-- /developers -->. Bookkeeping
   every part every solver step costs about 3-6 % of a run's time. (MOD-10)
 - Battery: *Defined By* *Pack values* (as before) or *Cells*. With *Cells*
   you enter a cell datasheet (capacity, open-circuit voltage curve, minimum
@@ -1027,18 +1028,17 @@ sections.
   maximum speed allows through the gears, and the energy its batteries
   gave against the least the car's motion, climb and road load need.
   [How to](help/how-to/check-against-expected-values.md).
-- A reference suite of real cars (VAL-05): four 2022 electric cars
-  (Tesla Model 3 RWD, Chevrolet Bolt EUV, Nissan Leaf 40 kWh, MINI Cooper
-  SE) built from EPA's Test Car List and FASTSim's vehicle files (the
-  Model 3's motor power is EPA's rated 257 hp: FASTSim's 239 kW comes from
-  a website LightSim may not use), with no
-  input tuned to the results, drive EPA's city and highway cycles on every
-  change. Their energy at the wall is within 8 % of EPA's unadjusted
-  figures on all eight (4.1 % on average); a virtual coast-down gives back
-  EPA's road load within 0.01 %, and an exact-answer tier of three
-  coast-downs is within 0.001 %. [What is validated](VALIDATION-STATUS.md)
-  has the table and what it does not show. The files are in
-  `backend/validation/` and do not ship in the installer.
+- A reference suite of real cars (VAL-05): four 2022 electric cars (Tesla
+  Model 3 RWD, Chevrolet Bolt EUV, Nissan Leaf 40 kWh, MINI Cooper SE)
+  built from EPA's Test Car List and FASTSim's vehicle files (the Model
+  3's motor power is EPA's rated 257 hp: FASTSim's 239 kW comes from a
+  website LightSim may not use), with no input tuned to the results, drive
+  EPA's city and highway cycles on every change. Their energy at the wall
+  is within 8 % of EPA's unadjusted figures on all eight (4.1 % on
+  average); a virtual coast-down gives back EPA's road load within 0.01 %,
+  and an exact-answer tier of three coast-downs is within 0.001 %. [What
+  is validated](VALIDATION-STATUS.md) has the table and what it does not
+  show.
 - Sources & credits (VAL-37): *Run info* lists the data and methods each
   run rests on, from the [data register](DATA-REGISTER.md): its drive cycle
   and the regulation behind it, the example's values and maps, the
@@ -1056,14 +1056,14 @@ sections.
   status (demo, plausibility-checked or validated), author, version and
   licence; its expected results are its cases' expected values, each with
   a band and a source (the bands of the plausibility tests, EPA's figures
-  for the hybrid, FS Czech Republic 2025 for the FS car). An example opened
-  from **Open** or the *Start* page shows its stored results in *Results*
-  at once, named *Stored result* (only the comparison signals: speed,
-  target, battery SOC and power, motor speed and torque, fuel rate); **Run**
-  recomputes them and compares with the stored run. CI checks every example
-  has a card and expected values, lands within them, and still gives its
-  stored results, which change only with a note in
-  `backend/tests/golden/CHANGES.md`. No result changes.
+  for the hybrid, FS Czech Republic 2025 for the FS car). An example
+  opened from **Open** or the *Start* page shows its stored results in
+  *Results* at once, named *Stored result* (only the comparison signals:
+  speed, target, battery SOC and power, motor speed and torque, fuel
+  rate); **Run** recomputes them and compares with the stored run. An
+  automatic test checks every example has a card and expected values,
+  lands within them, and still gives its stored results, which change only
+  with a recorded reason. No result changes.
 - Results for MATLAB and Python: **MATLAB** on the *Results* page saves the
   run as a `.mat` file (MATLAB and SciPy read it), with a struct per part
   holding `t` and its channels, and `meta` with every channel's unit and
@@ -1123,13 +1123,13 @@ sections.
 - **Export** saves `<id>.lightsim` (it was `<id>.json`); **Import** takes
   `.lightsim`, `.json` and `.zip` files.
 - Run LightSim models without the app. The `lightsim` Python package runs
-  a case in your own Python process (`import lightsim as ls;
-  r = ls.run("bev-car", case="City Cycle")`), gives the summary figures by
+  a case in your own Python process (`import lightsim as ls; r =
+  ls.run("bev-car", case="City Cycle")`), gives the summary figures by
   stable key, the channels, CSV, MATLAB MAT-file and JSON export and a
   pandas table, and lets a script change values (units are checked:
   `p.set("Vehicle.mass_kg", "1.9 t")`), add and wire parts, add cases,
-  check and save. The `lightsim` command (`python -m lightsim` in
-  `backend/`, or the desktop engine `lightsim-backend`) has `run`,
+  check and save. The `lightsim` command (`python -m lightsim` from the
+  source code, or the desktop engine `lightsim-backend`) has `run`,
   `check`, `export`, `show`, `params`, `parts`, `examples`, `schema`,
   `notebook` and `version`, each with `--json`, and fixed exit codes for
   CI pipelines: 0 done, 1 Data Checks failed, 2 run not valid, 3 usage or
@@ -1351,21 +1351,20 @@ sections.
   and the group's resistance is read at its own state of charge (both read
   the pack's). Packs without a weakest group do not change; the examples
   have none.
-- A Road Profile set to a drive cycle, and the DC-DC converter, on the new
-  engine. A Road Profile that takes its grade from a cycle against time
+- A Road Profile set to a drive cycle, and the DC-DC converter, on the engine. A Road Profile that takes its grade from a cycle against time
   meets each hill at the distance where the cycle has it, read against the
   distance the car has driven whatever its *Profile Axis* says, as its
   *Grade From Cycle* text says (it read the cycle's seconds as metres). A
   DC-DC converter holding its output voltage draws inside what its input
   side can give: the consumers on its output side are cut back, and its
-  motors held, with that side's own, as the older engine did, so a battery
+  motors held, with that side's own, as the previous engine did, so a battery
   stops at its *Minimum SOC* and a hydrogen tank at empty (it could drain a
   battery below 0 % and a tank below 0 kg). It passes power one way, as its
   texts say: a motor behind it recuperates only what the loads on its own
   side use, the rest is the motor's *regeneration not recovered*, and
   *Messages* says the converter limited it (it passed the power back to its
   input). A *Power Setpoint* linked to a converter with no battery on its
-  output is ignored, as the older engine ignored it, and *Messages* says so
+  output is ignored, as the previous engine ignored it, and *Messages* says so
   (the run was refused).
 - The interface's loose ends. An error the engine sends back reads as
   sentences naming the part and the parameter (it read *[object Object]*).
@@ -1542,8 +1541,8 @@ sections.
 
 ### Upgrading from a 0.2.0 build
 
-- Every run is now made by the new engine (see the first row of *Your
-  results will change*). A case the new engine cannot run now fails with *Not run* and a code,
+- Every run is now made by a new simulation engine (see the first row of *Your
+  results will change*). A case the engine cannot run now fails with *Not run* and a code,
   where 0.2.0 ran it: open
   [Known issues](KNOWN-LIMITS.md#does-not-run-in-this-version) for the
   codes. Lap cases and the Formula Student events run, with different lap

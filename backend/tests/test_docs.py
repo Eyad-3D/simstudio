@@ -916,18 +916,34 @@ QUICK_ROW_WORDS = {
 }
 
 
-def test_the_quick_mode_pages_say_what_it_gives_and_every_code_it_refuses_with():
-    """Step 2's QUICK line: the help and Known issues state quick mode's
-    limits: every QUICK-* code of the path's, and each kind of row it
-    gives (a row added to quick mode without its words here fails)."""
+# the help page says in words why quick mode refuses, one phrase per QUICK-* code
+QUICK_CODE_WORDS = {
+    "QUICK-KIND": "the case drives no cycle",
+    "QUICK-BALANCE": "charge-balanced case",
+    "QUICK-END": "ends at a *Distance*",
+    "QUICK-SAMPLED": "*Sample Time* longer than 10 ms",
+    "QUICK-LIMITS": "outside its parameter's limits",
+    "QUICK-MISSING": "engine is not installed",
+    "QUICK-BUILD": "could not be built",
+    "QUICK-FAILED": "refused the case or stopped",
+    "QUICK-TABLE-TIME": "too near what the run allows",
+    "QUICK-NOT-FOUND": "not in the project",
+    "QUICK-ERROR": "fault of LightSim's own",
+}
+
+
+def test_the_quick_mode_pages_say_what_it_gives_and_why_it_refuses():
+    """The help states quick mode's limits: a reason in words for every
+    QUICK-* code of the path's (Known issues links to them), and each kind of
+    row it gives (a row added to quick mode without its words here fails)."""
     from app.solver import new_engine
 
     page, limits = _text("how-to/run-in-quick-mode.md"), _text("docs/KNOWN-LIMITS.md")
-    codes = [c for c in new_engine.CODES if c.startswith("QUICK-")]
-    assert len(codes) == 11
-    for code in codes:
-        assert f"`{code}`" in page, code
-        assert f"`{code}`" in limits, code
+    assert {c for c in new_engine.CODES if c.startswith("QUICK-")} == set(QUICK_CODE_WORDS)
+    reasons = " ".join(page.split("## When it does not run", 1)[1].split())
+    for code, words in QUICK_CODE_WORDS.items():
+        assert words in reasons, (code, words)
+    assert "help/how-to/run-in-quick-mode.md#when-it-does-not-run" in limits
     alternatives = re.findall(r"\(\?:([^()]*(?:\([^()]*\))?[^()]*)\)", new_engine.QUICK_ROWS.pattern)
     kinds = {k for a in alternatives for k in re.split(r"\|(?![^(]*\))", a)} - {r"[^.]+\."}
     assert kinds == set(QUICK_ROW_WORDS)

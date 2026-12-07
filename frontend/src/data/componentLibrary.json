@@ -2508,7 +2508,7 @@
           "type": "enum",
           "options": ["Front", "Rear"],
           "description": "Which axle the wheel is on. Load transfer moves load between the Front and the Rear wheels, and the Vehicle's Front and Rear Axle Load add them up. A Centre of Gravity Height and lap cases need wheels on both axles.",
-          "typical": "Front for the front wheels, Rear for the rear ones. Wheels from projects before 0.3 are Front (the default).",
+          "typical": "Front for the front wheels, Rear for the rear ones. Wheels from older projects are Front (the default).",
           "whereToFind": "Where the wheel is on your vehicle."
         },
         {

@@ -1,10 +1,11 @@
 # Write a part as equations in a text file
 
-Each part of your car is a set of equations. The new engine can read a
-part's equations from a text file instead of its built-in ones: a *text
-component*, in the engine's text format (`engine/docs/text-format.md`, a
-small Modelica-like language). Use one to try a change to a part's physics
-without changing LightSim.
+Each part of your car is a set of equations. LightSim can read a part's
+equations from a text file instead of its built-in ones: a *text
+component*, in the engine's [text
+format](../../../engine/docs/text-format.md) (a small Modelica-like
+language, described on GitHub). Use one to try a change to a part's
+physics without changing LightSim.
 
 There is no text editor in the app: you write the file in any editor and
 name it in the project file.
@@ -26,11 +27,10 @@ from there.
 
 ## Name the file in the project
 
-In the project file, give the part a `textFile`: the file's path from
-your projects folder (or an absolute one). The file must be inside your
+In the project file, give the part a `textFile`: the file's path from your
+projects folder (or an absolute one). The file must be inside your
 projects folder: a path that leads out of it (`..`, `~`, another folder,
-or a link to a file elsewhere) fails the run with `NEW-TEXT`, and the file
-is not read.
+or a link to a file elsewhere) fails the run, and the file is not read.
 
 ```json
 {"id": "el-battery", "componentDefId": "battery.generic", "label": "HV Battery Pack",
@@ -43,17 +43,10 @@ names and kinds) and every parameter its values set.
 
 ## How it runs
 
-Only the new engine reads text components, and it runs every case now, so a
-case with one runs as any other does. (A developer who asks for the older
-engine with `LIGHTSIM_ENGINE=today` still gets such a case on the new one.)
-
-A case the new engine does not run fails instead of running the built-in
-part in the file's place: its message ends with the reason's code and
-`NEW-TEXT` (for example `[NEW-LIMITS, NEW-TEXT]` for a value outside its
-limits). A
-file that cannot be read, or one outside your projects folder, fails the
-run with `NEW-TEXT`; a text that does
-not fit the part fails with the engine's code:
+A case with a text component runs like any other. A case that does not run
+fails rather than running the built-in part in the file's place, and so does
+one whose file cannot be read or is outside your projects folder. A text that
+does not fit the part fails with one of these codes:
 
 | Code | Why |
 |---|---|
