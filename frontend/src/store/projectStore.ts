@@ -2712,7 +2712,7 @@ export const useProjectStore = create<ProjectState>((set, get) => {
       if (!project) return [];
       set({ checking: true });
       try {
-        const checks = await api.validateProject(project);
+        const checks = checksToShow(project, await api.validateProject(project));
         set({ dataChecks: checks, checking: false, checksError: null, refused: null });
         if (get().project !== project) scheduleRecheck(); // edited while it checked
         const errors = checks.filter((c) => c.level === "error").length;
@@ -3307,6 +3307,10 @@ export const useProjectStore = create<ProjectState>((set, get) => {
     passesRunGate: async (caseId) => {
       const { project, log } = get();
       if (!project) return false;
+      if (!hasParts(project)) {
+        log("error", EMPTY_RUN);
+        return false;
+      }
       if (!(await trustsCode(project))) {
         log("warning", "Run cancelled: the project's code was not trusted. Run again to be asked again.");
         return false;
@@ -3560,7 +3564,7 @@ async function recheck(): Promise<void> {
     return;
   }
   try {
-    const checks = await api.validateProject(project);
+    const checks = checksToShow(project, await api.validateProject(project));
     // an edit made meanwhile has a re-check of its own coming
     if (useProjectStore.getState().project === project) useProjectStore.setState({ dataChecks: checks, checksError: null, refused: null });
   } catch (e) {
@@ -3586,6 +3590,13 @@ export async function confirmReplaceProject(action: string): Promise<boolean> {
 }
 
 // -- convenience selectors ----------------------------------------------------
+
+/** An empty diagram has nothing to check yet: no part badge, Problems row or
+ *  status-bar count. The engine's own "The diagram is empty" error still
+ *  refuses every run of it; a run started in the app says why in one line. */
+const hasParts = (p: Project) => p.systems.some((s) => s.elements.length > 0);
+const checksToShow = (p: Project, checks: DataCheck[]) => (hasParts(p) ? checks : []);
+export const EMPTY_RUN = "Nothing to run yet: the diagram is empty. Add parts from Components, or start from an example.";
 
 /** "1 error", "2 errors". */
 export function countOf(n: number, noun: string): string {

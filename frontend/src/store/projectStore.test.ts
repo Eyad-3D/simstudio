@@ -1145,6 +1145,22 @@ describe("data checks gate", () => {
     expect(messages()).toContain("info: Data Checks: 1 error, 0 warnings.");
   });
 
+  it("an empty project shows no problem, and its run is refused in one plain sentence", async () => {
+    // app pass 2, crowding 17: a brand-new project showed a red "1 error"
+    await start();
+    store().newProject();
+    const { problemCounts } = await import("./projectStore");
+    api.validateProject.mockResolvedValue([{ level: "error", text: "The diagram is empty: add parts first." }]);
+    expect(await store().runDataChecks()).toEqual([]);
+    expect(store().dataChecks).toEqual([]);
+    expect(problemCounts(store())).toEqual({ errors: 0, warnings: 0 });
+    await store().run();
+    expect(api.runSimulationLive).not.toHaveBeenCalled();
+    expect(messages()).toContain(
+      "error: Nothing to run yet: the diagram is empty. Add parts from Components, or start from an example.",
+    );
+  });
+
   it("an error-level check blocks the run before it reaches the engine", async () => {
     await start();
     api.validateProject.mockResolvedValue([error]);
