@@ -432,14 +432,14 @@ describe("examples", () => {
     expect(api.saveProject).toHaveBeenLastCalledWith(expect.objectContaining({ id: copyId }), null);
     expect(store()).toMatchObject({ exampleId: null, revision: "rev-1", dirty: false });
     expect(messages()).toContain(
-      "info: Project 'BEV example' saved to the server as a new project; the example it was copied from is unchanged.",
+      "info: Project 'BEV example' saved as a new project; the example it was copied from is unchanged.",
     );
 
     // from now on it is a project of the user's, saved over like any other
     store().renameElement("el-bat", "Pack 2");
     await store().saveRemote();
     expect(api.saveProject).toHaveBeenLastCalledWith(expect.objectContaining({ id: copyId }), "rev-1");
-    expect(messages()).toContain("info: Project 'BEV example' saved to the server.");
+    expect(messages()).toContain("info: Project 'BEV example' saved.");
     expect(api.saveProject).not.toHaveBeenCalledWith(expect.objectContaining({ id: "bev-car" }), expect.anything());
   });
 
@@ -528,7 +528,7 @@ describe("dirty tracking and save", () => {
     const saved = api.saveProject.mock.calls[0][0];
     expect(saved.systems[0].elements.find((e) => e.id === "el-bat")?.label).toBe("Pack");
     expect(store().dirty).toBe(false);
-    expect(messages()).toContain("info: Project 'Fixture' saved to the server.");
+    expect(messages()).toContain("info: Project 'Fixture' saved.");
   });
 
   it("a failed save keeps the project flagged as unsaved", async () => {

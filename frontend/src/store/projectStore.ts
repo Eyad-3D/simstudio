@@ -2284,7 +2284,10 @@ export const useProjectStore = create<ProjectState>((set, get) => {
           log("error", `Not saved: ${readOnly}`);
           return;
         }
-        const where = filePath ? ` to ${filePath}` : " to the server";
+        // a file the user chose is named; otherwise the app's own project
+        // store, which a user of the desktop app knows as nothing ("the
+        // server" said there was one, app pass 2)
+        const where = filePath ? ` to ${filePath}` : "";
         try {
           const res = await api.saveProject(project, revision);
           void approveTypedScripts(project);
