@@ -219,7 +219,12 @@ export function showParam(form: HTMLElement | null, key: string): void {
   if (section) section.open = true;
   el.scrollIntoView({ block: el.tagName === "TR" ? "center" : "start" });
   mark(el);
-  el.querySelector<HTMLElement>("input:not([type=search]), select, textarea, .ss-grid-frame")?.focus({ preventScroll: true });
+  // (a table's grid before the boxes above it, such as what a read outside
+  // its data does: the table is what was asked for)
+  (
+    el.querySelector<HTMLElement>(".ss-grid-frame") ??
+    el.querySelector<HTMLElement>("input:not([type=search]), select, textarea")
+  )?.focus({ preventScroll: true });
 }
 
 /** The name the desktop shell knows the main window by, to raise it. */
