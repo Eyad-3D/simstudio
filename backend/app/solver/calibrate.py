@@ -51,14 +51,12 @@ class LoggedLap:
     warnings: list[str] = field(default_factory=list)
 
 
+# the time, distance, speed and lap columns are found by the lap import's
+# names (laplog.NAMES), so both read the same columns of a file
 ROLES = {
-    "time": ["time", "t", "elapsed time"],
-    "distance": ["distance", "lap distance", "dist", "s"],
-    "speed": ["speed", "ground speed", "gps speed", "v", "vehicle speed"],
     "lat_accel": ["lateral acceleration", "lat accel", "g lat", "lateral g", "ay", "acc lat",
                   "gps lat acc", "latacc"],
     "power": ["pack power", "battery power", "power", "ts power"],
-    "lap": ["lap number", "lap"],
 }
 
 
@@ -70,7 +68,8 @@ def read_logged_lap(text: str, columns: Optional[dict] = None, lap: Optional[int
     ``accel_unit`` says "m/s²" or "g"); the power in kW (or W)."""
     header, _, data = laplog._table(text)
     columns = {k: v for k, v in (columns or {}).items() if v}
-    picked = {r: columns.get(r) or laplog._find(header, names) for r, names in ROLES.items()}
+    picked = {r: columns.get(r) or laplog.find_column(header, r) for r in laplog.NAMES}
+    picked |= {r: columns.get(r) or laplog._find(header, names) for r, names in ROLES.items()}
     if picked["speed"] is None or picked["lat_accel"] is None:
         raise laplog.LapLogError("Calibration needs a speed and a lateral acceleration column: "
                                  "pick them.")

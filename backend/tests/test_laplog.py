@@ -109,9 +109,31 @@ def test_semicolons_decimal_commas_and_spikes():
     assert any("2.5 g" in w for w in out.warnings)
 
 
+def test_every_layout_finds_the_speed_calibrate_lap_finds_or_gives_columns_to_pick():
+    """App pass 2, defect 2: a log with "Ground Speed" ended, on every layout
+    but MoTeC's, at "No speed column was found" with nothing to pick. The
+    layouts find it by the names Calibrate lap uses; a file whose speed
+    column has another name gives its columns, to pick from."""
+    from app.solver import calibrate
+    lines = ["Time,Lap Number,Ground Speed,G Lat", "s,,km/h,g"]
+    lines += [f"{i * 0.1:.1f},1,{60 + 10 * math.sin(i / 20):.2f},0.5" for i in range(200)]
+    text = "\n".join(lines)
+    for preset in laplog.PRESETS:
+        out = laplog.read_lap(text, preset, speed_unit="km/h")
+        assert out.picked["speed"] == "Ground Speed" and out.problem is None, preset
+        assert out.points, preset
+    assert calibrate.read_logged_lap(text).v  # Calibrate lap reads the same column
+    odd = laplog.read_lap("time,rpm,wheel_v\n0,1000,10\n1,2000,11\n2,3000,12", "GPS logger")
+    assert odd.problem == "No speed column was found: pick it in the Speed column list."
+    assert odd.columns == ["time", "rpm", "wheel_v"] and not odd.points
+    picked = laplog.read_lap("time,rpm,wheel_v\n0,1000,10\n1,2000,11\n2,3000,12", "GPS logger",
+                             columns={"speed": "wheel_v"})
+    assert picked.problem is None and picked.points
+
+
 def test_what_cannot_be_read_says_why():
-    with pytest.raises(laplog.LapLogError, match="speed column"):
-        laplog.read_lap("time,rpm\n0,1000\n1,2000\n2,3000", "Generic")
+    assert laplog.read_lap("time,rpm\n0,1000\n1,2000\n2,3000", "Generic").problem.startswith(
+        "No speed column was found")
     with pytest.raises(laplog.LapLogError, match="header"):
         laplog.read_lap("1,2\n3,4\n5,6", "Generic")
     with pytest.raises(laplog.LapLogError, match="backwards"):
@@ -139,7 +161,9 @@ def test_an_imported_lap_runs_as_a_cycle_through_the_app():
     body = res.json()
     assert body["lap"] == 1 and body["profile"].startswith("0:30")
     bad = client.post("/api/laplog/read", json={"text": "a,b\n1,2\n3,4", "preset": "Generic"})
-    assert bad.status_code == 400
+    assert bad.status_code == 200 and bad.json()["columns"] == ["a", "b"]
+    assert bad.json()["problem"].startswith("No speed column was found")
+    assert client.post("/api/laplog/read", json={"text": "1,2\n3,4", "preset": "Generic"}).status_code == 400
     proj = load_example("fs-electric")
     case = proj.cases[0]
     case.kind, case.endDistance, case.startLine = "cycle", None, 0.0

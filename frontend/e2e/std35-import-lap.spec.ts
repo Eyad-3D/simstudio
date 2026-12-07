@@ -48,3 +48,32 @@ test("STD-35: a logged lap imports into a runnable cycle case in under a minute"
   await expect(page.getByRole("row", { name: /^Accumulator — energy delivered/ })).toBeVisible({ timeout: 30_000 });
   await expect(page.getByText(/Cycle not followed/)).toHaveCount(0);
 });
+
+// App pass 2, defect 2: on the Generic, GPS logger and AiM layouts the same
+// file ended at "No speed column was found: pick it." with nothing to pick.
+test("every layout finds Ground Speed, and a speed column of another name can be picked", async ({ page }) => {
+  await openApp(page);
+  await openFromMenu(page, "FS Electric (generic)");
+  await ribbonTab(page, "Simulations").click();
+  await page.getByRole("button", { name: "Import lap" }).click();
+  const dialog = page.getByRole("dialog", { name: "Import a lap" });
+  const layout = dialog.locator("label", { hasText: /^Layout/ }).locator("select");
+  await dialog.getByLabel("Lap file").setInputFiles({
+    name: "session.csv",
+    mimeType: "text/csv",
+    buffer: Buffer.from(motecCsv()),
+  });
+  for (const name of ["Generic", "GPS logger", "AiM Race Studio CSV"]) {
+    await layout.selectOption(name);
+    await expect(dialog.getByText(/^Lap 1: 1[45]\.\d s/), name).toBeVisible();
+    await expect(dialog.locator("label", { hasText: /^Speed column/ }).locator("select")).toHaveValue("Ground Speed");
+  }
+  const odd = motecCsv().replace('"Ground Speed"', '"Rad v"');
+  await dialog.getByLabel("Lap file").setInputFiles({ name: "odd.csv", mimeType: "text/csv", buffer: Buffer.from(odd) });
+  await expect(dialog.getByRole("alert")).toHaveText("No speed column was found: pick it in the Speed column list.");
+  const add = dialog.getByRole("button", { name: "Add as case" });
+  await expect(add).toBeDisabled();
+  await dialog.locator("label", { hasText: /^Speed column/ }).locator("select").selectOption("Rad v");
+  await expect(dialog.getByText(/^Lap 1: 1[45]\.\d s/)).toBeVisible();
+  await expect(add).toBeEnabled();
+});

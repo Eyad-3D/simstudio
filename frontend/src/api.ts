@@ -755,6 +755,8 @@ export interface LapLogResult {
   profile: string;
   preview: [number, number][];
   warnings: string[];
+  /** no lap was read: a column to pick (the columns and picks are given) */
+  problem: string | null;
 }
 
 export async function laplogPresets(): Promise<LapLogPreset[]> {
