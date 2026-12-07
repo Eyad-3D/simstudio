@@ -1226,7 +1226,7 @@ function TopologyCanvasInner() {
             <div className="max-w-[340px] rounded-lg border border-dashed border-[color:var(--ss-border)] bg-[color:var(--ss-panel)]/70 px-6 py-5 text-center">
               <PackagePlus size={30} className="mx-auto text-[color:var(--ss-accent)]" />
               <div className="mt-2 text-title font-semibold text-[color:var(--ss-text)]">
-                Build your topology
+                Build your model
               </div>
               <p className="mt-1 text-body leading-relaxed text-[color:var(--ss-text-dim)]">
                 Add components from the <span className="font-medium">Components</span> panel: drag
@@ -1236,11 +1236,11 @@ function TopologyCanvasInner() {
               <ul className="mt-3 space-y-1 text-left text-meta text-[color:var(--ss-text-dim)]">
                 <li className="flex items-center gap-1.5">
                   <MousePointerClick size={12} className="shrink-0" />
-                  Double-click a node to edit its parameters
+                  Double-click a part to set its values
                 </li>
                 <li className="flex items-center gap-1.5">
                   <Waypoints size={12} className="shrink-0" />
-                  Drag port to port to connect (same domain only)
+                  Drag from port to port of the same kind (electrical, mechanical or signal) to wire them
                 </li>
               </ul>
               {/* the next step as a button (UX-16); the rest of the card lets

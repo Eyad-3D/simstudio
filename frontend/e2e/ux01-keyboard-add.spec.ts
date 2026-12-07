@@ -61,6 +61,11 @@ test("UX-01: every library part can be added with the keyboard alone", async ({ 
 test("UX-01: Add a part, a few letters and Enter adds the first part found; Down, Enter too", async ({ page }) => {
   await openApp(page);
   await newProject(page);
+  // the empty diagram's card in the app's words (app pass 2: "Double-click a
+  // node", "(same domain only)")
+  const card = page.getByText("Build your model").locator("..");
+  await expect(card).toContainText("Double-click a part to set its values");
+  await expect(card).not.toContainText(/\bnode\b|domain/);
   await page.getByRole("button", { name: "Add a part" }).click();
   const search = page.getByPlaceholder("Search components…");
   await expect(search).toBeFocused();
