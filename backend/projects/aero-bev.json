@@ -36,7 +36,7 @@
   "systems": [
     {
       "id": "sys-root",
-      "name": "Battery Electric Car",
+      "name": "Efficient Electric Sedan",
       "parentId": null,
       "elements": [
         {

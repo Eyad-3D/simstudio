@@ -32,6 +32,17 @@ def test_every_example_has_a_complete_card(project_id):
 
 
 @pytest.mark.parametrize("project_id", EXAMPLES)
+def test_every_example_names_its_own_diagram(project_id):
+    """App pass 2, defect 24: the Efficient Electric Sedan's diagram was
+    titled "Battery Electric Car", the example it was made from. The top
+    diagram's name is the example's own (or the start of it: "FS Electric"
+    for "FS Electric (generic)")."""
+    project = load_example(project_id)
+    top = next(s for s in project.systems if not s.parentId)
+    assert project.name.startswith(top.name), (project.name, top.name)
+
+
+@pytest.mark.parametrize("project_id", EXAMPLES)
 def test_every_case_has_expected_values_with_a_band_and_a_source(project_id):
     for case in load_example(project_id).cases:
         assert case.references, f"{project_id} {case.name} has no expected value"
