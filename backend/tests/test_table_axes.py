@@ -15,7 +15,7 @@ from app.dataio import params
 from app.library import library_by_id
 from app.schemas import ComponentDef, Connection, ElementInstance, ParameterDef, PortDef, Project
 from app.solver import new_engine, simulate
-from app.solver.maps import TableError, parse_grid
+from app.solver.maps import TableError, empty_cells, empty_text, parse_grid
 from app.storage import load_example
 
 WLTC = "case-wltc"
@@ -59,6 +59,15 @@ def test_the_contract_examples_read_as_written():
 def test_a_table_of_three_axes_that_is_not_a_full_grid_is_refused(bad, words):
     with pytest.raises(TableError, match=words):
         parse_grid(bad, 3, ["A", "B", "C"])
+
+
+def test_a_grid_that_is_not_full_names_its_empty_cells():
+    ragged = {"0": {"0": {"0": 1, "5": 2}}, "1": {"0": {"5": 1}}}
+    with pytest.raises(TableError, match=r"not a full grid: 1 cell is empty: at A 1, B 0, C 0$"):
+        parse_grid(ragged, 3, ["A", "B", "C"])
+    assert empty_cells({"0": {"0": 1}, "2": {"5": 1}}, 2, ["Speed", "Torque"], ["rpm", "N·m"]) == [
+        "Speed 0 rpm, Torque 5 N·m", "Speed 2 rpm, Torque 0 N·m"]
+    assert empty_text([f"x {i}" for i in range(5)]) == "5 cells are empty: at x 0; x 1; x 2 …"
 
 
 def _map(inputs: int, outputs: int = 2, maps=None, label="Motor Map") -> ElementInstance:

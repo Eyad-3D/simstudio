@@ -143,6 +143,7 @@ export function SpreadsheetGrid({
   onInsert,
   onDelete,
   focusCell,
+  pasteLeavesEmpty,
 }: {
   matrix: GridCell[][];
   onCommit: (r: number, c: number, text: string) => void;
@@ -171,6 +172,9 @@ export function SpreadsheetGrid({
   onDelete?: (line: GridLine, at: number[]) => void;
   /** select this cell (a point clicked on the plot); a new object each time */
   focusCell?: { r: number; c: number } | null;
+  /** a new cell that a paste past the end does not reach stays empty (a map
+   *  of two axes; the other editors give it a value): the notice counts them */
+  pasteLeavesEmpty?: boolean;
 }) {
   const rows = matrix.length;
   const cols = matrix[0]?.length ?? 0;
@@ -223,8 +227,8 @@ export function SpreadsheetGrid({
     if (ownChange) setOwnChange(false);
     else if (notice?.level === "info") setNotice(null);
   }
-  const say = (text: string) => {
-    setNotice({ level: "info", text });
+  const say = (text: string, level: "info" | "warning" = "info") => {
+    setNotice({ level, text });
     setOwnChange(true);
   };
 
@@ -605,16 +609,25 @@ export function SpreadsheetGrid({
         onImportText(text, `${problem.replace(/^Paste not applied: /, "").replace(/\.?$/, ".")}`);
         return;
       }
-      // a paste past the end grows the table (one change, one undo step), and says so
+      // a paste past the end grows the table (one change, one undo step), and
+      // says so, and how many of the new cells it left empty (no value there:
+      // Data Checks names them too)
       const more = (n: number, word: string) => (n > 0 ? [`${n} ${word}${n > 1 ? "s" : ""}`] : []);
-      const added = [
-        ...more(r + block.length - rows, "row"),
-        ...more(c + Math.max(...block.map((b) => b.length)) - cols, "column"),
-      ];
+      const [R, C] = [Math.max(rows, r + block.length), Math.max(cols, c + Math.max(...block.map((b) => b.length)))];
+      const added = [...more(R - rows, "row"), ...more(C - cols, "column")];
+      let empty = 0;
+      for (let rr = 0; pasteLeavesEmpty && rr < R; rr++)
+        for (let cc = rr < rows ? cols : 0; cc < C; cc++)
+          // a new cell holds a value where its nearest old cell does
+          if (isValue(Math.min(rr, rows - 1), Math.min(cc, cols - 1)) && !block[rr - r]?.[cc - c]?.trim()) empty++;
       if (problem) setNotice({ level: "error", text: problem });
       else if (added.length)
         say(
-          `The paste went past the end of the table: added ${added.join(" and ")}. A breakpoint the paste did not give continues the last step.`,
+          `The paste went past the end of the table: added ${added.join(" and ")}. A breakpoint the paste did not give continues the last step.` +
+            (empty
+              ? ` ${empty} new cell${empty > 1 ? "s" : ""} the paste did not reach ${empty > 1 ? "are" : "is"} empty: fill ${empty > 1 ? "them" : "it"} in, or delete ${empty > 1 ? "their rows or columns" : "its row or column"}.`
+              : ""),
+          empty ? "warning" : "info",
         );
       else setNotice(null);
     }

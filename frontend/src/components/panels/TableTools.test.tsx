@@ -241,7 +241,7 @@ test("insert a breakpoint in a table of three axes: the whole slice, in what is 
   expect(gridKeys(value("r"), 3)[1]).toEqual(["20", "80"]);
 });
 
-test("a paste past the end grows the table: breakpoints not given continue the last step", async () => {
+test("a paste past the end grows the table: breakpoints not given continue the last step; cells left empty are named", async () => {
   const map = grid("Loss");
   down(cell(map, 3, 1));
   const before = undoSteps();
@@ -254,8 +254,10 @@ test("a paste past the end grows the table: breakpoints not given continue the l
   expect(gridKeys(m, 2)[1]).toEqual(["0", "10", "20", "30", "40"]);
   expect(m["1000"]).toMatchObject({ "20": 9, "30": 8, "40": 7 });
   expect(undoSteps()).toBe(before + 1);
+  // the two new rows have no value at Speed 4000: said, not left silently (app pass 2, defect 6)
+  expect(m["4000"]).toEqual({ "0": 4, "10": 5, "20": 6 });
   expect(notice()).toBe(
-    "The paste went past the end of the table: added 2 rows. A breakpoint the paste did not give continues the last step.",
+    "The paste went past the end of the table: added 2 rows. A breakpoint the paste did not give continues the last step. 2 new cells the paste did not reach are empty: fill them in, or delete their rows or columns.",
   );
 });
 

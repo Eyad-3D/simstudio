@@ -484,6 +484,7 @@ function Table2DEditor({
         onInsert={insertAt}
         onDelete={deleteAt}
         focusCell={focusCell}
+        pasteLeavesEmpty
         caption={<TableUnits columns={columns} table={value} open={unitOpen} setOpen={setUnitOpen} set={units.set} />}
         tools={
           <>

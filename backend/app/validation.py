@@ -36,7 +36,7 @@ from .solver import (
     profile_problems,
 )
 from .solver.battery import CELLS
-from .solver.maps import MAP_BLOCK, inner_range, map_problems, parse_grid
+from .solver.maps import MAP_BLOCK, empty_cells, empty_text, inner_range, map_problems, parse_grid
 from .solver.network import (
     AXLE_GEAR_TYPES,
     JUNCTIONS,
@@ -306,6 +306,17 @@ def validate_project(project: Project) -> list[DataCheck]:
                         parse_table1d(value)
                     elif len(axes) == 2:
                         parse_table2d(value)
+                        # a two-axis table may leave a point out (tables.md), but in
+                        # the editor that is an empty cell: each column is then read
+                        # only across its own points, and may stop the run there
+                        if holes := empty_cells(value, 2, [a.name for a in axes],
+                                                [a.unit for a in axes]):
+                            add("warning",
+                                f"'{el.label}.{pdef.label}': {empty_text(holes)}. Each "
+                                f"{axes[0].name} column is read only across the "
+                                f"{axes[1].name} values it has, so a run can stop there as "
+                                f"outside the table's data.", el, param=pdef.key,
+                                fix="Fill the empty cells in, or delete their row or column.")
                     else:
                         parse_grid(value, len(axes), [a.name for a in axes])
                 except TableError as e:

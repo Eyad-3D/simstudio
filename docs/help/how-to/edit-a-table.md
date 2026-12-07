@@ -24,7 +24,9 @@ axis; one typed out of order moves its row or column so that the axis
 keeps increasing.
 
 **Delete** clears the selected cells: in a one-axis table a value becomes
-0, in a map the cell is left empty (no value at that point). **Add row**
+0, in a map the cell is left empty (no value at that point; **Data
+Checks** names the empty cells, since each column is then read only
+across the values it has). **Add row**
 and **Delete row(s)** in the toolbar add a row at the end or delete the
 selected rows; a map has a button for each of its axes. Every change is
 in the project at once and is one step for **Undo** (Ctrl+Z).
@@ -71,7 +73,9 @@ paste.
 - **Paste** pastes from the selected cell on, to the right and down. A
   block larger than the table adds rows (and, in a map, columns). The
   line under the grid says how many were added, and a breakpoint the
-  paste did not give continues the last step. A paste is one step for
+  paste did not give continues the last step. In a map of two axes, a
+  new cell the paste did not reach is left empty, and the line says how
+  many. A paste is one step for
   **Undo**. A whole
   table copied from LightSim goes back where it came from, wherever the
   selection is: copy a table, change it in Excel, copy it there and click
