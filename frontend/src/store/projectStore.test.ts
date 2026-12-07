@@ -2567,9 +2567,12 @@ describe("the end of a run or sweep (UX-21, STU-16, STU-17)", () => {
     engineEnds("cancelled");
     await store().run();
     expect(store().finishNotice).toMatchObject({ level: "warning", text: "'Case 1' stopped at t = 7 s.", show: "results" });
+    // the log says the same, in words, with what is in Results
+    expect(messages().at(-1)).toMatch(/^info: 'Case 1' stopped at t = 7 s: \d+ channels? in Results\.$/);
     engineEnds("warning");
     await store().run();
     expect(store().finishNotice).toMatchObject({ level: "warning", text: "'Case 1' finished with warnings." });
+    expect(messages().at(-1)).toMatch(/^warning: 'Case 1' finished with warnings: \d+ channels? in Results\.$/);
     engineEnds("failed");
     useUIStore.getState().setRibbonTab("results");
     await store().run();

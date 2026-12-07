@@ -151,9 +151,9 @@ def test_a_stop_ends_the_run_where_it_is():
     assert result.status == "cancelled", [m.text for m in result.messages]
     assert 400.0 <= times[-1] < 1800.0
     said = [m.text for m in result.messages if "cancelled by user" in m.text]
-    assert said == [f"Simulation cancelled by user at t = {times[-1]:g} s."]
+    assert said == [f"Simulation cancelled by user at t = {round(times[-1], 1):g} s."]
     row = next(s for s in result.summary if s.label == "Consumption")
-    assert row.notValid == f"run cancelled at t = {times[-1]:g} s"
+    assert row.notValid == f"run cancelled at t = {round(times[-1], 1):g} s"
     assert result.energy is not None and result.limits is not None
 
 

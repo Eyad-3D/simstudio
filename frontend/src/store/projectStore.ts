@@ -2772,11 +2772,12 @@ export const useProjectStore = create<ProjectState>((set, get) => {
           log("error", said ? `'${name}' failed.` : `'${name}' failed; the engine gave no reason.`, false);
           tell({ level: "error", text: `'${name}' failed: see Messages.`, show: "messages" });
         } else {
+          const stopped = incompleteReason(result);
+          const ended = stopped ?? (result.status === "warning" ? "finished with warnings" : "finished");
           log(
             result.status === "warning" ? "warning" : "info",
-            `Simulation finished with status '${result.status}'. ${countOf(result.channels.length, "channel")} available in Results.`,
+            `'${name}' ${ended}: ${countOf(result.channels.length, "channel")} in Results.`,
           );
-          const stopped = incompleteReason(result);
           tell(
             stopped
               ? { level: "warning", text: `'${name}' ${stopped}.`, show: "results" }
@@ -3393,7 +3394,7 @@ export const useProjectStore = create<ProjectState>((set, get) => {
       activeStudy?.cancel();
       if (activeRun) {
         activeRun.cancel();
-        get().log("info", "Stop requested — waiting for the solver to wind down …");
+        get().log("info", "Stopping the run at its next step …");
       }
     },
 

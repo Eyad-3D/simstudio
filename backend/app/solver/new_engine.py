@@ -1379,7 +1379,7 @@ def _result(project: Project, case, model, ctx, built, run, plan: _Plan, lanes,
         messages.append(SimMessage(level="warning", text=laps_warning))
     if stopped:  # (today's words)
         messages.append(SimMessage(level="info", text=f"Simulation cancelled by user at t = "
-                                                      f"{solved:g} s."))
+                                                      f"{round(solved, 1):g} s."))
     if failed is not None:
         messages.append(SimMessage(level="error", text=failed[1]))
     for d in built.report["warnings"]:  # the import's and preparation's

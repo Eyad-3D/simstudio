@@ -387,7 +387,7 @@ def run_case(
                         elif msg.get("type") == "set_param":
                             apply_control_msg(msg)
                 if cancelled:
-                    rt.message("info", f"Simulation cancelled by user at t = {t_prev:g} s.")
+                    rt.message("info", f"Simulation cancelled by user at t = {round(t_prev, 1):g} s.")
                     stopped = True
                     break
 
@@ -630,7 +630,7 @@ def run_case(
         not_valid = not_valid_first(ev, verdict, summary, stopped, failed_at, times)
         if (stopped or failed_at is not None) and times and lap is not None:
             # the laps it finished, and energy from the one it did not
-            why = (f"run cancelled at t = {times[-1]:g} s" if stopped
+            why = (f"run cancelled at t = {round(times[-1], 1):g} s" if stopped
                    else f"run stopped by an error at t = {failed_at:.2f} s")
             for label, *_ in lap.rows():
                 not_valid.setdefault(label, why)
@@ -811,7 +811,7 @@ def not_valid_first(ev: Evidence, verdict, summary: list[SummaryValue], stopped:
     if (stopped or failed_at is not None) and times:
         # figures per distance cover only the part of the cycle driven so
         # far, and a performance test's top speed only its speed so far
-        why = (f"run cancelled at t = {times[-1]:g} s" if stopped
+        why = (f"run cancelled at t = {round(times[-1], 1):g} s" if stopped
                else f"run stopped by an error at t = {failed_at:.2f} s")
         for label in ("Consumption", "Fuel consumption", "CO₂ emissions", "Maximum speed"):
             not_valid.setdefault(label, why)

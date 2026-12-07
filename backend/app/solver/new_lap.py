@@ -352,7 +352,7 @@ def run_lap(project: Project, case_id: str, emit: Optional[EmitFn] = None,
         queued.clear()
         if stopped:
             messages.append(SimMessage(level="info", text=f"Simulation cancelled by user at "
-                                                          f"t = {t_now:g} s."))
+                                                          f"t = {round(t_now, 1):g} s."))
             break
         more, stop = k + 1 < laps, k == stop_after
         try:
@@ -601,7 +601,7 @@ def lap_result(project, case, ctx, lm, run, books: dict, lap, messages: list, st
     not_valid: dict[str, str] = {}
     times_done = bool(times)
     if (stopped or failed_at is not None) and times_done:
-        why = (f"run cancelled at t = {times[-1]:g} s" if stopped
+        why = (f"run cancelled at t = {round(times[-1], 1):g} s" if stopped
                else f"run stopped by an error at t = {failed_at:.2f} s")
         for label in labels + ["Consumption"]:
             not_valid.setdefault(label, why)
