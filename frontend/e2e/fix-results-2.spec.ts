@@ -6,12 +6,18 @@ import { openApp, openFromMenu, ribbonTab, runActiveCase, runButton, showPanel }
 test("app pass 2 #7: the X axis box keeps its width when Distance is off", async ({ page }) => {
   await page.setViewportSize({ width: 1366, height: 768 });
   await openApp(page);
-  // the example's stored result is shown at once
+  // (the project the app starts with has no runs: Results has no chart)
+  // an example opened from the menu shows its stored result at once; the
+  // FS acceleration's keeps the speed, not the distance driven
+  await openFromMenu(page, "FS Electric (generic)");
   await ribbonTab(page, "Results").click();
   const x = page.getByLabel("X axis");
   await expect(x).toBeVisible();
-  // a short option; why Distance is off is in the tooltip
-  await expect(x.locator("option[value=distance]")).toHaveText("Distance");
+  // Distance is off, with a short option; why is in the tooltip
+  const distance = x.locator("option[value=distance]");
+  await expect(distance).toBeDisabled();
+  await expect(distance).toHaveText("Distance");
+  await expect(x).toHaveAttribute("title", /Distance is off/);
   expect((await x.boundingBox())!.width).toBeLessThan(160);
 });
 
