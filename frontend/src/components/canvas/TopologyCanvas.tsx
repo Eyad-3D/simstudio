@@ -437,12 +437,12 @@ function TopologyCanvasInner() {
   }, [rfStore, getNodes, getNodesBounds, autoFit]);
 
   // the zoom as a CSS variable for the part names (.ss-node-label), set on
-  // the DOM so a zoom does not re-render the diagram; below 70 % the names
+  // the DOM so a zoom does not re-render the diagram; below 60 % the names
   // keep one line (index.css, data-names-short)
   useEffect(() => {
     const set = (zoom: number) => {
       wrapperRef.current?.style.setProperty("--ss-zoom", String(zoom));
-      wrapperRef.current?.toggleAttribute("data-names-short", zoom < 0.7);
+      wrapperRef.current?.toggleAttribute("data-names-short", zoom < 0.6);
     };
     set(rfStore.getState().transform[2]);
     return rfStore.subscribe((s, prev) => {

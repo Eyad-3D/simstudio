@@ -1,5 +1,5 @@
 // App pass 2, crowding 12: zoomed out to fit a big model, part names ran into
-// each other ("Node FLWheel FL", "Vehicle Ta" under the next name). Below 70 %
+// each other ("Node FLWheel FL", "Vehicle Ta" under the next name). Below 60 %
 // a name keeps one line and never takes more room on the diagram than its
 // part and a small gap; the full name is in the part's tooltip.
 import { expect, test } from "@playwright/test";
