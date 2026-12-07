@@ -63,3 +63,22 @@ test.describe("at 1366 x 768", () => {
     expect(await whole.evaluate((el) => el.scrollWidth <= el.clientWidth + 1 && el.scrollHeight <= el.clientHeight + 1)).toBe(true);
   });
 });
+
+test("app pass 2 #25: a part whose values and choices are all short (the Wheel) keeps a gap between each field and its unit", async ({ page }) => {
+  await openApp(page);
+  const win = await openParams(page, "Wheel RL");
+  // from each field"s right edge to its unit"s text: the value column was
+  // 5.5rem, 71.5 px at the 13 px root, narrower than a 72 px number field
+  const gaps = await win.locator(".ss-param-sections tr[data-param]").evaluateAll((rows) =>
+    rows.flatMap((tr) => {
+      const [, value, unit] = tr.querySelectorAll("td");
+      const field = value?.querySelector("input, select");
+      if (!field || !unit?.textContent?.trim()) return [];
+      const text = tr.ownerDocument.createRange();
+      text.selectNodeContents(unit);
+      return [text.getBoundingClientRect().left - field.getBoundingClientRect().right];
+    }),
+  );
+  expect(gaps.length).toBeGreaterThan(5);
+  for (const gap of gaps) expect(gap).toBeGreaterThanOrEqual(6);
+});

@@ -1538,18 +1538,20 @@ export function ElementForm({
       {!filtering && <Presets def={def} elementId={element.id} />}
       {sections ? (
         // one value and one unit column for every section, so they line up
-        // down the window: as wide as the longest value and unit shown
+        // down the window: as wide as the longest value and unit shown, and
+        // never narrower than a number field (72 px, index.css) with the
+        // cell's padding (1rem: the root font is 13 px, so 5.5rem was 71.5 px)
         <div
           className="ss-param-sections flex flex-col gap-2"
           style={
             {
-              "--ss-value-col": `max(5.5rem, calc(${Math.max(
+              "--ss-value-col": `calc(max(72px, ${Math.max(
                 0,
                 ...scalarParams.map((p) => {
                   const v = valueOf(p);
                   return p.type === "number" && typeof v === "number" ? showNumber(v, p.unit, unitOf(p)).length : 0;
                 }),
-              )}ch + 24px), calc(${Math.max(0, ...scalarParams.filter((p) => p.type === "enum").map(longestOption))}ch + 32px))`,
+              )}ch + 24px, ${Math.max(0, ...scalarParams.filter((p) => p.type === "enum").map(longestOption))}ch + 32px) + 1rem)`,
               "--ss-unit-col": `calc(${Math.max(1, ...scalarParams.map((p) => unitOf(p).length))}ch + 26px)`,
             } as React.CSSProperties
           }
