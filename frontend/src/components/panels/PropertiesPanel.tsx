@@ -852,6 +852,13 @@ function DynamicPortsEditor({ element }: { element: ElementInstance }) {
   const setDynamicPorts = useProjectStore((s) => s.setDynamicPorts);
   const unitGroups = useProjectStore((s) => s.unitGroups);
   const ports = element.dynamicPorts ?? [];
+  const groupLabel = (group: string) => {
+    const unit = unitGroups[group];
+    return group === "No Unit" ? "Not set" : unit === "-" || unit === group ? group : `${group} (${unit})`;
+  };
+  // the unit boxes as wide as the longest unit chosen ("Rotational Speed
+  // (1/min)" was cut to "Rotational" in a fixed 92 px); the list shows every one
+  const unitWidth = `calc(${Math.max(7, ...ports.map((p) => groupLabel(p.unitGroup ?? "No Unit").length))}ch + 32px)`;
   const commit = (next: PortDef[]) => setDynamicPorts(element.id, next);
   const add = (direction: "input" | "output") => {
     const base = direction === "input" ? "in" : "out";
@@ -908,14 +915,15 @@ function DynamicPortsEditor({ element }: { element: ElementInstance }) {
             {p.direction === "input" ? "in" : "out"}
           </span>
           <input
-            className="ss-input flex-1 font-mono text-meta"
+            className="ss-input min-w-0 flex-1 font-mono text-meta"
             defaultValue={p.name}
             title="Port name (renaming disconnects existing wires)"
             onBlur={(e) => e.target.value !== p.name && rename(p, e.target.value)}
             onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()}
           />
           <select
-            className="ss-input w-[92px] text-meta"
+            className="ss-input shrink-0 text-meta"
+            style={{ width: unitWidth }}
             aria-label={`Unit of ${p.name}`}
             title="The unit this port gives or expects. Data Checks warn when a wire joins two different units, such as a SOC in % into a port set to Fraction (0-1); nothing is converted."
             value={p.unitGroup ?? "No Unit"}
@@ -923,9 +931,9 @@ function DynamicPortsEditor({ element }: { element: ElementInstance }) {
               commit(ports.map((q) => (q.id === p.id ? { ...q, unitGroup: e.target.value } : q)))
             }
           >
-            {Object.entries(unitGroups).map(([group, unit]) => (
+            {Object.keys(unitGroups).map((group) => (
               <option key={group} value={group}>
-                {group === "No Unit" ? "Not set" : unit === "-" || unit === group ? group : `${group} (${unit})`}
+                {groupLabel(group)}
               </option>
             ))}
           </select>
@@ -1269,13 +1277,20 @@ export function ElementForm({
       <Fragment key={p.key}>
         <tr {...helpProps(p)} data-param={p.key}>
           {/* the full label is in the help card, or else its tooltip */}
-          <td className="ss-td flex items-center text-meta" title={p.description ? undefined : p.label}>
+          <td
+            className={`ss-td flex items-center text-meta ${compact ? "" : "flex-wrap"}`}
+            title={p.description ? undefined : p.label}
+          >
             {/* the docked panel keeps a name on one line, cut with "…" (GUI-34:
                 its rows stay one line high at 1366 x 768), the full name on
                 hover or in the help card; the part's window, which has the
                 room, shows it whole on as many lines as it needs (#26) */}
             <span className={compact ? "truncate" : "ss-param-name"}>{p.label}</span>
-            <SourceBadge src={element.parameterSources?.[p.key]} matches={sourceMatches(element, def, p.key)} />
+            <SourceBadge
+              src={element.parameterSources?.[p.key]}
+              matches={sourceMatches(element, def, p.key)}
+              compact={compact}
+            />
             {running && p.variability === "fixed" && (
               <span
                 className="ml-1 shrink-0 text-meta italic text-[color:var(--ss-text-dim)]"

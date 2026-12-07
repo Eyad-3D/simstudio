@@ -44,4 +44,9 @@ test("the chip beside a value names its kind only; how sure, in words, is in its
   const html = renderToStaticMarkup(<SourceBadge src={{ source: "FASTSim", kind: "datasheet", confidence: 1 }} />);
   expect(html).toMatch(/>datasheet<\/span>$/);
   expect(html).toContain('title="datasheet · agrees with its source · FASTSim"');
+  // a part's window shows it whole; the docked panel may cut it short (app pass 2, crowding 15)
+  expect(html).toContain("whitespace-nowrap");
+  expect(html).not.toContain("truncate");
+  const docked = renderToStaticMarkup(<SourceBadge src={{ source: "FASTSim", kind: "datasheet", confidence: 1 }} compact />);
+  expect(docked).toContain("truncate");
 });

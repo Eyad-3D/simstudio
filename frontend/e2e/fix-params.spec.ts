@@ -3,7 +3,7 @@
 // (#16), and a parameter's whole name shows in its part's window (#26;
 // the docked panel keeps one line, GUI-34).
 import { expect, test, type Locator } from "@playwright/test";
-import { openApp, openParams, selectElement } from "./app";
+import { openApp, openParams, paramWindow, selectElement } from "./app";
 
 /** Whether the element at the centre of `l` is `l` itself or inside it (nothing lies over it). */
 const onTop = (l: Locator) =>
@@ -27,6 +27,30 @@ test("#12: a value typed out of its limits shows its error, with no help card ov
   expect(await onTop(error)).toBe(true);
   // the names of the rows below stay readable
   expect(await onTop(win.locator('tr[data-param="speed_scale_pct"] td').first())).toBe(true);
+});
+
+test("app pass 2 #15: a part's window shows a value's source tag whole, and a port's unit box fits the unit chosen", async ({ page }) => {
+  await openApp(page);
+  // (the node named exactly Vehicle, not Vehicle Monitor or Vehicle Task)
+  let win = await paramWindow(page, () => page.locator(".react-flow__node").filter({ hasText: /^Vehicle$/ }).dblclick());
+  const tag = win.locator('tr[data-param="mass_kg"] [data-testid="source-badge"]');
+  await expect(tag).toHaveText("datasheet");
+  expect(await tag.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+  await win.close();
+  // the ports of a Monitor (a Script's are the same editor)
+  win = await openParams(page, "Vehicle Monitor");
+  const boxes = win.getByRole("combobox", { name: /^Unit of / });
+  expect(await boxes.count()).toBeGreaterThan(1);
+  const fit = await boxes.evaluateAll((els) =>
+    els.map((el) => {
+      const box = el as HTMLSelectElement;
+      const ctx = box.ownerDocument.createElement("canvas").getContext("2d")!;
+      const s = getComputedStyle(box);
+      ctx.font = `${s.fontWeight} ${s.fontSize} ${s.fontFamily}`;
+      return box.getBoundingClientRect().width >= ctx.measureText(box.options[box.selectedIndex].text).width + 16;
+    }),
+  );
+  expect(fit.every(Boolean)).toBe(true);
 });
 
 test("#16: a choice box is wide enough for its longest choice", async ({ page }) => {

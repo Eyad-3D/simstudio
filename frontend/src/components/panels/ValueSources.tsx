@@ -39,7 +39,16 @@ export const sourced = (p: ParameterDef) =>
 
 /** A short tag for a recorded source, its full text in the tooltip;
  *  `matches` false: the value has changed since (sourceMatches). */
-export function SourceBadge({ src, matches = null }: { src?: ParameterSource; matches?: boolean | null }) {
+export function SourceBadge({
+  src,
+  matches = null,
+  compact = false,
+}: {
+  src?: ParameterSource;
+  matches?: boolean | null;
+  /** the docked panel: cut short to leave the name room; a part's window shows it whole */
+  compact?: boolean;
+}) {
   if (!src) return null;
   const tip = `${src.kind} · ${
     matches === false ? sourceWords(src, false).replace(/^[^,]*, /, "") : (SURE[src.confidence] ?? SURE[0])
@@ -49,7 +58,7 @@ export function SourceBadge({ src, matches = null }: { src?: ParameterSource; ma
       // (it may shrink to half its cell and cut its text short, so in the narrow
       // Properties panel it neither sticks out nor takes the whole label; the
       // tooltip has the full text)
-      className={`ml-1 max-w-[50%] min-w-0 shrink truncate rounded border px-1 text-meta leading-4 ${
+      className={`ml-1 ${compact ? "max-w-[50%] min-w-0 shrink truncate" : "shrink-0 whitespace-nowrap"} rounded border px-1 text-meta leading-4 ${
         matches === false
           ? "border-[color:var(--ss-warn)] text-[color:var(--ss-warn)]"
           : "border-[color:var(--ss-border)] text-[color:var(--ss-text-dim)]"
