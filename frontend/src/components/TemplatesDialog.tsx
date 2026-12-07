@@ -20,7 +20,7 @@ export function TemplatesDialog({ onClose }: { onClose: () => void }) {
   }, [onClose]);
 
   return (
-    <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/40">
+    <div className="fixed inset-0 z-[110] flex items-center justify-center bg-black/40">
       <div
         role="dialog"
         aria-modal="true"

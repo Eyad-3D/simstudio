@@ -377,12 +377,16 @@ def validate_project(project: Project) -> list[DataCheck]:
             if text not in replaced:
                 add("warning", text, ids=model.involved.get(text, ()), fix=_model_fix(text))
 
+        # a part the simulation leaves out returns no current at all: saying it
+        # returns through ground beside "leaves it out" contradicted it
+        gone = left_out(project, model)
         for el_id in model.floating_returns:
             el = all_elements.get(el_id)
-            if el is not None:
+            if el is not None and el_id not in gone:
                 add("info",
-                    f"'{el.label}' has an unconnected negative (−) terminal — using an "
-                    f"implicit ground return. Wire it to Ground for an explicit return path.",
+                    f"'{el.label}' has nothing on its negative (−) terminal: its current "
+                    f"returns through ground, as if wired to Ground. Wire it to Ground to "
+                    f"show that path.",
                     el)
 
         _plausibility_checks(model, add)

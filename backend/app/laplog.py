@@ -33,14 +33,20 @@ GAP_S = 1.0  # a time step longer than this is a gap in the log
 ENDURANCE_M = 22_000.0  # FS Rules 2026 v1.1 (FSG) D 7.1.3
 RAMP = 8.0  # m/s²: how hard the trace stops and restarts for a driver change
 
-# column names each preset looks for, in order (lower case; a name matches
-# a column that equals it or starts with it followed by a space, "[" or "(")
+# column names looked for, in order (lower case; a name matches a column that
+# equals it or starts with it followed by a space, "[" or "("). Each layout
+# looks for its own names first, then these. Calibrate lap reads a log with
+# these same names, so the two find the same columns in a file.
+NAMES: dict[str, list[str]] = {
+    "time": ["time", "t", "t_s", "time_s", "elapsed time"],
+    "distance": ["distance", "lap distance", "dist", "s", "distance_m"],
+    "speed": ["speed", "ground speed", "gps speed", "v", "velocity", "speed_kmh", "vehicle speed"],
+    "lap": ["lap number", "lap", "lap_no", "lapnumber"],
+}
+
 PRESETS: dict[str, dict] = {
     "Generic": {
-        "time": ["time", "t", "t_s", "time_s", "elapsed time"],
-        "distance": ["distance", "dist", "s", "distance_m", "lap distance"],
-        "speed": ["speed", "v", "velocity", "speed_kmh", "vehicle speed", "gps speed"],
-        "lap": ["lap", "lap number", "lap_no", "lapnumber"],
+        **NAMES,
         "speed_unit": "km/h",
         "note": "Any CSV with a time or distance column and a speed column.",
     },
@@ -108,6 +114,9 @@ class LapImport:
     source_distance_m: Optional[float]  # the lap's own distance column, if any
     warnings: list[str] = field(default_factory=list)
     repeated: int = 1
+    # why no lap was read although the file is a table: a column to pick
+    # (the columns and the picks are still given, to pick from)
+    problem: Optional[str] = None
 
     def profile(self) -> str:
         return "; ".join(f"{t:g}:{v:g}" for t, v in self.points)
@@ -125,6 +134,7 @@ class LapImport:
             "preview": [[round(t, 2), round(v, 2)] for t, v in self.points[::max(
                 1, len(self.points) // 600)]],
             "warnings": self.warnings,
+            "problem": self.problem,
         }
 
 
@@ -195,6 +205,17 @@ def _table(text: str) -> tuple[list[str], dict[str, str], list[list[Optional[flo
     return header, units, data
 
 
+def _count(n: int, thing: str) -> str:
+    """"1 point", "3 points"."""
+    return f"{n} {thing}{'' if n == 1 else 's'}"
+
+
+def find_column(header: list[str], role: str, first: list[str] = ()) -> Optional[str]:
+    """The column for ``role`` (time, distance, speed or lap): by the names
+    in ``first`` (a layout's own), then by the shared NAMES."""
+    return _find(header, [*first, *NAMES[role]])
+
+
 def _find(header: list[str], names: list[str]) -> Optional[str]:
     low = [h.lower() for h in header]
     for name in names:
@@ -232,15 +253,20 @@ def read_lap(text: str, preset: str = "Generic", columns: Optional[dict] = None,
     pre = PRESETS[preset]
     header, units, data = _table(text)
     columns = {k: v for k, v in (columns or {}).items() if v}
-    picked = {role: columns.get(role) or _find(header, pre[role])
+    picked = {role: columns.get(role) or find_column(header, role, pre[role])
               for role in ("time", "distance", "speed", "lap")}
     for role, col in picked.items():
         if col is not None and col not in header:
             raise LapLogError(f"There is no column '{col}' for the {role}.")
-    if picked["speed"] is None:
-        raise LapLogError("No speed column was found: pick it.")
-    if picked["time"] is None and picked["distance"] is None:
-        raise LapLogError("No time or distance column was found: pick one.")
+    missing = ("No speed column was found: pick it in the Speed column list."
+               if picked["speed"] is None else
+               "No time or distance column was found: pick one in the Time or Distance column list."
+               if picked["time"] is None and picked["distance"] is None else None)
+    if missing:
+        # the file is a table: give its columns, so the column to use can be picked
+        return LapImport(columns=header, units=units, preset=preset, picked=picked, laps=[],
+                         lap=None, points=[], distance_m=0.0, source_distance_m=None,
+                         problem=missing)
     unit = speed_unit or _unit_of(picked["speed"], units) or pre["speed_unit"]
     if unit not in SPEED_UNITS:
         raise LapLogError(f"Unknown speed unit '{unit}' (km/h, m/s, mph or kn).")
@@ -303,8 +329,8 @@ def read_lap(text: str, preset: str = "Generic", columns: Optional[dict] = None,
             raise LapLogError("The time column goes backwards: pick a lap, or another column.")
         gaps = sum(1 for a, b in zip(ts, ts[1:]) if b - a > GAP_S)
         if gaps:
-            warnings.append(f"{gaps} gaps longer than {GAP_S:g} s in the time column were "
-                            f"bridged with a straight line.")
+            warnings.append(f"{_count(gaps, 'gap')} of more than {GAP_S:g} s in the time "
+                            f"{'was' if gaps == 1 else 'were'} filled in with a straight line.")
         t0 = ts[0]
         tv = [(x - t0, v) for x, v, _, _ in recs]
     else:
@@ -324,8 +350,9 @@ def read_lap(text: str, preset: str = "Generic", columns: Optional[dict] = None,
     spikes = sum(1 for (ta, va), (tb, vb) in zip(tv, tv[1:])
                  if tb > ta and abs(vb - va) / (tb - ta) > ACCEL_SPIKE)
     if spikes:
-        warnings.append(f"{spikes} steps change speed faster than 2.5 g: check the speed "
-                        f"column for spikes (wheel spin or a lost GPS fix).")
+        warnings.append(f"At {_count(spikes, 'point')} the speed changes faster than a car "
+                        f"can (more than 2.5 g): check the speed column there, for wheel "
+                        f"spin or a lost GPS fix.")
     # resample every STEP_S, and at the trace's own end (the last part of a
     # step, cut off, lost up to 0.2 s of driving: 8 % of a 75 m run)
     pts: list[tuple[float, float]] = []

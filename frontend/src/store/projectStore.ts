@@ -55,7 +55,7 @@ import {
   type Place,
 } from "../components/canvas/portPlaces";
 import { formatNumber } from "../format";
-import { PLACE_GAP, freeSpot, type Rect } from "../components/canvas/addPart";
+import { PLACE_GAP, freeSpot, withName, type Rect } from "../components/canvas/addPart";
 
 export function uid(prefix: string): string {
   return `${prefix}-${Math.random().toString(36).slice(2, 9)}`;
@@ -241,7 +241,7 @@ function groupOffset(
   const size = { w: Math.max(...boxes.map((b) => b.x + b.w)) - x0, h: Math.max(...boxes.map((b) => b.y + b.h)) - y0 };
   const g = PLACE_GAP / 2;
   const taken = (project.systems.find((s) => s.id === systemId)?.elements ?? []).map((e) => {
-    const b = partBox(e, libraryById);
+    const b = withName(partBox(e, libraryById));
     return { x: b.x - g, y: b.y - g, w: b.w + 2 * g, h: b.h + 2 * g };
   });
   const spot = freeSpot(at ?? { x: x0 + 28, y: y0 + 28 }, size, [...taken, ...avoid], PLACE_GAP);
@@ -2302,7 +2302,10 @@ export const useProjectStore = create<ProjectState>((set, get) => {
           log("error", `Not saved: ${readOnly}`);
           return;
         }
-        const where = filePath ? ` to ${filePath}` : " to the server";
+        // a file the user chose is named; otherwise the app's own project
+        // store, which a user of the desktop app knows as nothing ("the
+        // server" said there was one, app pass 2)
+        const where = filePath ? ` to ${filePath}` : "";
         try {
           const res = await api.saveProject(project, revision);
           void approveTypedScripts(project);
@@ -2727,7 +2730,7 @@ export const useProjectStore = create<ProjectState>((set, get) => {
       if (!project) return [];
       set({ checking: true });
       try {
-        const checks = await api.validateProject(project);
+        const checks = checksToShow(project, await api.validateProject(project));
         set({ dataChecks: checks, checking: false, checksError: null, refused: null });
         if (get().project !== project) scheduleRecheck(); // edited while it checked
         const errors = checks.filter((c) => c.level === "error").length;
@@ -2943,13 +2946,17 @@ export const useProjectStore = create<ProjectState>((set, get) => {
       updateProject((draft) => {
         if (!task && driver) {
           const sys = draft.systems.find((x) => x.id === driver.sys.id);
-          sys?.elements.push({
+          const added: ElementInstance = {
             id: taskId,
             componentDefId: "signal.driving_task",
             label: "Imported lap",
             position: { x: driver.e.position.x - 200, y: driver.e.position.y },
             parameterOverrides: {},
-          });
+          };
+          // left of the Driver, or the nearest free room (it covered Brake FL)
+          const off = groupOffset(project, driver.sys.id, [added], get().libraryById, added.position);
+          added.position = { x: added.position.x + off.x, y: added.position.y + off.y };
+          sys?.elements.push(added);
           // its target into the Driver, unless something already feeds it
           const fed = draft.dataBusConnections.some(
             (d) =>
@@ -2981,7 +2988,9 @@ export const useProjectStore = create<ProjectState>((set, get) => {
         "info",
         `Imported lap added as case '${name}': ${formatNumber(lap.duration_s, "en", { maximumFractionDigits: 1 })} s, ` +
           `${formatNumber(lap.distance_m / 1000, "en", { maximumFractionDigits: 3 })} km` +
-          `${lap.repeated > 1 ? ` (${lap.repeated} laps)` : ""}; source file SHA-256 ${sha256}. ` +
+          // the file's fingerprint, short: enough to tell two files apart,
+          // not 64 characters of noise in Messages (app pass 2)
+          `${lap.repeated > 1 ? ` (${lap.repeated} laps)` : ""}; file fingerprint ${sha256.slice(0, 8)}. ` +
           "Its speed comes from the file: LightSim gives the energy and the loads for that speed, not the cornering.",
       );
     },
@@ -3319,6 +3328,10 @@ export const useProjectStore = create<ProjectState>((set, get) => {
     passesRunGate: async (caseId) => {
       const { project, log } = get();
       if (!project) return false;
+      if (!hasParts(project)) {
+        log("error", EMPTY_RUN);
+        return false;
+      }
       if (!(await trustsCode(project))) {
         log("warning", "Run cancelled: the project's code was not trusted. Run again to be asked again.");
         return false;
@@ -3573,7 +3586,7 @@ async function recheck(): Promise<void> {
     return;
   }
   try {
-    const checks = await api.validateProject(project);
+    const checks = checksToShow(project, await api.validateProject(project));
     // an edit made meanwhile has a re-check of its own coming
     if (useProjectStore.getState().project === project) useProjectStore.setState({ dataChecks: checks, checksError: null, refused: null });
   } catch (e) {
@@ -3599,6 +3612,13 @@ export async function confirmReplaceProject(action: string): Promise<boolean> {
 }
 
 // -- convenience selectors ----------------------------------------------------
+
+/** An empty diagram has nothing to check yet: no part badge, Problems row or
+ *  status-bar count. The engine's own "The diagram is empty" error still
+ *  refuses every run of it; a run started in the app says why in one line. */
+const hasParts = (p: Project) => p.systems.some((s) => s.elements.length > 0);
+const checksToShow = (p: Project, checks: DataCheck[]) => (hasParts(p) ? checks : []);
+export const EMPTY_RUN = "Nothing to run yet: the diagram is empty. Add parts from Components, or start from an example.";
 
 /** "1 error", "2 errors". */
 export function countOf(n: number, noun: string): string {

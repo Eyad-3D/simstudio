@@ -432,14 +432,14 @@ describe("examples", () => {
     expect(api.saveProject).toHaveBeenLastCalledWith(expect.objectContaining({ id: copyId }), null);
     expect(store()).toMatchObject({ exampleId: null, revision: "rev-1", dirty: false });
     expect(messages()).toContain(
-      "info: Project 'BEV example' saved to the server as a new project; the example it was copied from is unchanged.",
+      "info: Project 'BEV example' saved as a new project; the example it was copied from is unchanged.",
     );
 
     // from now on it is a project of the user's, saved over like any other
     store().renameElement("el-bat", "Pack 2");
     await store().saveRemote();
     expect(api.saveProject).toHaveBeenLastCalledWith(expect.objectContaining({ id: copyId }), "rev-1");
-    expect(messages()).toContain("info: Project 'BEV example' saved to the server.");
+    expect(messages()).toContain("info: Project 'BEV example' saved.");
     expect(api.saveProject).not.toHaveBeenCalledWith(expect.objectContaining({ id: "bev-car" }), expect.anything());
   });
 
@@ -554,7 +554,7 @@ describe("dirty tracking and save", () => {
     const saved = api.saveProject.mock.calls[0][0];
     expect(saved.systems[0].elements.find((e) => e.id === "el-bat")?.label).toBe("Pack");
     expect(store().dirty).toBe(false);
-    expect(messages()).toContain("info: Project 'Fixture' saved to the server.");
+    expect(messages()).toContain("info: Project 'Fixture' saved.");
   });
 
   it("a failed save keeps the project flagged as unsaved", async () => {
@@ -1175,6 +1175,34 @@ describe("data checks gate", () => {
     expect(store().checking).toBe(false);
     // a summary, not a problem: the problems are in the Problems list
     expect(messages()).toContain("info: Data Checks: 1 error, 0 warnings.");
+  });
+
+  it("an imported lap's message gives the file's fingerprint in 8 characters, not 64", async () => {
+    await start();
+    const p = store().project!;
+    const driver = el("el-drv", "driver.driver", "Driver");
+    useProjectStore.setState({ project: { ...p, systems: [{ ...p.systems[0], elements: [...p.systems[0].elements, driver] }] } });
+    const lap = { duration_s: 60, distance_m: 1000, repeated: 1, profile: [[0, 0], [60, 10]] };
+    store().addImportedLap(lap as never, "Lap", "d76709fa" + "0".repeat(56));
+    const said = messages().find((m) => m.includes("Imported lap added"));
+    expect(said).toContain("; file fingerprint d76709fa. ");
+    expect(said).not.toMatch(/[0-9a-f]{9}/);
+  });
+
+  it("an empty project shows no problem, and its run is refused in one plain sentence", async () => {
+    // app pass 2, crowding 17: a brand-new project showed a red "1 error"
+    await start();
+    store().newProject();
+    const { problemCounts } = await import("./projectStore");
+    api.validateProject.mockResolvedValue([{ level: "error", text: "The diagram is empty: add parts first." }]);
+    expect(await store().runDataChecks()).toEqual([]);
+    expect(store().dataChecks).toEqual([]);
+    expect(problemCounts(store())).toEqual({ errors: 0, warnings: 0 });
+    await store().run();
+    expect(api.runSimulationLive).not.toHaveBeenCalled();
+    expect(messages()).toContain(
+      "error: Nothing to run yet: the diagram is empty. Add parts from Components, or start from an example.",
+    );
   });
 
   it("an error-level check blocks the run before it reaches the engine", async () => {

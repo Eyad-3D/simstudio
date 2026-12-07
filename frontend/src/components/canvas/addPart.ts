@@ -42,6 +42,17 @@ export interface Rect {
   h: number;
 }
 
+/** A part's name under its box (ElementNode): up to 128 px wide, centred on
+ *  the box, two lines at most. The box React Flow measures leaves it out. */
+export const NAME_W = 128;
+export const NAME_H = 32;
+
+/** A part's box with its name under it: what a new part must not cover. */
+export function withName(box: Rect): Rect {
+  const w = Math.max(box.w, NAME_W);
+  return { x: box.x + (box.w - w) / 2, y: box.y, w, h: box.h + NAME_H };
+}
+
 const overlaps = (a: Rect, b: Rect) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
 
 /**

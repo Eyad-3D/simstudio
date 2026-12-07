@@ -35,7 +35,7 @@ test("New project → add a component → save → reopen", async ({ page }) => 
 
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expectProject(page, name, { unsaved: false });
-  await expect(await logLines(page, `Project '${name}' saved to the server.`)).toBeVisible();
+  await expect(await logLines(page, `Project '${name}' saved.`)).toBeVisible();
 
   // switch away, then reopen it from the Open menu
   await openFromMenu(page, "Battery Electric Car");

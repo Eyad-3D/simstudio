@@ -51,7 +51,7 @@ import { useDismiss } from "../useDismiss";
 import { dropFmuFile } from "../../fmu";
 import type { ComponentDef, PortDef, PortKind } from "../../types";
 import { AddPartBox } from "./AddPartBox";
-import { PLACE_GAP, freeSpot, partSpot, wirePort, type Rect } from "./addPart";
+import { PLACE_GAP, freeSpot, partSpot, wirePort, withName, type Rect } from "./addPart";
 import { ElementNode, KIND_COLOR, KIND_LINE, type ElementFlowNode } from "./ElementNode";
 import { EnergyBars } from "./EnergyOverlay";
 import { useReportsStore } from "../../store/reportsStore";
@@ -437,9 +437,13 @@ function TopologyCanvasInner() {
   }, [rfStore, getNodes, getNodesBounds, autoFit]);
 
   // the zoom as a CSS variable for the part names (.ss-node-label), set on
-  // the DOM so a zoom does not re-render the diagram
+  // the DOM so a zoom does not re-render the diagram; below 70 % the names
+  // keep one line (index.css, data-names-short)
   useEffect(() => {
-    const set = (zoom: number) => wrapperRef.current?.style.setProperty("--ss-zoom", String(zoom));
+    const set = (zoom: number) => {
+      wrapperRef.current?.style.setProperty("--ss-zoom", String(zoom));
+      wrapperRef.current?.toggleAttribute("data-names-short", zoom < 0.7);
+    };
     set(rfStore.getState().transform[2]);
     return rfStore.subscribe((s, prev) => {
       if (s.transform[2] !== prev.transform[2]) set(s.transform[2]);
@@ -482,12 +486,14 @@ function TopologyCanvasInner() {
     const gap = PLACE_GAP;
     const parts = (sys?.elements ?? []).map((el) => {
       const m = getInternalNode(el.id)?.measured;
-      return {
-        x: el.position.x - gap / 2,
-        y: el.position.y - gap / 2,
-        w: (m?.width ?? el.size?.width ?? DEFAULT_W) + gap,
-        h: (m?.height ?? el.size?.height ?? DEFAULT_H) + gap,
-      };
+      // with its name, which hangs under the measured box and wider than a small part
+      const b = withName({
+        x: el.position.x,
+        y: el.position.y,
+        w: m?.width ?? el.size?.width ?? DEFAULT_W,
+        h: m?.height ?? el.size?.height ?? DEFAULT_H,
+      });
+      return { x: b.x - gap / 2, y: b.y - gap / 2, w: b.w + gap, h: b.h + gap };
     });
     const floating = [...(overlayRef.current?.children ?? [])].flatMap((c) => {
       const r = c.getBoundingClientRect();
@@ -1224,7 +1230,7 @@ function TopologyCanvasInner() {
             <div className="max-w-[340px] rounded-lg border border-dashed border-[color:var(--ss-border)] bg-[color:var(--ss-panel)]/70 px-6 py-5 text-center">
               <PackagePlus size={30} className="mx-auto text-[color:var(--ss-accent)]" />
               <div className="mt-2 text-title font-semibold text-[color:var(--ss-text)]">
-                Build your topology
+                Build your model
               </div>
               <p className="mt-1 text-body leading-relaxed text-[color:var(--ss-text-dim)]">
                 Add components from the <span className="font-medium">Components</span> panel: drag
@@ -1234,11 +1240,11 @@ function TopologyCanvasInner() {
               <ul className="mt-3 space-y-1 text-left text-meta text-[color:var(--ss-text-dim)]">
                 <li className="flex items-center gap-1.5">
                   <MousePointerClick size={12} className="shrink-0" />
-                  Double-click a node to edit its parameters
+                  Double-click a part to set its values
                 </li>
                 <li className="flex items-center gap-1.5">
                   <Waypoints size={12} className="shrink-0" />
-                  Drag port to port to connect (same domain only)
+                  Drag from port to port of the same kind (electrical, mechanical or signal) to wire them
                 </li>
               </ul>
               {/* the next step as a button (UX-16); the rest of the card lets

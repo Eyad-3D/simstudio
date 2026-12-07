@@ -52,12 +52,39 @@ describe("the one-time hints", () => {
 });
 
 describe("the step bar follows the open project", () => {
+  it("ticks only what the user did since the project was opened", () => {
+    // app pass 2: an example never touched showed Build, Choose tests and Run done
+    useTourStore.setState({ doneIn: {}, hidden: false });
+    const task = { ...el("task"), componentDefId: "signal.driving_task" };
+    const example = {
+      ...model(el("a"), task),
+      id: "fresh",
+      cases: [{ id: "c", name: "City", duration: 10, timeStep: 0.1, parameterOverrides: {} }],
+    };
+    const stored = { id: "r0", caseId: "c", status: "success", startedAt: Date.now() - 86_400_000 };
+    useProjectStore.setState({ project: example, dataChecks: [], runs: [stored], activeCaseId: "c" } as never);
+    const stop = watchSteps();
+    useUIStore.setState({ ribbonTab: "results" });
+    expect(useTourStore.getState().doneIn?.fresh).toBeUndefined();
+    // the user adds a part: Build; picks the case again: Choose tests; runs it: Run
+    useProjectStore.setState({ project: { ...example, systems: [{ ...example.systems[0], elements: [el("a"), task, el("b")] }] } } as never);
+    expect(useTourStore.getState().doneIn?.fresh).toEqual({ build: true });
+    useProjectStore.setState({ activeCaseId: null } as never);
+    useProjectStore.setState({ activeCaseId: "c" } as never);
+    expect(useTourStore.getState().doneIn?.fresh).toEqual({ build: true, tests: true });
+    useProjectStore.setState({ runs: [{ ...stored, id: "r1", startedAt: Date.now() + 1 }, stored] } as never);
+    expect(useTourStore.getState().doneIn?.fresh).toEqual({ build: true, tests: true, run: true, results: true });
+    useUIStore.setState({ ribbonTab: "home" });
+    stop();
+  });
+
   it("a new empty project shows no step done; the example's stay with the example", () => {
     useTourStore.setState({ doneIn: {}, hidden: false });
     useProjectStore.setState({ project: { ...model(el("a")), id: "example" }, dataChecks: [], runs: [], activeCaseId: null } as never);
     const stop = watchSteps();
-    // the example has parts and no errors: Build is done there
-    expect(useTourStore.getState().doneIn?.example).toEqual({ build: true });
+    // the example has parts and no errors, but the user built none of it
+    expect(useTourStore.getState().doneIn?.example).toBeUndefined();
+    tick("build");
     tick("run");
     // a new empty project: nothing done, Build with 0 parts not either
     useProjectStore.setState({ project: { ...model(), id: "new" }, dataChecks: [] } as never);
@@ -74,7 +101,7 @@ describe("the step bar follows the open project", () => {
     const stop = watchSteps();
     tick("values");
     useProjectStore.setState({ project: { ...p, id: "saved-as" } } as never);
-    expect(useTourStore.getState().doneIn?.["saved-as"]).toEqual({ build: true, values: true });
+    expect(useTourStore.getState().doneIn?.["saved-as"]).toEqual({ values: true });
     stop();
   });
 });

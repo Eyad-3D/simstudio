@@ -17,8 +17,18 @@ def test_electrical_two_terminal_roles_and_implicit_return():
     assert "mot" in hv[0].motors, "motor draws on the bus via its positive terminal"
     assert "batt" in model.floating_returns and "mot" in model.floating_returns
     checks = validate_project(proj)
-    assert any("implicit ground return" in c.text for c in checks if c.level == "info")
+    assert any("returns through ground" in c.text for c in checks if c.level == "info")
     assert not [c for c in checks if c.level == "error"]
+
+
+def test_a_part_left_out_is_not_said_to_return_through_ground():
+    """App pass 2, message 14: a Power Consumer just added, wired to nothing,
+    was said to be left out and, beside it, to use a ground return."""
+    proj = bev_axle()
+    proj.systems[0].elements.append(el("load", "electric.constant_drive", "Power Consumer"))
+    said = [c.text for c in validate_project(proj) if c.elementId == "load"]
+    assert any("leaves it out" in t for t in said), said
+    assert not any("ground" in t for t in said), said
 
 
 def test_explicit_return_rail_clears_floating_and_solves():
@@ -33,7 +43,7 @@ def test_explicit_return_rail_clears_floating_and_solves():
     assert "mot" not in model.floating_returns
     result = simulate(proj, "case")
     assert result.status in ("success", "warning"), [m.text for m in result.messages]
-    assert not any("implicit ground return" in m.text for m in result.messages)
+    assert not any("returns through ground" in m.text for m in result.messages)
 
 
 def _ice_car(profile="0:0; 5:60; 60:60", tank_kg=45.0, gear_script=None):

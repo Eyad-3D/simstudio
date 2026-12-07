@@ -82,9 +82,9 @@ const TABS: { id: RibbonTab; label: string }[] = [
 
 function RibbonGroup({ label, children }: { label: string; children: React.ReactNode }) {
   return (
-    <div className="flex flex-col border-r border-[color:var(--ss-border)] px-2 last:border-r-0">
+    <div data-ribbon-group className="flex flex-col border-r border-[color:var(--ss-border)] px-2 last:border-r-0">
       <div className="flex flex-1 items-center gap-1">{children}</div>
-      <div className="pb-0.5 text-center text-meta leading-3 text-[color:var(--ss-text-dim)]">
+      <div data-ribbon-caption className="pb-0.5 text-center text-meta leading-3 text-[color:var(--ss-text-dim)]">
         {label}
       </div>
     </div>
@@ -162,7 +162,7 @@ function PanelsButton() {
         <div
           role="menu"
           aria-label="Panels"
-          className="absolute left-0 top-[54px] z-50 w-[220px] rounded border border-[color:var(--ss-border)] bg-[color:var(--ss-panel)] py-1 shadow-lg"
+          className="absolute left-0 top-[54px] z-[100] w-[220px] rounded border border-[color:var(--ss-border)] bg-[color:var(--ss-panel)] py-1 shadow-lg"
         >
           {PANEL_LIST.map((p) => (
             <button
@@ -284,7 +284,7 @@ function OpenProjectButton() {
         <div
           role="menu"
           aria-label="Open project"
-          className="absolute left-0 top-[54px] z-50 max-h-[60vh] w-[400px] overflow-auto rounded border border-[color:var(--ss-border)] bg-[color:var(--ss-panel)] py-1 shadow-lg"
+          className="absolute left-0 top-[54px] z-[100] max-h-[60vh] w-[400px] overflow-auto rounded border border-[color:var(--ss-border)] bg-[color:var(--ss-panel)] py-1 shadow-lg"
         >
           {desktop() && (
             <button
@@ -485,7 +485,10 @@ function SimulationsTab() {
   return (
     <>
       <RibbonGroup label="Cases">
-        <div className="flex flex-col justify-center gap-1 py-1">
+        {/* two rows within the band's 72 px with the caption under them: with
+            27 px rows, 4 px apart and 4 px above and below, the caption fell
+            below the band, half under the First steps bar */}
+        <div className="flex flex-col justify-center gap-0.5">
           <div className="flex items-center gap-1">
             <select
               className="ss-input w-[150px]"
@@ -530,7 +533,7 @@ function SimulationsTab() {
                 : "—"}
             </span>
             <button
-              className="ss-toolbtn border border-[color:var(--ss-border)] px-1.5 text-meta"
+              className="ss-toolbtn min-h-[22px] border border-[color:var(--ss-border)] px-1.5 py-0 text-meta"
               title="Edit duration, step, decimation and pacing in the Cases & Parameters panel"
               onClick={() => useUIStore.getState().focusPanel("cases")}
             >
@@ -837,7 +840,7 @@ function RestoreVersionButton() {
         <div
           role="menu"
           aria-label="Earlier versions"
-          className="absolute left-0 top-[54px] z-50 max-h-[60vh] w-[320px] overflow-auto rounded border border-[color:var(--ss-border)] bg-[color:var(--ss-panel)] py-1 shadow-lg"
+          className="absolute left-0 top-[54px] z-[100] max-h-[60vh] w-[320px] overflow-auto rounded border border-[color:var(--ss-border)] bg-[color:var(--ss-panel)] py-1 shadow-lg"
         >
           <div className="px-3 pb-1 pt-0.5 text-meta font-semibold uppercase tracking-wide text-[color:var(--ss-text-dim)]">
             Earlier versions, newest first
@@ -1050,7 +1053,7 @@ function AttachmentsButton() {
         <div
           role="menu"
           aria-label="Attached files"
-          className="absolute left-0 top-[54px] z-50 max-h-[60vh] w-[360px] overflow-auto rounded border border-[color:var(--ss-border)] bg-[color:var(--ss-panel)] py-1 shadow-lg"
+          className="absolute left-0 top-[54px] z-[100] max-h-[60vh] w-[360px] overflow-auto rounded border border-[color:var(--ss-border)] bg-[color:var(--ss-panel)] py-1 shadow-lg"
         >
           <MenuHeading>Attached files</MenuHeading>
           {listed.length === 0 && (
@@ -1268,7 +1271,10 @@ export function Ribbon() {
       </div>
       {/* the Start page has no commands of its own: no band */}
       {tab !== "start" && (
-        <div className="flex h-[72px] items-stretch border-t border-[color:var(--ss-border)] bg-[color:var(--ss-panel)] px-1">
+        <div
+          data-ribbon-band
+          className="flex h-[72px] items-stretch border-t border-[color:var(--ss-border)] bg-[color:var(--ss-panel)] px-1"
+        >
           {tab === "home" && <HomeTab />}
           {tab === "simulations" && <SimulationsTab />}
           {tab === "results" && <ResultsTab />}

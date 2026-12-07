@@ -8,7 +8,7 @@ import libraryJson from "../../data/componentLibrary.json";
 import { useProjectStore } from "../../store/projectStore";
 import type { ComponentDef, PortDef, Project } from "../../types";
 import { AddPartBox } from "./AddPartBox";
-import { freeSpot, partSpot, partsFor, portsJoin, wirePort } from "./addPart";
+import { NAME_H, NAME_W, freeSpot, partSpot, partsFor, portsJoin, wirePort, withName } from "./addPart";
 import { canvasAction } from "./canvasKeys";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -86,6 +86,24 @@ describe("where the part goes", () => {
     expect(spot).toEqual({ x: at.x + size.w + gap, y: at.y });
     // a free spot stays where it was asked for
     expect(freeSpot({ x: 600, y: 400 }, size, [brake, name], gap)).toEqual({ x: 600, y: 400 });
+  });
+  it("nor on a part's name, which hangs under its box and past a small part's sides", () => {
+    // app pass 2, defect 16: Power Consumer 2 just right of Node FR's box, on its name
+    const node = { x: 700, y: 480, w: 40, h: 24 };
+    const named = withName(node);
+    expect(named).toEqual({ x: 700 - (NAME_W - 40) / 2, y: 480, w: NAME_W, h: 24 + NAME_H });
+    const gap = 44;
+    const pad = (b: { x: number; y: number; w: number; h: number }) => ({
+      x: b.x - gap / 2,
+      y: b.y - gap / 2,
+      w: b.w + gap,
+      h: b.h + gap,
+    });
+    const at = { x: 762, y: 478 };
+    expect(freeSpot(at, { w: 92, h: 78 }, [pad(node)], gap)).toEqual(at); // the box alone: "free"
+    expect(freeSpot(at, { w: 92, h: 78 }, [pad(named)], gap)).not.toEqual(at);
+    // a part wider than a name keeps its own width
+    expect(withName({ x: 0, y: 0, w: 200, h: 54 })).toEqual({ x: 0, y: 0, w: 200, h: 54 + NAME_H });
   });
   it("Shift+A opens the box; A alone and Ctrl+Shift+A do nothing", () => {
     const k = (key: string, shiftKey = false, ctrlKey = false) => canvasAction({ key, shiftKey, ctrlKey, metaKey: false, altKey: false });

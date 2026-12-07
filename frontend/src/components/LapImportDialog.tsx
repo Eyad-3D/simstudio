@@ -172,6 +172,12 @@ export function LapImportDialog({ onClose }: { onClose: () => void }) {
                   </select>
                 </label>
               ))}
+              {result.problem && (
+                <p role="alert" className="text-meta text-[color:var(--ss-err)]">
+                  {result.problem}
+                </p>
+              )}
+              {!result.problem && <>
               <label className={row}>
                 Speed unit
                 <select
@@ -250,6 +256,7 @@ export function LapImportDialog({ onClose }: { onClose: () => void }) {
                 Case name
                 <input className="ss-input w-[220px]" value={name} onChange={(e) => setName(e.target.value)} />
               </label>
+              </>}
             </>
           )}
           {error && (
@@ -264,9 +271,9 @@ export function LapImportDialog({ onClose }: { onClose: () => void }) {
           </button>
           <button
             className="ss-toolbtn border border-[color:var(--ss-border)] disabled:opacity-40"
-            disabled={!result || !file}
+            disabled={!result || !file || !!result.problem}
             onClick={() => {
-              if (!result || !file) return;
+              if (!result || !file || result.problem) return;
               addImportedLap(result, name.trim() || file.name, file.hash);
               onClose();
             }}

@@ -2,7 +2,7 @@
 // added from the keyboard, and each drag has a pointer alternative
 // (double-click, or click the part and then the diagram).
 import { expect, test, type Page } from "@playwright/test";
-import { dockTab, newProject, nodeLayout, openApp, openExample } from "./ui-helpers";
+import { coversAPart, dockTab, newProject, nodeLayout, openApp, openExample } from "./ui-helpers";
 
 test.use({ viewport: { width: 1600, height: 1000 } });
 
@@ -54,6 +54,44 @@ test("UX-01: every library part can be added with the keyboard alone", async ({ 
   expect(added).toHaveLength(library.length);
   expect((await nodeLayout(page)).overlaps, "overlapping parts").toBe(0);
   await expect(page.locator("[aria-live=polite]", { hasText: /^Added / })).toHaveCount(1);
+});
+
+// App pass 2, defect 15: the empty diagram's "Add a part" puts the cursor in
+// the search, where Enter and the Down arrow did nothing
+test("UX-01: Add a part, a few letters and Enter adds the first part found; Down, Enter too", async ({ page }) => {
+  await openApp(page);
+  await newProject(page);
+  // the empty diagram's card in the app's words (app pass 2: "Double-click a
+  // node", "(same domain only)")
+  const card = page.getByText("Build your model").locator("..");
+  await expect(card).toContainText("Double-click a part to set its values");
+  await expect(card).not.toContainText(/\bnode\b|domain/);
+  await page.getByRole("button", { name: "Add a part" }).click();
+  const search = page.getByPlaceholder("Search components…");
+  await expect(search).toBeFocused();
+  await search.fill("vehi");
+  await page.keyboard.press("Enter");
+  await expect(nodes(page)).toHaveCount(1);
+  await expect(page.locator(".react-flow__node.selected")).toContainText("Vehicle");
+  await search.fill("brake");
+  await search.press("ArrowDown");
+  await expect(row(page, "mech.brake")).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(nodes(page)).toHaveCount(2);
+  await expect(page.locator(".react-flow__node.selected")).toContainText("Brake");
+});
+
+// App pass 2, defect 16: added by a click and Enter, Power Consumer 2 landed
+// on Node FR's name and its wire
+test("UX-01: a part added with Enter covers no other part or name", async ({ page }) => {
+  await openApp(page);
+  const before = await nodes(page).count();
+  const consumer = page.locator("[data-component-id]", { hasText: "Power Consumer" }).first();
+  await consumer.click();
+  await page.keyboard.press("Enter");
+  await expect(nodes(page)).toHaveCount(before + 1);
+  await expect(page.locator(".react-flow__node.selected")).toContainText("Power Consumer 2");
+  expect(await coversAPart(page, "Power Consumer 2")).toBe(false);
 });
 
 test("UX-01: search matches descriptions and other names, at word starts", async ({ page }) => {
