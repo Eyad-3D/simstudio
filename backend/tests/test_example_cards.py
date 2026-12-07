@@ -49,6 +49,26 @@ def test_each_case_lands_within_its_expected_values(project_id, case_id):
 
 
 @pytest.mark.parametrize("project_id", EXAMPLES)
+def test_the_cards_consumption_figures_are_the_stored_results_rounded(project_id):
+    """A figure such as "23.8 kWh/100 km" in the example's description or
+    card is typed by hand: it must be one of the stored runs' consumption
+    figures, rounded as written (the Start card said 23.7 for 23.763). A
+    difference ("adds about 4.8 kWh/100 km") and another source's figure
+    in brackets ("EPA city test: 2.91 l/100 km") are not a run's."""
+    project = load_example(project_id)
+    text = " ".join([project.description or "", *(project.card.narrative if project.card else [])])
+    stored = [s["value"] for rec in reference_results.load(project_id)["cases"].values()
+              for s in rec["summary"] if "onsumption" in s["label"]]
+    for m in re.finditer(r"(?<![\d.–])(\d+)\.(\d+) (?:kWh|l)/100 km", text):
+        before = text[:m.start()]
+        if "adds" in before[-14:] or before.count("(") > before.count(")"):
+            continue
+        figure, places = float(m[0].split()[0]), len(m[2])
+        assert any(round(v, places) == figure for v in stored), (
+            project_id, m[0], sorted(round(v, places) for v in stored))
+
+
+@pytest.mark.parametrize("project_id", EXAMPLES)
 def test_the_stored_results_are_explained_in_the_changelog(project_id):
     data = reference_results.load(project_id)
     assert data is not None, "run tests/update_stored.py --reason '...'"

@@ -495,6 +495,32 @@ describe("examples", () => {
     }
   });
 
+  it("every way of opening another project drops the runs' values the diagram showed", async () => {
+    await start();
+    api.fetchExample.mockResolvedValue(example());
+    for (const other of [
+      () => store().newProject(),
+      () => store().importProject(JSON.stringify(fixture({ id: "imported" }))),
+      () => store().openAsCopy(fixture(), "Copy", "Opened a copy."),
+      () => store().openNewProject(fixture({ id: "made" }), "Made."),
+      () => store().openExample("bev-car"),
+      () => store().openProject("fixture"),
+    ]) {
+      useProjectStore.setState({
+        liveValues: { "el-bat:soc": 88.8 },
+        liveT: 600,
+        livePct: 100,
+        studies: [{ id: "s", startedAt: 1, caseId: "case-1", caseName: "C", factors: [], kpis: [], points: [] }],
+      });
+      api.fetchProject.mockResolvedValueOnce(fixture());
+      await other();
+      const s = store();
+      expect(s.liveValues).toEqual({});
+      expect(s.livePct).toBe(0);
+      expect(s.studies).toEqual([]);
+    }
+  });
+
   it("hides an example from the Open menu and restores the hidden ones", async () => {
     await start();
     api.hideExample.mockResolvedValue({ hidden: "bev-car" });
@@ -2541,9 +2567,12 @@ describe("the end of a run or sweep (UX-21, STU-16, STU-17)", () => {
     engineEnds("cancelled");
     await store().run();
     expect(store().finishNotice).toMatchObject({ level: "warning", text: "'Case 1' stopped at t = 7 s.", show: "results" });
+    // the log says the same, in words, with what is in Results
+    expect(messages().at(-1)).toMatch(/^info: 'Case 1' stopped at t = 7 s: \d+ channels? in Results\.$/);
     engineEnds("warning");
     await store().run();
     expect(store().finishNotice).toMatchObject({ level: "warning", text: "'Case 1' finished with warnings." });
+    expect(messages().at(-1)).toMatch(/^warning: 'Case 1' finished with warnings: \d+ channels? in Results\.$/);
     engineEnds("failed");
     useUIStore.getState().setRibbonTab("results");
     await store().run();
@@ -2605,6 +2634,29 @@ describe("the end of a run or sweep (UX-21, STU-16, STU-17)", () => {
     api.fetchProject.mockResolvedValueOnce(fixture({ id: "other", name: "Other" }));
     await store().openProject("other");
     expect(store().finishNotice).toBeNull();
+  });
+
+  it("a success notice closes itself after 8 s; a failure stays, until another project, also of the same id", async () => {
+    vi.useFakeTimers();
+    const { SUCCESS_NOTICE_MS } = await import("./projectStore");
+    await start();
+    useUIStore.getState().setRibbonTab("home");
+    engineFinishesRuns();
+    await store().run();
+    expect(store().finishNotice?.level).toBe("info");
+    vi.advanceTimersByTime(SUCCESS_NOTICE_MS - 100);
+    expect(store().finishNotice).not.toBeNull();
+    vi.advanceTimersByTime(200);
+    expect(store().finishNotice).toBeNull();
+
+    engineEnds("failed");
+    await store().run();
+    vi.advanceTimersByTime(10 * SUCCESS_NOTICE_MS);
+    expect(store().finishNotice?.level).toBe("error");
+    // the same project imported again (its file's id): the notice was the run's before
+    await store().importProject(JSON.stringify(store().project));
+    expect(store().finishNotice).toBeNull();
+    vi.useRealTimers();
   });
 
   it("a sweep shows its progress, stays on the page and offers its results and its study's charts", async () => {

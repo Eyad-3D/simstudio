@@ -12,6 +12,8 @@ export interface RunRow {
   /** "running" while it runs */
   status: SimRun["status"];
   incomplete?: string;
+  /** made in quick mode (known for a run in memory) */
+  quick?: boolean;
   name?: string;
   sweepParam?: string;
   sweepValue?: number;
@@ -21,15 +23,20 @@ export interface RunRow {
   loaded: boolean;
 }
 
+/** A run made in the case's quick mode: totals only, no energy report or
+ *  duty table. */
+export const isQuickRun = (r: Pick<SimRun, "snapshot"> | null | undefined) => r?.snapshot?.case.mode === "quick";
+
 /** The rows: every run in memory, then every stored run that is not, newest first. */
 export function runRows(runs: SimRun[], index: StoredRunInfo[]): RunRow[] {
   const inMemory = new Set(runs.map((r) => r.id));
-  const row = (r: SimRun | StoredRunInfo, summary: SummaryValue[], loaded: boolean): RunRow => ({
+  const row = (r: SimRun | StoredRunInfo, summary: SummaryValue[], loaded: boolean, quick = false): RunRow => ({
     id: r.id,
     caseName: r.caseName,
     startedAt: r.startedAt,
     status: r.status,
     incomplete: r.incomplete,
+    ...(quick ? { quick } : {}),
     name: r.name,
     sweepParam: r.sweepParam,
     sweepValue: r.sweepValue,
@@ -38,7 +45,7 @@ export function runRows(runs: SimRun[], index: StoredRunInfo[]): RunRow[] {
     loaded,
   });
   return [
-    ...runs.map((r) => row(r, r.result.summary, true)),
+    ...runs.map((r) => row(r, r.result.summary, true, isQuickRun(r))),
     ...index.filter((e) => !inMemory.has(e.id)).map((e) => row(e, e.summary, false)),
   ].sort((a, b) => b.startedAt - a.startedAt);
 }
@@ -65,12 +72,21 @@ export type Sort = { key: SortKey; desc: boolean };
 
 /** The outcome as the table writes it. */
 export const statusText = (r: RunRow) =>
-  r.status === "running" ? "running" : r.incomplete ? "incomplete" : r.status === "success" ? "success" : r.status;
+  r.status === "running"
+    ? "running"
+    : r.incomplete
+      ? "incomplete"
+      : r.status === "success"
+        ? r.quick
+          ? "success · quick"
+          : "success"
+        : r.status;
 
 /** Every status cell text, and the colour it is drawn in; contrast.test.ts
  *  checks each on the table's rows (plain, hovered, shown). */
 export const STATUS_COLOR: Record<string, string> = {
   success: "var(--ss-text-dim)",
+  "success · quick": "var(--ss-text-dim)",
   "reading…": "var(--ss-text-dim)",
   running: "var(--ss-text-dim)",
   incomplete: "var(--ss-warn)",

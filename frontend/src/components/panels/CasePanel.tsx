@@ -165,7 +165,13 @@ function ValueEditor({
   );
 }
 
+// the forms (sweep, override) start afresh with each project opened, so no
+// box keeps the numbers of the project open before
 export function CasePanel() {
+  return <CaseForms key={useProjectStore((s) => s.project?.id ?? "")} />;
+}
+
+function CaseForms() {
   const project = useProjectStore((s) => s.project);
   const libraryById = useProjectStore((s) => s.libraryById);
   const activeCaseId = useProjectStore((s) => s.activeCaseId);
@@ -472,7 +478,10 @@ export function CasePanel() {
             Energy report
             <input
               type="checkbox"
-              checked={activeCase.energyReport ?? true}
+              // a quick run keeps no energy report, ticked or not
+              disabled={activeCase.mode === "quick"}
+              title={activeCase.mode === "quick" ? "A quick run keeps no energy report: set Run mode to Full for one." : undefined}
+              checked={(activeCase.energyReport ?? true) && activeCase.mode !== "quick"}
               onChange={(e) => setCaseField(activeCase.id, { energyReport: e.target.checked })}
             />
           </label>

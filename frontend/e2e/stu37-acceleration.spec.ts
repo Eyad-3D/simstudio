@@ -21,7 +21,7 @@ test("STU-37: one click gives the 75 m time and the speed at the line within 5 s
   await expect(headlineTile(page, "Speed at 75 m")).toBeVisible();
 
   await expect(headlineTile(page, "Time to 75 m")).toContainText("pass");
-  await expect(page.getByTitle(/results are estimates/).filter({ hasText: /^estimates$/ })).toBeVisible();
+  await expect(page.getByTitle(/results are estimates/).filter({ hasText: /^Estimates$/ })).toBeVisible();
   await openSummary(page);
   await expect(page.getByRole("row", { name: /^Time to 75 m/ })).toContainText("pass");
   await expect(page.getByText("Summary value · estimate")).toBeVisible();

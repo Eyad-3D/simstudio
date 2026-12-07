@@ -52,9 +52,9 @@ import {
 import { csvBlob } from "./csv";
 import { MeasurePanel, cursorsIn, measurePlugin } from "./Measure";
 import { Plot, axisStyle, syncX, type PlotHandle, type PlotOptions } from "./Plot";
-import { RunChanges, RunInfo, runLabel, runShort, runTime } from "./RunInfo";
+import { RunChanges, RunInfo, runAmong, runLabel, runShort, runTime } from "./RunInfo";
 import { RunsTable } from "./RunsTable";
-import { isShipped, ranText, runRows, type RunRow } from "./runRows";
+import { isQuickRun, isShipped, ranText, runRows, type RunRow } from "./runRows";
 import { DiffStrip, type DiffLook } from "./DiffStrip";
 import { DutyView } from "./DutyView";
 import { EnergyView } from "./EnergyView";
@@ -62,7 +62,7 @@ import { LimitLegend, limitsPlugin } from "./LimitBand";
 import { StaleBanner } from "./StaleBanner";
 import { useReportsStore } from "../../store/reportsStore";
 import { runFileStem } from "../../reports";
-import { ReferenceList } from "./ExpectedValues";
+import { ReferenceList, unjudgedWhy } from "./ExpectedValues";
 import { StudyView } from "./StudyView";
 import { formatNumber, signedNumber } from "../../format";
 
@@ -466,7 +466,7 @@ export function ResultsPanel() {
                 ? [5, 3]
                 : undefined,
           faint,
-          legend: faint ? `baseline · ${chLabel}` : multiRun ? `${runShort(r)} · ${chLabel}` : chLabel,
+          legend: faint ? `baseline · ${chLabel}` : multiRun ? `${runAmong(r, plotRuns)} · ${chLabel}` : chLabel,
           channel: c,
           run: r,
         });
@@ -926,9 +926,9 @@ export function ResultsPanel() {
   // then the other overlaid runs
   const columns = activeRun
     ? [
-        { run: activeRun, head: multiRun ? runShort(activeRun) : baseline ? "This run" : "Value" },
+        { run: activeRun, head: multiRun ? runAmong(activeRun, plotRuns) : baseline ? "This run" : "Value" },
         ...(baseline ? [{ run: baseline, head: "Baseline" }] : []),
-        ...overlayRuns.filter((r) => r !== baseline).map((r) => ({ run: r, head: runShort(r) })),
+        ...overlayRuns.filter((r) => r !== baseline).map((r) => ({ run: r, head: runAmong(r, plotRuns) })),
       ]
     : [];
 
@@ -1120,7 +1120,9 @@ export function ResultsPanel() {
                     ? "running…"
                     : activeRun?.incomplete
                       ? `incomplete (${activeRun.incomplete})`
-                      : result.status}
+                      : result.status === "success" && isQuickRun(activeRun)
+                        ? "success · quick"
+                        : result.status}
                 </b>
               </>
             )}
@@ -1185,14 +1187,20 @@ export function ResultsPanel() {
                     ...((e.target.value === "distance") !== (xAxis.kind === "distance") ? { zoom: undefined } : {}),
                   })
                 }
-                title="Plot against time or the distance driven"
+                // (a box as wide as its longest option: the reason Distance is
+                // off goes in the tooltip, so the toolbar keeps its layout)
+                title={
+                  canDistance
+                    ? "Plot against time or the distance driven"
+                    : "Plot against time. Distance is off: a run drawn has no distance driven."
+                }
               >
                 <option value="auto">Time · auto</option>
                 <option value="s">Time [s]</option>
                 <option value="min">Time [min]</option>
                 <option value="h">Time [h]</option>
-                <option value="distance" disabled={!canDistance}>
-                  {canDistance ? "Distance" : "Distance (a run drawn has no distance driven)"}
+                <option value="distance" disabled={!canDistance} title={canDistance ? undefined : "A run drawn has no distance driven"}>
+                  Distance
                 </option>
               </select>
             )}
@@ -1377,6 +1385,12 @@ export function ResultsPanel() {
         {/* the run's headline numbers, each with its marks, in view at once */}
         {headline.length > 0 && !figures && (
           <div className="flex shrink-0 items-center gap-1 border-b border-[color:var(--ss-border)] p-1">
+            {/* (the row's label, before the cards it is about) */}
+            {estimate && (
+              <span className="shrink-0 px-1 text-meta text-[color:var(--ss-text-dim)]" title={ESTIMATE}>
+                Estimates
+              </span>
+            )}
             <dl aria-label="Headline results" className="m-0 flex min-w-0 flex-1 flex-wrap gap-1">
               {headline.map((s, i) => {
                 const ch = baseline && changeOf(s, baseline.result.summary.find((b) => sameFigure(b, s)));
@@ -1400,7 +1414,8 @@ export function ResultsPanel() {
                               : `${ch.diff} (${ch.pct}) against the baseline, ${runTitle(baseline)}`
                           }
                         >
-                          {ch.noise ? "~ 0" : `${ch.diff} (${ch.pct})`} vs baseline
+                          {/* (the share fits a 128 px card; the tooltip gives both) */}
+                          {ch.noise ? "~ 0" : ch.pct === "—" ? ch.diff : ch.pct} vs baseline
                         </div>
                       )}
                     </dd>
@@ -1408,18 +1423,13 @@ export function ResultsPanel() {
                 );
               })}
             </dl>
-            {estimate && (
-              <span className="shrink-0 px-1 text-meta text-[color:var(--ss-text-dim)]" title={ESTIMATE}>
-                estimates
-              </span>
-            )}
           </div>
         )}
 
         {/* expected values and hand calculations (VAL-35) */}
         {result?.references && result.references.length > 0 && !figures && view !== "energy" && view !== "duty" && (
           <div className="max-h-[96px] shrink-0 overflow-y-auto border-b border-[color:var(--ss-border)] px-2 py-0.5">
-            <ReferenceList checks={result.references} compact />
+            <ReferenceList checks={result.references} compact unjudged={unjudgedWhy(activeRun)} />
           </div>
         )}
 

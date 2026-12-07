@@ -107,6 +107,23 @@ function splitStudies(project: LegacyProject): { project: Project; studies: Stud
  *  runs), not a file outside the projects folder, not read-only. */
 const NO_FILE = { studies: [] as Study[], filePath: null, readOnly: null };
 
+/** Nothing of another project's runs: its runs and studies, the run shown,
+ *  the last values its run put on the diagram's parts, and the notice of
+ *  how its last run ended (an imported project may keep the same id). */
+const NO_RUNS = {
+  runs: [] as SimRun[],
+  storedRunCount: 0,
+  runIndex: [] as StoredRunInfo[],
+  runsLoading: false,
+  activeRunId: null,
+  overlayRunIds: [] as string[],
+  studies: [] as Study[],
+  liveValues: {} as Record<string, number>,
+  liveT: 0,
+  livePct: 0,
+  finishNotice: null,
+};
+
 // Saves run one after another, so a second Save starts from the revision the
 // first one returned instead of looking like a conflict with it.
 let saveQueue: Promise<void> = Promise.resolve();
@@ -301,6 +318,9 @@ export interface FinishNotice {
   studyId?: string;
 }
 let noticeSeq = 0;
+/** How long a run's success notice stays, ms: the result is in Results
+ *  and the line in Messages. */
+export const SUCCESS_NOTICE_MS = 8000;
 
 /** An AI agent's change to the open project's file, for its notice. */
 export interface AgentChange {
@@ -1039,15 +1059,10 @@ export const useProjectStore = create<ProjectState>((set, get) => {
       exampleId: null,
       activeSystemId: project.systems.find((s) => s.parentId === null)?.id ?? project.systems[0]?.id,
       activeCaseId: project.cases[0]?.id ?? null,
-      activeRunId: null,
-      overlayRunIds: [],
       selectedElementId: null,
       past: [],
       future: [],
-      runs: [],
-      storedRunCount: 0,
-      runIndex: [],
-      runsLoading: false,
+      ...NO_RUNS,
       ...NO_FILE,
       readOnly,
       dataChecks: null,
@@ -1318,7 +1333,14 @@ export const useProjectStore = create<ProjectState>((set, get) => {
     if (notice.show === "results" && ui.ribbonTab === "results") return;
     // (the page first: arriving on Results puts a notice of results away)
     if (notice.show === "results" && ui.resultsAfterRun) ui.setRibbonTab("results");
-    set({ finishNotice: { ...notice, seq: ++noticeSeq } });
+    const seq = ++noticeSeq;
+    set({ finishNotice: { ...notice, seq } });
+    // a success says itself and goes; anything else stays until closed, the
+    // next run or another project
+    if (notice.level === "info")
+      setTimeout(() => {
+        if (get().finishNotice?.seq === seq) set({ finishNotice: null });
+      }, SUCCESS_NOTICE_MS);
   }
 
   /** A sweep's or study's progress as its points end (STU-17). */
@@ -2096,15 +2118,10 @@ export const useProjectStore = create<ProjectState>((set, get) => {
         exampleId: null,
         activeSystemId: rootId,
         activeCaseId: caseId,
-        activeRunId: null,
-        overlayRunIds: [],
         selectedElementId: null,
         past: [],
         future: [],
-        runs: [],
-        storedRunCount: 0,
-        runIndex: [],
-        runsLoading: false,
+        ...NO_RUNS,
         ...NO_FILE,
         dataChecks: null,
         checksError: null, refused: null,
@@ -2128,15 +2145,10 @@ export const useProjectStore = create<ProjectState>((set, get) => {
           exampleId: null,
           activeSystemId: project.systems.find((s) => s.parentId === null)?.id ?? project.systems[0]?.id,
           activeCaseId: project.cases[0]?.id ?? null,
-          activeRunId: null,
-          overlayRunIds: [],
           selectedElementId: null,
           past: [],
           future: [],
-          runs: [],
-          storedRunCount: 0,
-          runIndex: [],
-          runsLoading: false,
+          ...NO_RUNS,
           ...NO_FILE,
           dataChecks: null,
           checksError: null, refused: null,
@@ -2168,15 +2180,10 @@ export const useProjectStore = create<ProjectState>((set, get) => {
         exampleId: null,
         activeSystemId: rootSystemOf(project).id,
         activeCaseId: project.cases[0]?.id ?? null,
-        activeRunId: null,
-        overlayRunIds: [],
         selectedElementId: null,
         past: [],
         future: [],
-        runs: [],
-        storedRunCount: 0,
-        runIndex: [],
-        runsLoading: false,
+        ...NO_RUNS,
         dataChecks: null,
         checksError: null, refused: null,
         dirty: true,
@@ -2200,15 +2207,10 @@ export const useProjectStore = create<ProjectState>((set, get) => {
         exampleId: id,
         activeSystemId: rootSystemOf(project).id,
         activeCaseId: project.cases[0]?.id ?? null,
-        activeRunId: null,
-        overlayRunIds: [],
         selectedElementId: null,
         past: [],
         future: [],
-        runs: [],
-        storedRunCount: 0,
-        runIndex: [],
-        runsLoading: false,
+        ...NO_RUNS,
         ...NO_FILE,
         dataChecks: null,
         checksError: null, refused: null,
@@ -2379,7 +2381,7 @@ export const useProjectStore = create<ProjectState>((set, get) => {
           readOnly: null,
           exampleId: null,
           dirty: s.project !== project,
-          ...(sameProject ? {} : { runs: [], storedRunCount: 0, runIndex: [], studies: [], activeRunId: null, overlayRunIds: [] }),
+          ...(sameProject ? {} : NO_RUNS),
         }));
         if (trustedProject === project.id) trustedProject = picked.id;
         log(
@@ -2573,15 +2575,10 @@ export const useProjectStore = create<ProjectState>((set, get) => {
         exampleId: null,
         activeSystemId: rootSystemOf(project).id,
         activeCaseId: project.cases[0]?.id ?? null,
-        activeRunId: null,
-        overlayRunIds: [],
         selectedElementId: null,
         past: [],
         future: [],
-        runs: [],
-        storedRunCount: 0,
-        runIndex: [],
-        runsLoading: false,
+        ...NO_RUNS,
         ...NO_FILE,
         dataChecks: null,
         checksError: null, refused: null,
@@ -2775,11 +2772,12 @@ export const useProjectStore = create<ProjectState>((set, get) => {
           log("error", said ? `'${name}' failed.` : `'${name}' failed; the engine gave no reason.`, false);
           tell({ level: "error", text: `'${name}' failed: see Messages.`, show: "messages" });
         } else {
+          const stopped = incompleteReason(result);
+          const ended = stopped ?? (result.status === "warning" ? "finished with warnings" : "finished");
           log(
             result.status === "warning" ? "warning" : "info",
-            `Simulation finished with status '${result.status}'. ${countOf(result.channels.length, "channel")} available in Results.`,
+            `'${name}' ${ended}: ${countOf(result.channels.length, "channel")} in Results.`,
           );
-          const stopped = incompleteReason(result);
           tell(
             stopped
               ? { level: "warning", text: `'${name}' ${stopped}.`, show: "results" }
@@ -2903,7 +2901,7 @@ export const useProjectStore = create<ProjectState>((set, get) => {
       // the points are in Cases & Parameters, on the model's page: shown
       // there when the user is on it (UX-21)
       const ui = useUIStore.getState();
-      if (!failed && ui.ribbonTab !== "results" && ui.ribbonTab !== "start") ui.focusPanel("cases");
+      if (!failed && ui.ribbonTab !== "results" && ui.ribbonTab !== "start") showFsPoints();
       log("info", "Formula Student events run: their points are in Cases & Parameters → Formula Student points.");
       announce(
         failed
@@ -3396,7 +3394,7 @@ export const useProjectStore = create<ProjectState>((set, get) => {
       activeStudy?.cancel();
       if (activeRun) {
         activeRun.cancel();
-        get().log("info", "Stop requested — waiting for the solver to wind down …");
+        get().log("info", "Stopping the run at its next step …");
       }
     },
 
@@ -3720,6 +3718,18 @@ export function openStudyCharts(studyId: string): void {
   ui.setRibbonTab("results");
 }
 
+/** Cases & Parameters at its Formula Student points, which sit far down the
+ *  panel: what the events' notice offers. */
+function showFsPoints(): void {
+  useUIStore.getState().focusPanel("cases");
+  // (a panel brought to the front draws on the next frame)
+  requestAnimationFrame(() =>
+    requestAnimationFrame(() =>
+      document.querySelector("[aria-label='Formula Student points']")?.scrollIntoView?.({ block: "start" }),
+    ),
+  );
+}
+
 /** Do what a finish notice's button offers (UX-21), and put the notice away. */
 export function followNotice(target: "show" | "study"): void {
   const { finishNotice: n, dismissFinishNotice } = useProjectStore.getState();
@@ -3730,14 +3740,11 @@ export function followNotice(target: "show" | "study"): void {
   else if (n.show === "results") ui.setRibbonTab("results");
   else {
     if (ui.ribbonTab === "results" || ui.ribbonTab === "start") ui.setRibbonTab("home");
-    ui.focusPanel(n.show === "cases" ? "cases" : "messages");
+    if (n.show === "cases") showFsPoints();
+    else ui.focusPanel("messages");
   }
 }
 
-// a notice about a run of the project open before has nothing to show here
-useProjectStore.subscribe((s, prev) => {
-  if (s.finishNotice && prev.finishNotice && s.project?.id !== prev.project?.id) useProjectStore.setState({ finishNotice: null });
-});
 // going to the Results page shows what a notice of results offered
 useUIStore.subscribe((s, prev) => {
   if (s.ribbonTab === "results" && prev.ribbonTab !== "results" && useProjectStore.getState().finishNotice?.show === "results")

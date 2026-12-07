@@ -7,6 +7,7 @@ import { countOf, useActiveRun, useProjectStore } from "../../store/projectStore
 import { useReportsStore } from "../../store/reportsStore";
 import { useUIStore } from "../../store/uiStore";
 import { useStaleness } from "../panels/StaleBanner";
+import { isQuickRun } from "../panels/runRows";
 import type { EnergyPart } from "../../types";
 import { fixedNumber, formatNumber } from "../../format";
 
@@ -110,7 +111,11 @@ export function EnergyBars({ top = 48 }: { top?: number }) {
       </div>
       {!e ? (
         <div className="text-[color:var(--ss-text-dim)]">
-          {run ? "The run shown in Results has no energy report: run a case with Energy report ticked." : "Run a case to see where its energy went."}
+          {!run
+            ? "Run a case to see where its energy went."
+            : isQuickRun(run)
+              ? "The run shown in Results is a quick run, which keeps no energy report: run it in Full mode for one."
+              : "The run shown in Results has no energy report: run a case with Energy report ticked."}
         </div>
       ) : (
         <>

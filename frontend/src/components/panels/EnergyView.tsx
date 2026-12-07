@@ -6,6 +6,7 @@ import { downloadText, energyCsv, runFileStem, sankeyLayout, type SankeyNode } f
 import { useProjectStore } from "../../store/projectStore";
 import { useUIStore } from "../../store/uiStore";
 import { fmtPct } from "./chartUtils";
+import { isQuickRun } from "./runRows";
 import type { SimRun } from "../../types";
 import { fixedNumber, formatNumber } from "../../format";
 
@@ -18,9 +19,11 @@ const LABEL_GAP = 13; // px between label baselines
 const kwh = (v: number) =>
   formatNumber(v, undefined, { maximumFractionDigits: v >= 10 ? 2 : 3, minimumFractionDigits: 0 });
 const pct = (v: number, total: number) => (total > 0 ? `${fixedNumber((100 * v) / total, 1)} %` : "");
-// a small energy (the residual) with two significant digits, not as "-0"
-const kwhSmall = (v: number) =>
-  Math.abs(v) >= 0.001 || v === 0 ? kwh(v) : formatNumber(v, undefined, { maximumSignificantDigits: 2 });
+// a small energy (the residual): under the table's last digit it is "< 0.001", not "-0.00000059"
+const kwhSmall = (v: number) => (Math.abs(v) >= 0.001 || v === 0 ? kwh(v) : "< 0.001");
+/** The residual in the header: its energy, and its share of the sources' when that shows. */
+export const residualText = (kWh: number, pctOfSources: number) =>
+  `${kwhSmall(kWh)} kWh${Math.abs(pctOfSources) >= 0.001 ? ` (${fmtPct(pctOfSources)} %)` : ""}`;
 /** An export's file name: the run's, then what it holds. */
 const fileOf = (run: SimRun) => runFileStem(run, useProjectStore.getState().project?.name, "energy");
 // what "not accounted for" is, in the header and the table's last row
@@ -59,9 +62,11 @@ export function EnergyView({ run }: { run: SimRun }) {
       <div className="flex h-full min-h-[200px] items-center justify-center px-4 text-center text-body text-[color:var(--ss-text-dim)]">
         {run.status === "running"
           ? "The energy report comes when the run finishes."
-          : off
-            ? "This case's Energy report is off: tick Energy report in the Cases tab and run it again."
-            : "This run has no energy report: it failed, or it was made before LightSim 0.3. Run the case again."}
+          : isQuickRun(run)
+            ? "A quick run keeps no energy report. Set the case's Run mode to Full in the Cases tab and run it again for one."
+            : off
+              ? "This case's Energy report is off: tick Energy report in the Cases tab and run it again."
+              : "This run has no energy report: it failed, or an earlier version made it. Run the case again."}
       </div>
     );
   }
@@ -99,10 +104,7 @@ export function EnergyView({ run }: { run: SimRun }) {
           Sources <b className="font-mono text-[color:var(--ss-text)]">{kwh(total)} kWh</b>
         </span>
         <span className={remainderBig ? "text-[color:var(--ss-warn)]" : ""} title={REMAINDER_HINT}>
-          Not accounted for (energy balance residual){" "}
-          <b className="font-mono">
-            {kwhSmall(e.remainderKWh)} kWh ({fmtPct(e.remainderPct)} %)
-          </b>
+          Not accounted for <b className="font-mono">{residualText(e.remainderKWh, e.remainderPct)}</b>
         </span>
         {e.balanceErrorPct != null && (
           <span title="The summary's Electrical energy balance error: energy no electrical source supplied or took. Above 0.1 % the run's energy figures are marked not valid.">
@@ -237,7 +239,7 @@ export function EnergyView({ run }: { run: SimRun }) {
             ))}
             <tr className="text-[color:var(--ss-text-dim)]">
               <td className="ss-td" title={REMAINDER_HINT}>
-                Not accounted for (energy balance residual)
+                Not accounted for
               </td>
               <td className="ss-td" />
               <td className="ss-td" />
