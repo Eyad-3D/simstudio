@@ -1,7 +1,7 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, expect, test } from "vitest";
-import { confirmDialog } from "../dialog";
+import { confirmDialog, noticeDialog } from "../dialog";
 import { askToAllow } from "../fmu";
 import { useParamWindows, type ParamWindow } from "../paramWindows";
 import { useUIStore } from "../store/uiStore";
@@ -49,4 +49,14 @@ test("a question with no window given goes to the part's window that has the foc
   });
   void confirmDialog({ title: "Here?" });
   expect(useUIStore.getState().dialog?.win).toBe(focused);
+});
+test("a notice (a file that could not be opened) has only OK", async () => {
+  root = createRoot(document.body.appendChild(document.createElement("div")));
+  act(() => root!.render(<DialogHost />));
+  let done = false;
+  act(() => void noticeDialog({ title: "The project was not opened", message: "'car.json' is damaged" }).then(() => (done = true)));
+  const box = document.querySelector('[role="dialog"]')!;
+  expect([...box.querySelectorAll("button")].map((b) => b.textContent)).toEqual(["OK"]);
+  await act(async () => box.querySelector("button")!.click());
+  expect(done).toBe(true);
 });

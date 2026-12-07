@@ -57,7 +57,8 @@ const RESULTS_VIEWS_KEPT = 50;
 /** A request to show the app's styled confirm/prompt modal (replaces the
  *  native window.confirm/prompt). `resolve` settles the caller's promise. */
 export interface DialogRequest {
-  kind: "confirm" | "prompt";
+  /** notice: a message with only OK */
+  kind: "confirm" | "prompt" | "notice";
   title: string;
   message?: string;
   confirmLabel?: string;

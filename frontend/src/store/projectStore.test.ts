@@ -645,13 +645,19 @@ describe("project lifecycle", () => {
     expect(api.saveProject).toHaveBeenCalledWith(expect.objectContaining({ id: s.project!.id }), null);
   });
 
-  it("Import rejects files that are not projects and keeps the current one", async () => {
+  it("Import rejects files that are not projects and keeps the current one, saying why in plain words", async () => {
     await start();
-    await store().importProject("{broken");
-    await store().importProject(JSON.stringify({ name: "no id or systems" }));
+    // a damaged file: where it is damaged, in lines and columns (app pass 2, message 10)
+    const damaged = await store().importProject('{\n  "id": "p",\n  "name": "A\tB"\n}', "car.json");
+    expect(damaged).toBe(
+      "'car.json' is damaged: it stops being a project file at line 3, column 13. Repair it there in a " +
+        "text editor, or open a saved copy.",
+    );
+    const other = await store().importProject(JSON.stringify({ name: "no id or systems" }), "notes.json");
+    expect(other).toBe("'notes.json' is not a LightSim project file: it has no parts or no project id.");
     expect(store().project?.id).toBe("fixture");
     expect(store().dirty).toBe(false);
-    expect(messages().filter((m) => m.startsWith("error: Import failed"))).toHaveLength(2);
+    expect(messages()).toEqual(expect.arrayContaining([`error: ${damaged}`, `error: ${other}`]));
   });
 });
 

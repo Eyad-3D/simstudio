@@ -98,6 +98,20 @@ function fromDisk(stored: api.StoredProject): {
 
 /** A project from before 0.3.0 may carry its studies; they now live with the
  *  runs (PLT-34). Returns the project without them, and them. */
+/** Why a file's text is not readable as a project, in plain words: where
+ *  it is damaged, from the parser's line and column or its position. */
+function damagedWords(name: string, text: string, why: string): string {
+  const lc = /line (\d+) column (\d+)/.exec(why);
+  const pos = /position (\d+)/.exec(why);
+  let at = "";
+  if (lc) at = ` at line ${lc[1]}, column ${lc[2]}`;
+  else if (pos) {
+    const before = text.slice(0, Number(pos[1]));
+    at = ` at line ${before.split("\n").length}, column ${before.length - before.lastIndexOf("\n")}`;
+  }
+  return `'${name}' is damaged: it stops being a project file${at}. Repair it there in a text editor, or open a saved copy.`;
+}
+
 function splitStudies(project: LegacyProject): { project: Project; studies: Study[] } {
   const { studies, ...rest } = project;
   return { project: rest, studies: Array.isArray(studies) ? studies : [] };
@@ -662,9 +676,11 @@ export interface ProjectState {
   exportProject: () => Promise<void>;
   /** Open a project file's JSON as a new, unsaved project (upgraded by the
    *  engine to the current format first). */
-  importProject: (json: string) => Promise<void>;
+  /** Open a project file's text (`name`: the file's, for the words); the
+   *  reason it was not opened, in words, or null */
+  importProject: (json: string, name?: string) => Promise<string | null>;
   /** Open a zip bundle (a project with its attached files). */
-  importBundle: (zip: Blob) => Promise<void>;
+  importBundle: (zip: Blob, name?: string) => Promise<string | null>;
   /** Attach a file to the project (STD-02); resolves with its path, or null. */
   attachFile: (file: File) => Promise<string | null>;
   /** Remove an attached file from the project and its resources folder. */
@@ -2483,17 +2499,17 @@ export const useProjectStore = create<ProjectState>((set, get) => {
       log("info", `Project exported as ${projectFileName(project)}.`);
     },
 
-    importProject: async (json) => {
+    importProject: async (json, name = "The file") => {
       const { log, offline } = get();
+      const fail = (words: string) => (log("error", words), words);
       let raw: api.StoredProject;
       try {
         raw = JSON.parse(json) as api.StoredProject;
-        if (!raw || typeof raw !== "object" || !raw.id || !Array.isArray(raw.systems)) {
-          throw new Error("not a LightSim project file");
-        }
       } catch (e) {
-        log("error", `Import failed: ${(e as Error).message}`);
-        return;
+        return fail(damagedWords(name, json, (e as Error).message));
+      }
+      if (!raw || typeof raw !== "object" || !raw.id || !Array.isArray(raw.systems)) {
+        return fail(`'${name}' is not a LightSim project file: it has no parts or no project id.`);
       }
       // a file saved from the engine's API may carry bookkeeping: drop it
       const { project: parsed } = fromDisk(raw);
@@ -2502,27 +2518,29 @@ export const useProjectStore = create<ProjectState>((set, get) => {
         try {
           reply = await api.upgradeProject(parsed);
         } catch (e) {
-          log("error", `Import failed: ${(e as Error).message}`);
-          return;
+          return fail(`'${name}' could not be opened: ${(e as Error).message}`);
         }
       }
       // offline (no engine): open it as it is; the engine upgrades it on save
       const { project, studies } = reply ? { project: reply.project, studies: reply.studies } : splitStudies(parsed);
       openImported(project, studies, reply?.readOnly ?? null, `Project '${project.name}' imported.`);
       noteFormat(project.name, reply?.upgradedFrom ?? null, reply?.readOnly ?? null);
+      return null;
     },
 
-    importBundle: async (zip) => {
+    importBundle: async (zip, name = "The file") => {
       let reply: api.UpgradeReply;
       try {
         reply = await api.importBundle(zip);
       } catch (e) {
-        get().log("error", `Import failed: ${(e as Error).message}`);
-        return;
+        const words = `'${name}' could not be opened: ${(e as Error).message}`;
+        get().log("error", words);
+        return words;
       }
       const n = reply.project.attachments?.length ?? 0;
       openImported(reply.project, reply.studies, reply.readOnly, `Project '${reply.project.name}' imported with ${countOf(n, "attached file")}.`);
       noteFormat(reply.project.name, reply.upgradedFrom, reply.readOnly);
+      return null;
     },
 
     attachFile: async (file) => {

@@ -38,6 +38,13 @@ export function confirmDialog(opts: {
   });
 }
 
+/** A message with only an OK button (a file that could not be opened). */
+export function noticeDialog(opts: { title: string; message: string; win?: Window }): Promise<void> {
+  return new Promise((resolve) => {
+    open({ kind: "notice", ...opts, resolve: () => resolve() });
+  });
+}
+
 export function promptDialog(opts: {
   title: string;
   message?: string;

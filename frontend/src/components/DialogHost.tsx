@@ -123,12 +123,14 @@ export function DialogHost() {
               {dialog.altLabel}
             </button>
           )}
-          <button
-            className="ss-toolbtn border border-[color:var(--ss-border)] px-3"
-            onClick={onCancel}
-          >
-            {dialog.cancelLabel ?? "Cancel"}
-          </button>
+          {dialog.kind !== "notice" && (
+            <button
+              className="ss-toolbtn border border-[color:var(--ss-border)] px-3"
+              onClick={onCancel}
+            >
+              {dialog.cancelLabel ?? "Cancel"}
+            </button>
+          )}
           <button
             className={`rounded px-3 py-1 text-body font-semibold text-white ${
               dialog.danger ? "bg-red-600 hover:bg-red-700" : "bg-[color:var(--ss-accent-fill)] hover:brightness-110"

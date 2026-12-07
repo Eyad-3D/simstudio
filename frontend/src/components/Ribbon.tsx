@@ -52,7 +52,7 @@ import { LabelEstimateDialog } from "./LabelEstimate";
 import { VehicleTestsDialog } from "./VehicleTests";
 import { TemplatesDialog } from "./TemplatesDialog";
 import { downloadParameterTemplate, useParameterSheet } from "./ParameterSheet";
-import { confirmDialog } from "../dialog";
+import { confirmDialog, noticeDialog } from "../dialog";
 import { desktop } from "../desktop";
 import { HelpMenu } from "./HelpMenu";
 import { confirmReplaceProject, countOf, useProjectStore } from "../store/projectStore";
@@ -133,8 +133,11 @@ function BigButton({
 export async function importFile(f: File): Promise<void> {
   if (!(await confirmReplaceProject(`Importing '${f.name}'`))) return;
   const store = useProjectStore.getState();
-  if (/\.zip$/i.test(f.name)) await store.importBundle(f);
-  else await store.importProject(await f.text());
+  const problem = /\.zip$/i.test(f.name)
+    ? await store.importBundle(f, f.name)
+    : await store.importProject(await f.text(), f.name);
+  // said where the user is looking, not only in Messages
+  if (problem) await noticeDialog({ title: "The project was not opened", message: problem });
 }
 
 /** A menu heading: the Open menu lists the user's projects and the examples
