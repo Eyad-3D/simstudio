@@ -21,6 +21,17 @@ import { formatNumber } from "../../format";
  *  run shown is the first one drawn and drives the channel list, table and
  *  summary; a click on another row shows that one first. A tick draws a
  *  run with it. A few rows high; it scrolls. */
+/** How many runs the table lists, and how many of them came with the
+ *  example (the ribbon counts only the stored runs, the user's own). */
+export function runsCaption(rows: Pick<RunRow, "id">[]): string {
+  const all = rows.length === 1 ? "1 run" : `${rows.length} runs`;
+  const shipped = rows.filter(isShipped).length;
+  if (shipped === 0) return all;
+  return shipped === rows.length
+    ? `${all} that came with the example`
+    : `${all}, ${shipped} of them came with the example`;
+}
+
 export function RunsTable({
   rows,
   shownId,
@@ -75,7 +86,7 @@ export function RunsTable({
   return (
     <div className="shrink-0 border-b border-[color:var(--ss-border)]">
       <div className="flex items-center gap-1 px-2 py-0.5 text-meta text-[color:var(--ss-text-dim)]">
-        <span>{rows.length === 1 ? "1 run" : `${rows.length} runs`}</span>
+        <span>{runsCaption(rows)}</span>
         <div className="ml-auto flex items-center gap-1">{tools}</div>
       </div>
       <div className="max-h-[118px] overflow-auto" role="region" aria-label="Runs" tabIndex={-1}>

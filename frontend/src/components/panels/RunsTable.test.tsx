@@ -3,7 +3,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import type { SummaryValue } from "../../types";
 import type { RunRow } from "./runRows";
-import { RunsTable } from "./RunsTable";
+import { RunsTable, runsCaption } from "./RunsTable";
 
 // tells React the updates below run inside act() on purpose
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -103,4 +103,12 @@ test("a run being read says so and cannot be ticked meanwhile; no Name column wi
   expect(heading("Name")).toBeUndefined();
   expect(tick(2).disabled).toBe(true);
   expect(bodyRows()[2].textContent).toContain("reading…");
+});
+
+test("the caption says how many of the runs came with the example", () => {
+  const own = [row("a", 3, 1), row("b", 2, 1)];
+  const shipped = [row("stored-city", 1, 1), row("stored-wltc", 1, 1)];
+  expect(runsCaption(own)).toBe("2 runs");
+  expect(runsCaption([...own, ...shipped])).toBe("4 runs, 2 of them came with the example");
+  expect(runsCaption(shipped.slice(0, 1))).toBe("1 run that came with the example");
 });
