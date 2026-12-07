@@ -112,10 +112,9 @@ try {
   const probe = JSON.parse(await evaluate(page, `JSON.stringify({
     mounted: (document.getElementById('root')?.children.length ?? 0) > 0,
     nodes: document.querySelectorAll('.react-flow__node').length,
-    // The status bar reports the engine connection, and it lives at the very
-    // end of the page, so test the whole text and keep a short excerpt only
-    // for the failure message.
-    connected: /backend connected/i.test(document.body.innerText),
+    // The status bar marks the engine connection (it says nothing while all
+    // is well); keep a short excerpt of the text for the failure message.
+    connected: document.querySelector('[data-engine="connected"]') !== null,
     excerpt: document.body.innerText.replace(/\s+/g, ' ').slice(0, 400),
   })`));
 

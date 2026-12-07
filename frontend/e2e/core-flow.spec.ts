@@ -10,7 +10,7 @@ test("BEV example: data checks, run, results channels and CSV export", async ({ 
 
   await openApp(page);
   await expectProject(page, "Battery Electric Car", { unsaved: false });
-  await expect(page.getByText("backend connected")).toBeVisible();
+  await expect(page.locator('[data-engine="connected"]')).toBeVisible();
 
   // Data Checks: the shipped example must pass the run gate
   await ribbonTab(page, "Simulations").click();

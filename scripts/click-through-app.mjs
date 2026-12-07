@@ -109,7 +109,7 @@ async function main() {
   // a browser dialog (alert, confirm) would block the window: note it, close it
   page.on("dialog", (d) => { problems.push(`a ${d.type()} dialog: ${d.message().slice(0, 120)}`); d.dismiss().catch(() => {}); });
   await page.waitForLoadState("domcontentloaded");
-  await page.getByText("backend connected").waitFor({ timeout: 120_000 });
+  await page.locator('[data-engine="connected"]').waitFor({ timeout: 120_000 });
 
   const mutations = () => page.evaluate(() => {
     if (!window.__ctMo) {
