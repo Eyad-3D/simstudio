@@ -29,7 +29,7 @@ import time
 from typing import Callable, Iterator, Optional
 
 from .. import cycles
-from ..library import unit_groups
+from ..library import port_unit, unit_groups
 from ..schemas import Channel, LiveEdit, Project, RunSnapshot, SimMessage, SimResult, SummaryValue
 from ..version import VERSION
 from . import balance, fs_events, lapsim, new_engine
@@ -472,7 +472,7 @@ def run_case(
             pdef = port_lookup.get((el_id, port_id))
             if el is None or pdef is None:
                 continue
-            unit = unit_map.get(getattr(pdef, "unitGroup", None) or "No Unit", "-")
+            unit = port_unit(pdef, unit_map)
             lo, hi, mean = env.series(el_id, port_id, len(values)) if env else (None,) * 3
             channels.append(Channel(
                 elementId=el_id,

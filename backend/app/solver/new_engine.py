@@ -58,7 +58,7 @@ from types import SimpleNamespace
 from typing import Callable, NamedTuple, Optional
 
 from .. import cycles, script_trust
-from ..library import unit_groups
+from ..library import port_unit, unit_groups
 from ..schemas import Channel, LiveEdit, Project, SimMessage, SimResult, SummaryValue
 from . import balance, fs_events
 from .domains import FMU_COMPONENT, ModelInitError, RunContext
@@ -1621,7 +1621,7 @@ def _channels(model, run, times: list[float]) -> list[Channel]:
             elementId=el_id,
             portId=port_id,
             label=f"{model.elements[el_id].label} · {pdef.name}",
-            unit=unit_map.get(getattr(pdef, "unitGroup", None) or "No Unit", "-"),
+            unit=port_unit(pdef, unit_map),
             timeSeries=[{"t": t, "value": v} for t, v in zip(times, _numbers(raw[name]))],
             min=_numbers(run.min.get(name)),
             max=_numbers(run.max.get(name)),

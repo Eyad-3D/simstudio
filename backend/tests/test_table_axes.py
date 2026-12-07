@@ -223,6 +223,18 @@ def _map_bev(outside: list[str], mode: str = "full") -> Project:
     return project
 
 
+def test_a_port_with_no_unit_group_gives_its_channel_the_unit_it_names():
+    # an FMU's pins carry the unit the FMU declares as unitText (app pass 2, defect 18)
+    project = _map_bev(["clamp", "clamp", "linear"], "quick")
+    el = next(e for e in project.systems[0].elements if e.id == "el-map")
+    eff = next(p for p in el.dynamicPorts if p.id == "eff")
+    eff.unitGroup, eff.unitText = "No Unit", "bar"
+    result = simulate(project, WLTC)
+    assert result.status == "success", [m.text for m in result.messages]
+    ch = {c.portId: c for c in result.channels if c.elementId == "el-map"}
+    assert (ch["eff"].unit, ch["loss"].unit) == ("bar", "kW")
+
+
 @pytest.mark.parametrize("mode", ["full", "quick"])
 def test_a_map_block_of_three_inputs_and_two_outputs_runs_as_its_map_says(mode):
     outside = ["clamp", "clamp", "linear"]

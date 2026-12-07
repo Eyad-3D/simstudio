@@ -132,6 +132,8 @@ export function pinsFor(element: ElementInstance, variables: FmuVariable[], tick
       direction: v.pin,
       kind: "signal",
       unitGroup: "No Unit",
+      // the unit the FMU declares, as its numbers are (never converted)
+      ...(v.unit ? { unitText: v.unit } : {}),
     });
   }
   return out;
