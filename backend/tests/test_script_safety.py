@@ -58,7 +58,9 @@ def test_validate_returns_immediately_for_a_top_level_loop():
 
 
 def test_validate_still_reports_syntax_errors_and_missing_step():
-    assert any("failed to compile" in e for e in _errors(validate_project(_scripted("def step(:\n"))))
+    # the user's line and the reason (app pass 2, message 12)
+    assert any("is not valid Python on line 1 (" in e and "<script:" not in e
+               for e in _errors(validate_project(_scripted("def step(:\n"))))
     assert any("must define a function 'step" in e
                for e in _errors(validate_project(_scripted("x = 1\n"))))
 
