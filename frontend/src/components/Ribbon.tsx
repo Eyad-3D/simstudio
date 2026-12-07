@@ -159,7 +159,7 @@ function PanelsButton() {
         <div
           role="menu"
           aria-label="Panels"
-          className="absolute left-0 top-[54px] z-50 w-[220px] rounded border border-[color:var(--ss-border)] bg-[color:var(--ss-panel)] py-1 shadow-lg"
+          className="absolute left-0 top-[54px] z-[100] w-[220px] rounded border border-[color:var(--ss-border)] bg-[color:var(--ss-panel)] py-1 shadow-lg"
         >
           {PANEL_LIST.map((p) => (
             <button
@@ -281,7 +281,7 @@ function OpenProjectButton() {
         <div
           role="menu"
           aria-label="Open project"
-          className="absolute left-0 top-[54px] z-50 max-h-[60vh] w-[400px] overflow-auto rounded border border-[color:var(--ss-border)] bg-[color:var(--ss-panel)] py-1 shadow-lg"
+          className="absolute left-0 top-[54px] z-[100] max-h-[60vh] w-[400px] overflow-auto rounded border border-[color:var(--ss-border)] bg-[color:var(--ss-panel)] py-1 shadow-lg"
         >
           {desktop() && (
             <button
@@ -834,7 +834,7 @@ function RestoreVersionButton() {
         <div
           role="menu"
           aria-label="Earlier versions"
-          className="absolute left-0 top-[54px] z-50 max-h-[60vh] w-[320px] overflow-auto rounded border border-[color:var(--ss-border)] bg-[color:var(--ss-panel)] py-1 shadow-lg"
+          className="absolute left-0 top-[54px] z-[100] max-h-[60vh] w-[320px] overflow-auto rounded border border-[color:var(--ss-border)] bg-[color:var(--ss-panel)] py-1 shadow-lg"
         >
           <div className="px-3 pb-1 pt-0.5 text-meta font-semibold uppercase tracking-wide text-[color:var(--ss-text-dim)]">
             Earlier versions, newest first
@@ -1047,7 +1047,7 @@ function AttachmentsButton() {
         <div
           role="menu"
           aria-label="Attached files"
-          className="absolute left-0 top-[54px] z-50 max-h-[60vh] w-[360px] overflow-auto rounded border border-[color:var(--ss-border)] bg-[color:var(--ss-panel)] py-1 shadow-lg"
+          className="absolute left-0 top-[54px] z-[100] max-h-[60vh] w-[360px] overflow-auto rounded border border-[color:var(--ss-border)] bg-[color:var(--ss-panel)] py-1 shadow-lg"
         >
           <MenuHeading>Attached files</MenuHeading>
           {listed.length === 0 && (

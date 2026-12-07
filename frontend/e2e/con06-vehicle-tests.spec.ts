@@ -14,4 +14,8 @@ test("CON-06: chosen vehicle tests give their figures and what limits the top sp
   await expect(dialog.getByRole("cell", { name: "0-100 km/h", exact: true })).toBeVisible({ timeout: 60_000 });
   await expect(dialog.getByText("limited by E-Motor's maximum speed (16,000 1/min)")).toBeVisible();
   await expect(dialog.getByRole("cell", { name: /^7\.1\d* s$/ })).toBeVisible();
+  // a real click on the middle of Close closes it: the bottom panel's
+  // splitter lay over the dialog (app pass 2, defect 17)
+  await dialog.getByRole("button", { name: "Close" }).click({ timeout: 5000 });
+  await expect(dialog).toHaveCount(0);
 });
