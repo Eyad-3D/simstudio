@@ -651,7 +651,8 @@ changed.
 An example opened from **Open** or the *Start* page shows its stored
 results (CON-15), named *Stored result*: the summary, the expected values
 and seven comparison signals (vehicle speed and target, battery SOC and
-power, motor speed and torque, engine fuel rate) every second. The other
+power, motor speed and torque, engine fuel rate) every second, or 600 times
+in a run shorter than ten minutes, such as an acceleration test. The other
 channels appear only after **Run**. The stored runs are not saved with the
 project and are not kept when LightSim restarts; the ribbon counts them as
 results *that came with the example*, and the table of runs gives the day
