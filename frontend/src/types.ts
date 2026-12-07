@@ -168,6 +168,9 @@ export interface ParameterSource {
   kind: SourceKind;
   confidence: 0 | 1 | 2;
   note?: string;
+  /** the value the source was recorded for: the value now differs from it
+   *  once edited (absent in sources recorded before 0.3: not known) */
+  value?: ParamValue;
 }
 
 export interface Connection {
@@ -428,6 +431,10 @@ export type LegacyProject = Project & { studies?: Study[] };
 export interface SimMessage {
   level: "info" | "warning" | "error";
   text: string;
+  /** the part and its parameter (a table's key) it is about, when one: the
+   *  Problems list opens the part's window there */
+  elementId?: string;
+  paramKey?: string;
 }
 
 export interface Channel {
@@ -674,6 +681,9 @@ export interface DataCheck {
   /** The parameter it is about (its key, of the first part), when it is
    *  about one: Problems opens the part's window at it. */
   paramKey?: string | null;
+  /** The signal input with no source it is about (its port id, of the first
+   *  part): Problems opens Data Bus Connections at it. */
+  portId?: string | null;
   /** What to do about it, when the text does not say. */
   fix?: string | null;
   /** The case it is about (its own values or kind): it stops only that

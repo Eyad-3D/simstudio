@@ -20,6 +20,30 @@ def _errors(project):
     return [c.text for c in validate_project(project) if c.level == "error"]
 
 
+# ---- defect 6 (app pass 2): an emptied cell in a two-axis map --------------------------
+
+def _loss_map(proj):
+    motor = next(e for s in proj.systems for e in s.elements if e.componentDefId == "motor.emotor")
+    lib = {c.id: c for c in load_library()}["motor.emotor"]
+    table = copy.deepcopy(motor.parameterOverrides.get(
+        "power_loss", next(p.default for p in lib.parameters if p.key == "power_loss")))
+    return motor, table
+
+
+def test_an_emptied_cell_in_a_two_axis_map_is_named_by_data_checks():
+    proj = load_example("bev-car")
+    motor, table = _loss_map(proj)
+    assert not [c for c in validate_project(proj) if "empty" in c.text]
+    first = sorted(table, key=float)[0]
+    low = sorted(table[first], key=float)[0]
+    del table[first][low]  # Delete on a cell, or a paste that grew the table
+    motor.parameterOverrides["power_loss"] = table
+    found = [c for c in validate_project(proj) if "empty" in c.text]
+    assert len(found) == 1 and found[0].level == "warning" and found[0].paramKey == "power_loss"
+    assert found[0].text.startswith(f"'{motor.label}.Power Loss (Motor + Inverter)': 1 cell is empty: at Speed {float(first):g} ")
+    assert f"Torque {float(low):g}" in found[0].text and "Fill the empty cells in" in found[0].fix
+
+
 # ---- UX-37: two signals wired into one input ----------------------------------------
 
 def test_two_sources_on_one_input_is_an_error_naming_both_links():
@@ -102,6 +126,18 @@ def _without(name: str, *faults: str) -> Project:
 def test_a_model_that_cannot_drive_is_blocked(name, fault, expected):
     errors = _errors(_without(name, fault))
     assert any(e.startswith(expected) for e in errors), errors
+
+
+@pytest.mark.parametrize("fault, part, port", [
+    ("db-1", "el-driver", "sig_target_in"),
+    ("db-2", "el-motor", "sig_demand_in"),
+    ("db-3", "el-brake-fl", "sig_demand_in"),
+])
+def test_a_missing_signal_names_its_input_for_problems_to_open_it(fault, part, port):
+    # (app pass 2, slow task 1: Problems opens Data Bus Connections at the input)
+    found = [c for c in validate_project(_without("bev-car", fault)) if " signal" in c.text]
+    assert found and found[0].elementIds[0] == part, found
+    assert found[0].portId == port
 
 
 @pytest.mark.parametrize("name, fault, expected", [

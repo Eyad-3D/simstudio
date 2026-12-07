@@ -32,5 +32,14 @@ def unit_groups() -> dict[str, str]:
     return dict(_load_raw().get("unitGroups", {}))
 
 
+def port_unit(port: object, groups: dict[str, str]) -> str:
+    """A signal port's unit, as its numbers are: its unit group's, or, with
+    no group, its own unit text (an FMU variable's declared unit, a Map
+    port's typed unit; never converted), else "-"."""
+    group = getattr(port, "unitGroup", None) or "No Unit"
+    text = getattr(port, "unitText", None)
+    return text if group == "No Unit" and text else groups.get(group, "-")
+
+
 def library_by_id() -> dict[str, ComponentDef]:
     return {c.id: c for c in load_library()}

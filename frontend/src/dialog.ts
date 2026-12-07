@@ -1,9 +1,18 @@
 // Promise-based helpers for the app's styled confirm/prompt modal — a drop-in
 // replacement for window.confirm / window.prompt that matches the app chrome
 // (and works in embedded/preview contexts where native dialogs are blocked).
-// The modal itself is rendered by <DialogHost/> (mounted in App).
+// The modal itself is rendered by <DialogHost/> (mounted in App), in the
+// window the user is in: a part's window, or the main window. (Which one
+// is found there: the project store imports this file, and the part
+// windows' module imports the store.)
 
-import { useUIStore } from "./store/uiStore";
+import { useUIStore, type DialogRequest } from "./store/uiStore";
+
+/** Open the modal, in `win` when given (the window the asking part is
+ *  drawn in), else in the window the user is in (DialogHost). */
+function open(req: DialogRequest): void {
+  useUIStore.getState().openDialog(req);
+}
 
 export function confirmDialog(opts: {
   title: string;
@@ -11,13 +20,22 @@ export function confirmDialog(opts: {
   confirmLabel?: string;
   cancelLabel?: string;
   danger?: boolean;
+  /** the window to ask in (default: the one the user is in) */
+  win?: Window;
 }): Promise<boolean> {
   return new Promise((resolve) => {
-    useUIStore.getState().openDialog({
+    open({
       kind: "confirm",
       ...opts,
       resolve: (v) => resolve(v === true),
     });
+  });
+}
+
+/** A message with only an OK button (a file that could not be opened). */
+export function noticeDialog(opts: { title: string; message: string; win?: Window }): Promise<void> {
+  return new Promise((resolve) => {
+    open({ kind: "notice", ...opts, resolve: () => resolve() });
   });
 }
 
@@ -29,7 +47,7 @@ export function promptDialog(opts: {
   confirmLabel?: string;
 }): Promise<string | null> {
   return new Promise((resolve) => {
-    useUIStore.getState().openDialog({
+    open({
       kind: "prompt",
       ...opts,
       resolve: (v) => resolve(typeof v === "string" ? v : null),
@@ -43,7 +61,7 @@ export function unsavedChangesDialog(opts: {
   message?: string;
 }): Promise<"save" | "discard" | "cancel"> {
   return new Promise((resolve) => {
-    useUIStore.getState().openDialog({
+    open({
       kind: "confirm",
       ...opts,
       confirmLabel: "Save",
@@ -68,7 +86,7 @@ export function scriptTrustDialog(opts: {
   note?: string;
 }): Promise<boolean> {
   return new Promise((resolve) => {
-    useUIStore.getState().openDialog({
+    open({
       kind: "confirm",
       title: opts.title,
       message: opts.message,

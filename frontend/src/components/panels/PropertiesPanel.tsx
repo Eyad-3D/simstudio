@@ -12,7 +12,7 @@ import { insertBreakpoint, removeBreakpoint } from "../../tableN";
 import { KIND_COLOR } from "../canvas/ElementNode";
 import { partDef } from "../canvas/portPlaces";
 import { CyclePreview, CycleSelect } from "./CyclePicker";
-import { SourceBadge, ValueSources } from "./ValueSources";
+import { SourceBadge, ValueSources, sourceMatches } from "./ValueSources";
 import { ImportFromFileButton, type ImportTarget } from "../ImportTableDialog";
 import { useTableImport } from "../ImportDataDialog";
 import { TableUnits, UnitButton, UnitChooser, type UnitColumn } from "../UnitChooser";
@@ -20,6 +20,7 @@ import { TablePlot } from "../TablePlot";
 import {
   alternatives,
   cellReader,
+  convert,
   convertProse,
   reinterpret,
   shownUnit,
@@ -36,6 +37,7 @@ import {
   GRID_HINT,
   OUTSIDE_LABELS,
   axisIssue,
+  axisText,
   cellText,
   nextAxisKey,
   numberIssue,
@@ -108,12 +110,10 @@ function Table1DEditor({
   // what the cells show, and how their text reads back (units.ts)
   const xUnit = units.axes[0] ?? axis.unit;
   const yUnit = units.value;
-  const pairs: [string, string][] = keys.map((k) => [
-    cellText(k, axis.unit, xUnit),
-    cellText(value[k], valueUnit, yUnit),
-  ]);
+  const keyText = axisText(keys, axis.unit, xUnit);
+  const pairs: [string, string][] = keys.map((k) => [keyText(k), cellText(value[k], valueUnit, yUnit)]);
   const shownKeys = pairs.map((p) => p[0]);
-  const readX = cellReader(keys.map(Number), axis.unit, xUnit);
+  const readX = cellReader(keys.map(Number), axis.unit, xUnit, keyText);
   const readY = cellReader(Object.values(value), valueUnit, yUnit);
   const columns: UnitColumn[] = [
     { slot: 0, label: axis.name, what: `the ${axis.name} axis`, lib: axis.unit, unit: xUnit },
@@ -138,8 +138,8 @@ function Table1DEditor({
       { text: `${valueLabel} (${yUnit})`, kind: "colHeader", readOnly: true },
     ],
     ...pairs.map(
-      ([x, y]): GridCell[] => [
-        { text: x, kind: "body", axis: true },
+      ([x, y], i): GridCell[] => [
+        { text: x, kind: "body", axis: true, exact: convert(Number(keys[i]), axis.unit, xUnit) },
         { text: y, kind: "body" },
       ],
     ),
@@ -314,11 +314,11 @@ function Table2DEditor({
   const innerKeys = [...innerSet].sort((a, b) => Number(a) - Number(b));
   // what the cells show, and how their text reads back (units.ts)
   const [cUnit, rUnit] = [units.axes[0] ?? axes[0].unit, units.axes[1] ?? axes[1].unit];
-  const showC = (k: string) => cellText(k, axes[0].unit, cUnit);
-  const showR = (k: string) => cellText(k, axes[1].unit, rUnit);
+  const showC = axisText(outerKeys, axes[0].unit, cUnit);
+  const showR = axisText(innerKeys, axes[1].unit, rUnit);
   const showV = (v: number | undefined) => (v === undefined ? "" : cellText(v, valueUnit, units.value));
-  const readC = cellReader(outerKeys.map(Number), axes[0].unit, cUnit);
-  const readR = cellReader(innerKeys.map(Number), axes[1].unit, rUnit);
+  const readC = cellReader(outerKeys.map(Number), axes[0].unit, cUnit, showC);
+  const readR = cellReader(innerKeys.map(Number), axes[1].unit, rUnit, showR);
   const readV = cellReader(tableNumbers(value, "value"), valueUnit, units.value);
   const columns: UnitColumn[] = [
     { slot: 0, label: `Columns: ${axes[0].name}`, what: `the ${axes[0].name} axis`, lib: axes[0].unit, unit: cUnit },
@@ -367,9 +367,12 @@ function Table2DEditor({
     return true;
   };
   const matrix: GridCell[][] = [
-    [corner, ...outerKeys.map((k): GridCell => ({ text: showC(k), kind: "colHeader" }))],
+    [
+      corner,
+      ...outerKeys.map((k): GridCell => ({ text: showC(k), kind: "colHeader", exact: convert(Number(k), axes[0].unit, cUnit) })),
+    ],
     ...innerKeys.map((ik): GridCell[] => [
-      { text: showR(ik), kind: "rowHeader" },
+      { text: showR(ik), kind: "rowHeader", exact: convert(Number(ik), axes[1].unit, rUnit) },
       ...outerKeys.map((ok): GridCell => ({ text: showV(value[ok]?.[ik]), kind: "body" })),
     ]),
   ];
@@ -484,6 +487,7 @@ function Table2DEditor({
         onInsert={insertAt}
         onDelete={deleteAt}
         focusCell={focusCell}
+        pasteLeavesEmpty
         caption={<TableUnits columns={columns} table={value} open={unitOpen} setOpen={setUnitOpen} set={units.set} />}
         tools={
           <>
@@ -848,6 +852,13 @@ function DynamicPortsEditor({ element }: { element: ElementInstance }) {
   const setDynamicPorts = useProjectStore((s) => s.setDynamicPorts);
   const unitGroups = useProjectStore((s) => s.unitGroups);
   const ports = element.dynamicPorts ?? [];
+  const groupLabel = (group: string) => {
+    const unit = unitGroups[group];
+    return group === "No Unit" ? "Not set" : unit === "-" || unit === group ? group : `${group} (${unit})`;
+  };
+  // the unit boxes as wide as the longest unit chosen ("Rotational Speed
+  // (1/min)" was cut to "Rotational" in a fixed 92 px); the list shows every one
+  const unitWidth = `calc(${Math.max(7, ...ports.map((p) => groupLabel(p.unitGroup ?? "No Unit").length))}ch + 32px)`;
   const commit = (next: PortDef[]) => setDynamicPorts(element.id, next);
   const add = (direction: "input" | "output") => {
     const base = direction === "input" ? "in" : "out";
@@ -904,14 +915,15 @@ function DynamicPortsEditor({ element }: { element: ElementInstance }) {
             {p.direction === "input" ? "in" : "out"}
           </span>
           <input
-            className="ss-input flex-1 font-mono text-meta"
+            className="ss-input min-w-0 flex-1 font-mono text-meta"
             defaultValue={p.name}
             title="Port name (renaming disconnects existing wires)"
             onBlur={(e) => e.target.value !== p.name && rename(p, e.target.value)}
             onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()}
           />
           <select
-            className="ss-input w-[92px] text-meta"
+            className="ss-input shrink-0 text-meta"
+            style={{ width: unitWidth }}
             aria-label={`Unit of ${p.name}`}
             title="The unit this port gives or expects. Data Checks warn when a wire joins two different units, such as a SOC in % into a port set to Fraction (0-1); nothing is converted."
             value={p.unitGroup ?? "No Unit"}
@@ -919,9 +931,9 @@ function DynamicPortsEditor({ element }: { element: ElementInstance }) {
               commit(ports.map((q) => (q.id === p.id ? { ...q, unitGroup: e.target.value } : q)))
             }
           >
-            {Object.entries(unitGroups).map(([group, unit]) => (
+            {Object.keys(unitGroups).map((group) => (
               <option key={group} value={group}>
-                {group === "No Unit" ? "Not set" : unit === "-" || unit === group ? group : `${group} (${unit})`}
+                {groupLabel(group)}
               </option>
             ))}
           </select>
@@ -1265,13 +1277,20 @@ export function ElementForm({
       <Fragment key={p.key}>
         <tr {...helpProps(p)} data-param={p.key}>
           {/* the full label is in the help card, or else its tooltip */}
-          <td className="ss-td flex items-center text-meta" title={p.description ? undefined : p.label}>
+          <td
+            className={`ss-td flex items-center text-meta ${compact ? "" : "flex-wrap"}`}
+            title={p.description ? undefined : p.label}
+          >
             {/* the docked panel keeps a name on one line, cut with "…" (GUI-34:
                 its rows stay one line high at 1366 x 768), the full name on
                 hover or in the help card; the part's window, which has the
                 room, shows it whole on as many lines as it needs (#26) */}
             <span className={compact ? "truncate" : "ss-param-name"}>{p.label}</span>
-            <SourceBadge src={element.parameterSources?.[p.key]} />
+            <SourceBadge
+              src={element.parameterSources?.[p.key]}
+              matches={sourceMatches(element, def, p.key)}
+              compact={compact}
+            />
             {running && p.variability === "fixed" && (
               <span
                 className="ml-1 shrink-0 text-meta italic text-[color:var(--ss-text-dim)]"
@@ -1534,18 +1553,20 @@ export function ElementForm({
       {!filtering && <Presets def={def} elementId={element.id} />}
       {sections ? (
         // one value and one unit column for every section, so they line up
-        // down the window: as wide as the longest value and unit shown
+        // down the window: as wide as the longest value and unit shown, and
+        // never narrower than a number field (72 px, index.css) with the
+        // cell's padding (1rem: the root font is 13 px, so 5.5rem was 71.5 px)
         <div
           className="ss-param-sections flex flex-col gap-2"
           style={
             {
-              "--ss-value-col": `max(5.5rem, calc(${Math.max(
+              "--ss-value-col": `calc(max(72px, ${Math.max(
                 0,
                 ...scalarParams.map((p) => {
                   const v = valueOf(p);
                   return p.type === "number" && typeof v === "number" ? showNumber(v, p.unit, unitOf(p)).length : 0;
                 }),
-              )}ch + 24px), calc(${Math.max(0, ...scalarParams.filter((p) => p.type === "enum").map(longestOption))}ch + 32px))`,
+              )}ch + 24px, ${Math.max(0, ...scalarParams.filter((p) => p.type === "enum").map(longestOption))}ch + 32px) + 1rem)`,
               "--ss-unit-col": `calc(${Math.max(1, ...scalarParams.map((p) => unitOf(p).length))}ch + 26px)`,
             } as React.CSSProperties
           }

@@ -1,4 +1,5 @@
 import { expect, test } from "vitest";
+import { axisText } from "./components/panels/gridRules";
 import library from "./data/componentLibrary.json";
 import table from "./data/units.json";
 import {
@@ -134,4 +135,19 @@ test("numbers with the library's unit in a help text speak the shown unit", () =
   expect(convertProse("3-10 km/h.", "km/h", "m/s")).toBe("0.8333-2.778 m/s.");
   expect(convertProse("about 25 °C", "°C", "°F")).toBe("about 77 °F");
   expect(convertProse("no numbers", "km/h", "km/h")).toBe("no numbers");
+});
+
+test("an axis in another unit shows a long breakpoint to 4 digits, more only to keep two apart, and reads each back exactly (app pass 2, defect 20)", () => {
+  const keys = ["0", "4000", "8000"];
+  const text = axisText(keys, "1/min", "rad/s");
+  expect(keys.map(text)).toEqual(["0", "418.9", "837.8"]);
+  const read = cellReader(keys.map(Number), "1/min", "rad/s", text);
+  expect(keys.map((k) => read(text(k)))).toEqual([0, 4000, 8000]);
+  // a number typed in rad/s, or a clean conversion, shows as it is
+  const typed = toStored(1234.5, "1/min", "rad/s");
+  expect(axisText([typed], "1/min", "rad/s")(typed)).toBe("1234.5");
+  // two that 4 digits would show the same get as many more as tell them apart
+  expect([10000, 10001].map(axisText([10000, 10001], "1/min", "rad/s"))).toEqual(["1047.2", "1047.3"]);
+  // in the library's unit, as stored
+  expect(axisText(keys, "1/min", "1/min")("4000")).toBe("4000");
 });

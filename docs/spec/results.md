@@ -47,7 +47,7 @@ A result (`SimResult`, [`schemas/result.schema.json`](schemas/result.schema.json
 |---|---|---|
 | `caseId` | text | The case that ran |
 | `status` | `success`, `warning`, `failed` or `cancelled` | *success*: the run finished, followed its target, stayed inside its data and nothing warned. *warning*: it finished but something is off (Messages say what). *failed*: an error stopped it, or the Data Checks did not let it start. *cancelled*: it was stopped |
-| `messages` | list of `{level, text}` | What the run reported: `level` is `info`, `warning` or `error`, `text` the message |
+| `messages` | list of `{level, text}` | What the run reported: `level` is `info`, `warning` or `error`, `text` the message. A message about one part's table (a run stopped where it read the table outside its data) also has `elementId` and `paramKey`, the part and the table's parameter key: the Problems list opens the part's window there |
 | `channels` | list of [Channel](#channel) | The recorded signals |
 | `summary` | list of [Summary row](#summary-row) | The figures, in the order the app shows them |
 | `partEnergy` | list of [Part energy](#part-energy) | Each part's energy books over the run |

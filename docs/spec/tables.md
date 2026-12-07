@@ -353,4 +353,6 @@ their number of axes.
 - The display units of a Map block's outputs need a place of their own,
   `displayUnits.maps.outputs`, since one block has several value units.
 - A port's unit that has no unit group is kept as `unitText` on the port;
-  only the Map block's editor, its plot and the pin's tooltip show it.
+  the Map block's editor, its plot, the pin's tooltip and the run's
+  channel of the port show it. An FMU's pins carry the unit its variable
+  declares the same way.

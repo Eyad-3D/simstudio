@@ -20,7 +20,7 @@ from . import cycles
 from .fmu.block import COMPONENT_ID as FMU_COMPONENT
 from .fmu.block import problems as fmu_problems
 from .library import library_by_id
-from .schemas import TABLE_TYPES, DataCheck, ElementInstance, ParameterDef, Project, SimCase
+from .schemas import TABLE_TYPES, ComponentDef, DataCheck, ElementInstance, ParameterDef, Project, SimCase
 from .solver import (
     Model,
     ModelError,
@@ -36,7 +36,7 @@ from .solver import (
     profile_problems,
 )
 from .solver.battery import CELLS
-from .solver.maps import MAP_BLOCK, inner_range, map_problems, parse_grid
+from .solver.maps import MAP_BLOCK, empty_cells, empty_text, inner_range, map_problems, parse_grid
 from .solver.network import (
     AXLE_GEAR_TYPES,
     JUNCTIONS,
@@ -144,10 +144,13 @@ def validate_project(project: Project) -> list[DataCheck]:
 
     def add(level: str, text: str, el: ElementInstance | None = None, *,
             ids: Iterable[str | None] = (), fix: str | None = None,
-            case: SimCase | None = None, param: str | None = None) -> None:
+            case: SimCase | None = None, param: str | None = None,
+            port: str | None = None) -> None:
         # every part it is about, `el` first; `case`: the case it is about
         # (it stops only that case's runs); `param`: the key of the one
-        # parameter of `el` it is about (the Problems list opens its window there)
+        # parameter of `el` it is about (the Problems list opens its window there);
+        # `port`: the signal input of `el` with no source (it opens Data Bus
+        # Connections there)
         about = list(dict.fromkeys(i for i in (el.id if el else None, *ids) if i in all_elements))
         first = el or (all_elements[about[0]] if about else None)
         checks.append(DataCheck(
@@ -159,6 +162,7 @@ def validate_project(project: Project) -> list[DataCheck]:
             fix=fix,
             caseId=case.id if case is not None else None,
             paramKey=param,
+            portId=port,
         ))
 
     all_elements = {el.id: el for s in project.systems for el in s.elements}
@@ -306,6 +310,17 @@ def validate_project(project: Project) -> list[DataCheck]:
                         parse_table1d(value)
                     elif len(axes) == 2:
                         parse_table2d(value)
+                        # a two-axis table may leave a point out (tables.md), but in
+                        # the editor that is an empty cell: each column is then read
+                        # only across its own points, and may stop the run there
+                        if holes := empty_cells(value, 2, [a.name for a in axes],
+                                                [a.unit for a in axes]):
+                            add("warning",
+                                f"'{el.label}.{pdef.label}': {empty_text(holes)}. Each "
+                                f"{axes[0].name} column is read only across the "
+                                f"{axes[1].name} values it has, so a run can stop there as "
+                                f"outside the table's data.", el, param=pdef.key,
+                                fix="Fill the empty cells in, or delete their row or column.")
                     else:
                         parse_grid(value, len(axes), [a.name for a in axes])
                 except TableError as e:
@@ -602,11 +617,11 @@ def _drive_checks(project: Project, model: Model, case_models: dict[str, Model |
     def of_type(*types: str) -> list[str]:
         return [e for e, c in cdef_of.items() if c.id in types]
 
-    def err(el_id: str, text: str, fix: str | None = None) -> None:
-        add("error", text, elements[el_id], fix=fix)
+    def err(el_id: str, text: str, fix: str | None = None, port: str | None = None) -> None:
+        add("error", text, elements[el_id], fix=fix, port=port)
 
-    def warn(el_id: str, text: str, fix: str | None = None) -> None:
-        add("warning", text, elements[el_id], fix=fix)
+    def warn(el_id: str, text: str, fix: str | None = None, port: str | None = None) -> None:
+        add("warning", text, elements[el_id], fix=fix, port=port)
 
     vehicle_model = model.vehicle is not None
     sources = of_type(*PROPULSION)
@@ -786,7 +801,7 @@ def _drive_checks(project: Project, model: Model, case_models: dict[str, Model |
             warn(b, f"Brake '{elements[b].label}' has no Brake Command signal — it will "
                     f"never apply.",
                  fix=f"In Data Bus Connections, pick the Driver's Brake Command as the source "
-                     f"of {elements[b].label} · Brake Command.")
+                     f"of {elements[b].label} · Brake Command.", port="sig_demand_in")
 
     # -- commands: a speed demand must reach the motors and engines ----------------
     fed_by: dict[str, list[tuple[str, str]]] = defaultdict(list)  # element → inputs it feeds
@@ -810,7 +825,7 @@ def _drive_checks(project: Project, model: Model, case_models: dict[str, Model |
         if (src, port) not in route:
             err(src, f"{kind} '{elements[src].label}' has no {name} signal — {effect}.",
                 fix=f"In Data Bus Connections, pick a source for {elements[src].label} · {name} "
-                    f"(usually the Driver's Traction Command, or a controller's output).")
+                    f"(usually the Driver's Traction Command, or a controller's output).", port=port)
     tasks = of_type("signal.driving_task")
     drv = model.driver
     if drv is not None:
@@ -824,12 +839,12 @@ def _drive_checks(project: Project, model: Model, case_models: dict[str, Model |
                    f"of {label} · Target Speed.")
             if len(readers) == len(project.cases):
                 err(drv, f"Driver '{label}' has no Target Speed signal — it will hold 0 km/h, "
-                         f"so the vehicle will not move.", fix=fix)
+                         f"so the vehicle will not move.", fix=fix, port="sig_target_in")
             for c in readers if len(readers) < len(project.cases) else ():
                 add("error", f"Driver '{label}' has no Target Speed signal, which case "
                              f"'{c.name}' ({CASE_KINDS.get(c.kind, c.kind)}) reads — it will "
                              f"hold 0 km/h, so the vehicle will not move.",
-                    elements[drv], fix=fix, case=c)
+                    elements[drv], fix=fix, case=c, port="sig_target_in")
         if demands & route.keys() and not commanded(drv) & demands:
             err(drv, f"Driver '{label}' does not command any E-Motor or Engine — wire its "
                      f"Traction Command to them, directly or through a controller.")
@@ -861,13 +876,13 @@ def _drive_checks(project: Project, model: Model, case_models: dict[str, Model |
             warn(g, f"Gearbox '{elements[g].label}' has no Gear Select signal — it stays in "
                     f"gear {gear} for the whole run.",
                  fix=f"In Data Bus Connections, pick a source for {elements[g].label} · Gear "
-                     f"Select (a Script, Lookup Table or Constant).")
+                     f"Select (a Script, Lookup Table or Constant).", port="sig_gear_in")
     for c in of_type("mech.clutch"):
         if c in dl_of and (c, "sig_engage_in") not in route:
             warn(c, f"Clutch '{elements[c].label}' has no Engagement signal — it stays fully "
                     f"engaged for the whole run.",
                  fix=f"In Data Bus Connections, pick a source for {elements[c].label} · "
-                     f"Engagement, or leave it engaged.")
+                     f"Engagement, or leave it engaged.", port="sig_engage_in")
     for blk in model.signal_blocks:
         t = typ(blk)
         if t == "signal.road_profile":
@@ -878,11 +893,12 @@ def _drive_checks(project: Project, model: Model, case_models: dict[str, Model |
             ins = [p for p in ins if p.id != "sig_y_in"]
         loose = [p.name for p in ins if (blk, p.id) not in route]
         if loose:
+            first = next(p.id for p in ins if (blk, p.id) not in route)
             names = ", ".join(f"'{n}'" for n in loose)
             warn(blk, f"'{elements[blk].label}' input{'s' if len(loose) > 1 else ''} {names} "
                       f"{'are' if len(loose) > 1 else 'is'} not connected — it reads 0 there.",
                  fix=f"In Data Bus Connections, pick a source for each (search the list for "
-                     f"{elements[blk].label}).")
+                     f"{elements[blk].label}).", port=first)
     return replaced
 
 
@@ -1126,7 +1142,7 @@ def _plausibility_checks(model: Model, add: Add) -> None:
                                f"its unit.", el, param="power_kW")
         elif cdef.id in ("motor.emotor", "engine.combustion") and any(
                 (num(p, k) or 100.0) != 100.0 for k in scale_keys(cdef.id)):
-            _scale_checks(cdef.id, p, el, add)
+            _scale_checks(cdef, p, el, add)
         elif cdef.id == "electric.climate" and model.ambient is None:
             add("info", f"'{el.label}' takes the outside temperature from an Ambient, and the "
                         f"model has none: it runs at 20 °C, where it neither heats nor cools. "
@@ -1199,9 +1215,20 @@ def _tyre_checks(model: Model, wheels: list, add: Add) -> None:
                                f"index, or check the Vehicle Mass and the load shares.", el)
 
 
-def _scale_checks(part: str, p: dict, el, add: Add) -> None:
+def _scale_checks(cdef: ComponentDef, p: dict, el, add: Add) -> None:
     """A resized motor or engine (MOD-47): the scaled machine next to the
     original (info), and scales outside the range the rules hold for."""
+    part = cdef.id
+    limits = {d.key: d for d in cdef.parameters}
+    for key in scale_keys(part):
+        # a scale its limits refuse (Torque Scale -50 %) is an error with the
+        # other parameters, and the machine is not resized by it: no note
+        try:
+            v = float(p.get(key, 100))
+        except (TypeError, ValueError):
+            return
+        if key in limits and limits[key].range_problem(v):
+            return
     lo, hi = VALID_RANGE
     for key in scale_keys(part):
         try:

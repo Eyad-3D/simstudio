@@ -46,4 +46,11 @@ describe("FMU pins (STD-01)", () => {
     expect(again.find((p) => p.name === "ctrl.y")?.id).toBe("fmu_ctrl_y_wired");
     expect(again.find((p) => p.name === "ctrl_y")?.id).toBe("fmu_ctrl_y");
   });
+
+  it("gives a pin the unit the FMU declares, so its channel shows it (app pass 2, defect 18)", () => {
+    const h = { ...v("h", "output"), unit: "m" };
+    const [pin, bare] = pinsFor(block(), [h, v("u", "input")], new Set(["h", "u"]));
+    expect([pin.unitGroup, pin.unitText]).toEqual(["No Unit", "m"]);
+    expect(bare.unitText).toBeUndefined();
+  });
 });

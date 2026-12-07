@@ -504,6 +504,11 @@ class Project(BaseModel):
 class SimMessage(BaseModel):
     level: Literal["info", "warning", "error"]
     text: str
+    # the part and its parameter (a table's key) the message is about, when it
+    # is about one: the Problems list opens the part's window there. Left out
+    # of the file when there is none, so older runs read and save unchanged
+    elementId: Optional[str] = Field(default=None, exclude_if=lambda v: v is None)
+    paramKey: Optional[str] = Field(default=None, exclude_if=lambda v: v is None)
 
 
 class Channel(BaseModel):
@@ -756,6 +761,9 @@ class DataCheck(BaseModel):
     # the parameter it is about (its key), for the Problems list to open the
     # part's window at; None when it is about no single parameter
     paramKey: Optional[str] = None
+    # the signal input it is about (its port id, of the first part): an input
+    # with no source, for the Problems list to open Data Bus Connections at
+    portId: Optional[str] = None
 
 
 class SimulateRequest(BaseModel):

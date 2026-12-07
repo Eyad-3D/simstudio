@@ -130,7 +130,7 @@ test("a table's axis and values: header double-click or Enter, both actions, cel
   expect(q('[role="group"][aria-label="Unit of the Speed axis"]')).toBeTruthy();
   click(byText("rad/s"));
   expect(cells().slice(0, 3)).toEqual(["Speed (rad/s)", "Drag Torque (unpowered) (N·m)", "0"]);
-  expect(cells()[4]).toBe("314.159265359");
+  expect(cells()[4]).toBe("314.2"); // 4 digits, as the plot says it; read back as 3000 exactly (app pass 2, defect 20)
   expect(part().parameterOverrides.drag_torque).toEqual({ "0": 0, "3000": 0.7, "6000": 0.8 });
   expect(part().displayUnits).toEqual({ drag_torque: { axes: ["rad/s"] } });
 

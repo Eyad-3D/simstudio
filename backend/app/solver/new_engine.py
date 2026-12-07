@@ -58,7 +58,7 @@ from types import SimpleNamespace
 from typing import Callable, NamedTuple, Optional
 
 from .. import cycles, script_trust
-from ..library import unit_groups
+from ..library import port_unit, unit_groups
 from ..schemas import Channel, LiveEdit, Project, SimMessage, SimResult, SummaryValue
 from . import balance, fs_events
 from .domains import FMU_COMPONENT, ModelInitError, RunContext
@@ -759,7 +759,7 @@ def run_new(project: Project, case_id: str, emit: Optional[EmitFn] = None,
             t_cut = math.floor((failed[0] - 1e-9 * max(1.0, failed[0])) / dt) * dt
             if t_cut <= 0.0:
                 return SimResult(caseId=case_id, status="failed", channels=[],
-                                 messages=[SimMessage(level="error", text=failed[1])])
+                                 messages=[_failed_message(failed)])
             again = make_hosts()
             if isinstance(again, SimResult):
                 return again
@@ -1345,7 +1345,7 @@ def _finite(x) -> bool:
 def _result(project: Project, case, model, ctx, built, run, plan: _Plan, lanes,
             laps_warning: Optional[str], script_warnings: tuple[str, ...] = (),
             stopped: bool = False, made: list[LiveEdit] = (),
-            failed: Optional[tuple[float, str, bool]] = None) -> SimResult:
+            failed: Optional[tuple] = None) -> SimResult:
     """Today's SimResult of the new engine's run: its evidence judged by the
     verdict and made into the reports by today's code (evidence.py); a run
     stopped where it was (a cancel) judged as today's judges a stopped one;
@@ -1381,7 +1381,7 @@ def _result(project: Project, case, model, ctx, built, run, plan: _Plan, lanes,
         messages.append(SimMessage(level="info", text=f"Simulation cancelled by user at t = "
                                                       f"{round(solved, 1):g} s."))
     if failed is not None:
-        messages.append(SimMessage(level="error", text=failed[1]))
+        messages.append(_failed_message(failed))
     for d in built.report["warnings"]:  # the import's and preparation's
         start = d.get("code") in START_NOTES
         level = "info" if start or d.get("severity") != "warning" else "warning"
@@ -1634,7 +1634,7 @@ def _channels(model, run, times: list[float]) -> list[Channel]:
             elementId=el_id,
             portId=port_id,
             label=f"{model.elements[el_id].label} · {pdef.name}",
-            unit=unit_map.get(getattr(pdef, "unitGroup", None) or "No Unit", "-"),
+            unit=port_unit(pdef, unit_map),
             timeSeries=[{"t": t, "value": v} for t, v in zip(times, _numbers(raw[name]))],
             min=_numbers(run.min.get(name)),
             max=_numbers(run.max.get(name)),
@@ -1874,9 +1874,19 @@ NOT_JUDGED = "NEW-TABLE-NOT-JUDGED"
 _AXIS_WORDS = {"first": 0, "second": 1, "third": 2, "fourth": 3}
 
 
-def _stopped(e: Exception, case, model, ctx, built) -> Optional[tuple[float, str, bool]]:
+def _failed_message(failed: tuple) -> SimMessage:
+    """A stopped run's error (_stopped), with the part and the table it is
+    about when it is about one: the Problems list opens the part's window at
+    that table."""
+    el_id, key = failed[3] or (None, None)
+    return SimMessage(level="error", text=failed[1], elementId=el_id, paramKey=key)
+
+
+def _stopped(e: Exception, case, model, ctx, built
+             ) -> Optional[tuple[float, str, bool, Optional[tuple[str, str]]]]:
     """A run the engine stopped part-way, in the user's words: (when, the
-    message, whether the solution broke down), or None for any other
+    message, whether the solution broke down, the part and the table it is
+    about or None), or None for any other
     failure. A table read past an axis set to Error: the part's and the
     table's labels, the axis, the value read and the data's range in the
     app's units, as today's engine says it. A value that is not a number:
@@ -1910,12 +1920,12 @@ def _stopped(e: Exception, case, model, ctx, built) -> Optional[tuple[float, str
                         f"{got.group(2)}")
         return t, (f"{what} at t = {t:.2f} s — the run stopped there, as no result after it would "
                    f"mean anything: look for a division by zero, a square root or logarithm of a "
-                   f"negative number, or a block (a Script, say) that returns NaN."), True
+                   f"negative number, or a block (a Script, say) that returns NaN."), True, None
     got = re.search(r"the table '([^']+)' was read outside its data on its (\w+) axis"
                     r"(?: \(read at ([-+0-9.eE]+|NaN|inf); its data ([-+0-9.eE]+) to ([-+0-9.eE]+)"
                     r"(?: there, ([-+0-9.eE]+|-?inf) to ([-+0-9.eE]+|inf) in all)?\))?",
                     text)
-    words = None
+    words, about = None, None
     if got:
         inst, _, key = got.group(1).rpartition(".")
         el_id, axis = el_of.get(inst), _AXIS_WORDS.get(got.group(2), 0)
@@ -1943,9 +1953,10 @@ def _stopped(e: Exception, case, model, ctx, built) -> Optional[tuple[float, str
                      f"{use.unit}) at t = {t:.2f} s — the run stopped because this axis is set to "
                      f"stop the run (Error): extend the table, or set its outside-the-data setting "
                      f"to Clamp or Linear.")
+            about = (el_id, key)
     if words is None:  # (a table the app does not name: the engine's words)
         words = f"{text} — the run stopped there."
-    return t, words, False
+    return t, words, False, about
 
 
 class TableError(Exception):

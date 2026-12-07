@@ -10,7 +10,8 @@ const ALL_PASSED = "All data checks passed";
  *  every change) and the latest run's warnings and errors, or, while the
  *  engine refuses to read the model, the values it refused. A row selects the
  *  parts it is about and pans and zooms the diagram to them; a row about one
- *  parameter also opens the part's window at it. */
+ *  parameter also opens the part's window at it, one about an input with no
+ *  source Data Bus Connections at that input. */
 export function DataChecksPanel() {
   const problems = useProblems();
   const dataChecks = useProjectStore((s) => s.dataChecks);
@@ -31,7 +32,7 @@ export function DataChecksPanel() {
       // shows its value on the case line under the parameter
       if (p.caseId && project?.cases.some((c) => c.id === p.caseId)) useProjectStore.getState().setActiveCase(p.caseId);
       ui.openParamDialog(p.elementIds[0], p.paramKey);
-    }
+    } else if (p.portId && p.elementIds.length) ui.showBusInput(p.elementIds[0], p.portId);
   };
 
   const seen = new Map<string, number>();
@@ -98,7 +99,9 @@ export function DataChecksPanel() {
                     parts
                       ? p.paramKey
                         ? `Open ${p.elementIds.map((id) => labels.get(id))[0]} at this value`
-                        : `Show ${parts} on the diagram`
+                        : p.portId
+                          ? "Open Data Bus Connections at this input"
+                          : `Show ${parts} on the diagram`
                       : undefined
                   }
                 >
