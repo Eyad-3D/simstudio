@@ -55,7 +55,7 @@ import {
   type Place,
 } from "../components/canvas/portPlaces";
 import { formatNumber } from "../format";
-import { PLACE_GAP, freeSpot, type Rect } from "../components/canvas/addPart";
+import { PLACE_GAP, freeSpot, withName, type Rect } from "../components/canvas/addPart";
 
 export function uid(prefix: string): string {
   return `${prefix}-${Math.random().toString(36).slice(2, 9)}`;
@@ -210,7 +210,7 @@ function groupOffset(
   const size = { w: Math.max(...boxes.map((b) => b.x + b.w)) - x0, h: Math.max(...boxes.map((b) => b.y + b.h)) - y0 };
   const g = PLACE_GAP / 2;
   const taken = (project.systems.find((s) => s.id === systemId)?.elements ?? []).map((e) => {
-    const b = partBox(e, libraryById);
+    const b = withName(partBox(e, libraryById));
     return { x: b.x - g, y: b.y - g, w: b.w + 2 * g, h: b.h + 2 * g };
   });
   const spot = freeSpot(at ?? { x: x0 + 28, y: y0 + 28 }, size, [...taken, ...avoid], PLACE_GAP);
@@ -2927,13 +2927,17 @@ export const useProjectStore = create<ProjectState>((set, get) => {
       updateProject((draft) => {
         if (!task && driver) {
           const sys = draft.systems.find((x) => x.id === driver.sys.id);
-          sys?.elements.push({
+          const added: ElementInstance = {
             id: taskId,
             componentDefId: "signal.driving_task",
             label: "Imported lap",
             position: { x: driver.e.position.x - 200, y: driver.e.position.y },
             parameterOverrides: {},
-          });
+          };
+          // left of the Driver, or the nearest free room (it covered Brake FL)
+          const off = groupOffset(project, driver.sys.id, [added], get().libraryById, added.position);
+          added.position = { x: added.position.x + off.x, y: added.position.y + off.y };
+          sys?.elements.push(added);
           // its target into the Driver, unless something already feeds it
           const fed = draft.dataBusConnections.some(
             (d) =>

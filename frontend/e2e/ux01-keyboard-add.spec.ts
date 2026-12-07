@@ -2,7 +2,7 @@
 // added from the keyboard, and each drag has a pointer alternative
 // (double-click, or click the part and then the diagram).
 import { expect, test, type Page } from "@playwright/test";
-import { dockTab, newProject, nodeLayout, openApp, openExample } from "./ui-helpers";
+import { coversAPart, dockTab, newProject, nodeLayout, openApp, openExample } from "./ui-helpers";
 
 test.use({ viewport: { width: 1600, height: 1000 } });
 
@@ -74,6 +74,19 @@ test("UX-01: Add a part, a few letters and Enter adds the first part found; Down
   await page.keyboard.press("Enter");
   await expect(nodes(page)).toHaveCount(2);
   await expect(page.locator(".react-flow__node.selected")).toContainText("Brake");
+});
+
+// App pass 2, defect 16: added by a click and Enter, Power Consumer 2 landed
+// on Node FR's name and its wire
+test("UX-01: a part added with Enter covers no other part or name", async ({ page }) => {
+  await openApp(page);
+  const before = await nodes(page).count();
+  const consumer = page.locator("[data-component-id]", { hasText: "Power Consumer" }).first();
+  await consumer.click();
+  await page.keyboard.press("Enter");
+  await expect(nodes(page)).toHaveCount(before + 1);
+  await expect(page.locator(".react-flow__node.selected")).toContainText("Power Consumer 2");
+  expect(await coversAPart(page, "Power Consumer 2")).toBe(false);
 });
 
 test("UX-01: search matches descriptions and other names, at word starts", async ({ page }) => {

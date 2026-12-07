@@ -3,6 +3,7 @@
 // Add as case; the case then runs on the FS example.
 import { expect, test } from "@playwright/test";
 import { openApp, openFromMenu, openSummary, ribbonTab, runButton, showResults } from "./app";
+import { coversAPart } from "./ui-helpers";
 
 function motecCsv(): string {
   const lines = ['"Format","MoTeC CSV File"', "", '"Time","Lap Number","Ground Speed"', '"s","","km/h"'];
@@ -41,6 +42,9 @@ test("STD-35: a logged lap imports into a runnable cycle case in under a minute"
   await expect(dialog).toHaveCount(0);
   await expect(page.getByTitle("Active simulation case")).toContainText("session");
   expect(Date.now() - t0).toBeLessThan(60_000);
+  // the Driving Task it adds lands in free room (it covered Brake FL: app pass 2, defect 16)
+  await expect(page.locator(".react-flow__node", { hasText: "Imported lap" })).toHaveCount(1);
+  expect(await coversAPart(page, "Imported lap")).toBe(false);
 
   await runButton(page).click();
   await showResults(page);

@@ -51,7 +51,7 @@ import { useDismiss } from "../useDismiss";
 import { dropFmuFile } from "../../fmu";
 import type { ComponentDef, PortDef, PortKind } from "../../types";
 import { AddPartBox } from "./AddPartBox";
-import { PLACE_GAP, freeSpot, partSpot, wirePort, type Rect } from "./addPart";
+import { PLACE_GAP, freeSpot, partSpot, wirePort, withName, type Rect } from "./addPart";
 import { ElementNode, KIND_COLOR, KIND_LINE, type ElementFlowNode } from "./ElementNode";
 import { EnergyBars } from "./EnergyOverlay";
 import { useReportsStore } from "../../store/reportsStore";
@@ -482,12 +482,14 @@ function TopologyCanvasInner() {
     const gap = PLACE_GAP;
     const parts = (sys?.elements ?? []).map((el) => {
       const m = getInternalNode(el.id)?.measured;
-      return {
-        x: el.position.x - gap / 2,
-        y: el.position.y - gap / 2,
-        w: (m?.width ?? el.size?.width ?? DEFAULT_W) + gap,
-        h: (m?.height ?? el.size?.height ?? DEFAULT_H) + gap,
-      };
+      // with its name, which hangs under the measured box and wider than a small part
+      const b = withName({
+        x: el.position.x,
+        y: el.position.y,
+        w: m?.width ?? el.size?.width ?? DEFAULT_W,
+        h: m?.height ?? el.size?.height ?? DEFAULT_H,
+      });
+      return { x: b.x - gap / 2, y: b.y - gap / 2, w: b.w + gap, h: b.h + gap };
     });
     const floating = [...(overlayRef.current?.children ?? [])].flatMap((c) => {
       const r = c.getBoundingClientRect();

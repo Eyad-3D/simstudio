@@ -38,6 +38,21 @@ export function canvasShare(page: Page): Promise<{ w: number; h: number; pct: nu
   });
 }
 
+/** Whether the part named `label` covers another part's box or name, or
+ *  its name covers one (each name as drawn under its box). */
+export function coversAPart(page: Page, label: string): Promise<boolean> {
+  return page.evaluate((label) => {
+    const parts = [...document.querySelectorAll(".react-flow__node")].map((n) => ({
+      name: n.querySelector("[data-node-name]")?.textContent?.trim() ?? "",
+      rects: [...n.querySelectorAll("[data-node-box], [data-node-name]")].map((e) => e.getBoundingClientRect()),
+    }));
+    const me = parts.find((p) => p.name === label);
+    if (!me) throw new Error(`no part named ${label}`);
+    const hit = (a: DOMRect, b: DOMRect) => a.x < b.right && b.x < a.right && a.y < b.bottom && b.y < a.bottom;
+    return parts.some((p) => p !== me && p.rects.some((r) => me.rects.some((m) => hit(m, r))));
+  }, label);
+}
+
 /** Nodes on screen, overlapping pairs, and nodes not wholly inside the view. */
 export function nodeLayout(page: Page): Promise<{ count: number; overlaps: number; offscreen: number }> {
   return page.evaluate(() => {
