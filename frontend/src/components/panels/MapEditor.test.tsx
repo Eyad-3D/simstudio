@@ -172,7 +172,7 @@ test("the grid shows a slice: rows and columns two inputs, the third held; a pas
   expect(cell(1, 2).textContent).toBe("106");
 });
 
-test("a breakpoint on a held axis adds a whole slice copied from the nearest, and says so", async () => {
+test("a breakpoint on a held axis adds a whole slice interpolated between its neighbours, and says so (app pass 2, defect 19)", async () => {
   mapOf3();
   await press(button("Add", form().querySelector(".ss-table-held")!));
   const input = form().querySelector<HTMLInputElement>('input[aria-label="New Temp breakpoint"]')!;
@@ -181,8 +181,14 @@ test("a breakpoint on a held axis adds a whole slice copied from the nearest, an
   setValue(input, "8");
   key(input, "Enter");
   expect(gridKeys(maps().loss, 3)[0]).toEqual(["0", "8", "10"]);
-  expect((maps().eff as Record<string, Grid>)["8"]).toEqual((maps().eff as Record<string, Grid>)["10"]);
-  expect(status()).toBe("Temp now has a breakpoint at 8 °C; its values are copied from the one at 10 °C, in every output.");
+  // 0.8 of the way from the slice at 0 (100…103) to the one at 10 (104…107): the map is unchanged
+  expect((maps().eff as Record<string, Grid>)["8"]).toEqual({
+    "0": { "0": 103.2, "100": 104.2 },
+    "50": { "0": 105.2, "100": 106.2 },
+  });
+  expect(status()).toBe(
+    "Temp now has a breakpoint at 8 °C; its values are interpolated between the ones at 0 and 10 °C, in every output.",
+  );
   // it is the slice shown now; Remove takes it out again, in every output
   await press(button("Remove", form().querySelector(".ss-table-held")!));
   expect(gridKeys(maps().eff, 3)[0]).toEqual(["0", "10"]);

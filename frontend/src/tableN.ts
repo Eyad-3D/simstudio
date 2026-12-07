@@ -45,20 +45,6 @@ function atLevel(t: Grid, axis: number, fn: (node: TableN) => TableN): Grid {
   return out;
 }
 
-/** The breakpoint of `keys` nearest to `n` (the lower one on a tie). */
-export function nearest(keys: string[], n: number): string {
-  return keys.reduce((best, k) => (Math.abs(Number(k) - n) < Math.abs(Number(best) - n) ? k : best), keys[0]);
-}
-
-/** A new breakpoint `key` on axis `axis`: its points copy those of the
- *  nearest breakpoint there, in every slice. */
-export function addBreakpoint(t: Grid, axis: number, key: string): Grid {
-  return atLevel(t, axis, (node) => {
-    const keys = Object.keys(node);
-    if (keys.some((k) => Number(k) === Number(key)) || keys.length === 0) return node;
-    return { ...node, [key]: structuredClone(node[nearest(keys, Number(key))]) };
-  });
-}
 
 /** (1 − w)·a + w·b, entry by entry; where one side has no entry, the other's. */
 function blend(a: Grid | undefined, b: Grid | undefined, w: number): Grid | undefined {

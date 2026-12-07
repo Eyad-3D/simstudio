@@ -1,12 +1,12 @@
 import { expect, test } from "vitest";
 import {
   addAxis,
-  addBreakpoint,
   dropAxis,
   filled,
   getAt,
   gridKeys,
   gridValues,
+  insertBreakpoint,
   removeBreakpoint,
   renameBreakpoint,
   setAt,
@@ -33,10 +33,10 @@ test.each([1, 2, 3, 4])("depth %i: the breakpoints of each axis, and the values 
   expect(JSON.parse(JSON.stringify(t))).toEqual(t);
 });
 
-test.each([1, 2, 3, 4])("depth %i: a breakpoint added on any axis copies its nearest, in every slice", (depth) => {
+test.each([1, 2, 3, 4])("depth %i: a breakpoint added past the end of any axis copies the edge, in every slice", (depth) => {
   for (let axis = 0; axis < depth; axis++) {
     const near = String(10 * (axis + 1));
-    const t = addBreakpoint(grid(depth), axis, String(10 * (axis + 1) + 1));
+    const t = insertBreakpoint(grid(depth), axis, String(10 * (axis + 1) + 1));
     const keys = gridKeys(t, depth);
     expect(keys[axis]).toEqual(["0", near, String(10 * (axis + 1) + 1)]);
     expect(gridValues(t)).toHaveLength(3 * 2 ** (depth - 1));

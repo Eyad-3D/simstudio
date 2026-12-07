@@ -123,8 +123,9 @@ its breakpoints, so the grid is one *slice* of the table:
    the breakpoint to hold it at. The grid, the plot and **Copy** and
    **Paste** all work on that slice.
 3. To add a breakpoint on a held axis, click **Add** beside its list, type
-   the value in the unit shown and press **Enter**. Its slice starts as a
-   copy of the nearest breakpoint's, and the line under the lists says
+   the value in the unit shown and press **Enter**. Its slice starts
+   interpolated between its neighbours, so the table does not change
+   (past an end, a copy of the edge), and the line under the lists says
    which. **Remove** removes the breakpoint shown and its slice.
 
 **Add** *axis* and **Row(s)**, **Col(s)** in the toolbar add and delete
