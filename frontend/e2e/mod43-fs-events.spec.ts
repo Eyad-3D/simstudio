@@ -21,6 +21,8 @@ test("MOD-43: one click runs the four FS events and shows their points", async (
       timeout: 60_000,
     });
   }
+  // shown where it is, far down Cases & Parameters (app pass 2, slow task 6)
+  await expect(table).toBeInViewport();
   // no reference times yet: no points, and the table says what to set
   await expect(table.getByRole("row", { name: /^Skidpad/ })).toContainText("Reference time");
 

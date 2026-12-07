@@ -2888,7 +2888,7 @@ export const useProjectStore = create<ProjectState>((set, get) => {
       // the points are in Cases & Parameters, on the model's page: shown
       // there when the user is on it (UX-21)
       const ui = useUIStore.getState();
-      if (!failed && ui.ribbonTab !== "results" && ui.ribbonTab !== "start") ui.focusPanel("cases");
+      if (!failed && ui.ribbonTab !== "results" && ui.ribbonTab !== "start") showFsPoints();
       log("info", "Formula Student events run: their points are in Cases & Parameters → Formula Student points.");
       announce(
         failed
@@ -3705,6 +3705,18 @@ export function openStudyCharts(studyId: string): void {
   ui.setRibbonTab("results");
 }
 
+/** Cases & Parameters at its Formula Student points, which sit far down the
+ *  panel: what the events' notice offers. */
+function showFsPoints(): void {
+  useUIStore.getState().focusPanel("cases");
+  // (a panel brought to the front draws on the next frame)
+  requestAnimationFrame(() =>
+    requestAnimationFrame(() =>
+      document.querySelector("[aria-label='Formula Student points']")?.scrollIntoView?.({ block: "start" }),
+    ),
+  );
+}
+
 /** Do what a finish notice's button offers (UX-21), and put the notice away. */
 export function followNotice(target: "show" | "study"): void {
   const { finishNotice: n, dismissFinishNotice } = useProjectStore.getState();
@@ -3715,7 +3727,8 @@ export function followNotice(target: "show" | "study"): void {
   else if (n.show === "results") ui.setRibbonTab("results");
   else {
     if (ui.ribbonTab === "results" || ui.ribbonTab === "start") ui.setRibbonTab("home");
-    ui.focusPanel(n.show === "cases" ? "cases" : "messages");
+    if (n.show === "cases") showFsPoints();
+    else ui.focusPanel("messages");
   }
 }
 
