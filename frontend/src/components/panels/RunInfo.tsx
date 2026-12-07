@@ -30,6 +30,13 @@ export function runLabel(r: RunNaming): string {
   return [r.caseName, r.name ?? runTime(r), outcome].filter(Boolean).join(" · ");
 }
 
+/** A run's name among others drawn with it: its short label, and its case
+ *  as well when they are runs of more than one case (each example's stored
+ *  run is called "Stored result"). */
+export function runAmong(r: RunNaming & { caseId: string }, drawn: { caseId: string }[]): string {
+  return new Set(drawn.map((d) => d.caseId)).size > 1 ? `${r.caseName} · ${runShort(r)}` : runShort(r);
+}
+
 /** Compact run label for legends/overlay chips — swept value if present,
  *  else its name or clock time. */
 export function runShort(r: RunNaming): string {

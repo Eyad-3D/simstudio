@@ -2,7 +2,7 @@ import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { expect, it } from "vitest";
 import type { SimRun } from "../../types";
-import { RunInfo } from "./RunInfo";
+import { RunInfo, runAmong } from "./RunInfo";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -34,4 +34,17 @@ it("lists the live edits a run took, one it did not make marked with its note", 
   ]);
   expect(items[1].title).toBe(note);
   expect(items[0].title).toBe("");
+});
+
+it("names runs drawn together by their case when they are of more than one case", () => {
+  const stored = (caseId: string, caseName: string) =>
+    ({ caseId, caseName, startedAt: 0, status: "success", name: "Stored result" }) as const;
+  const city = stored("c1", "City Cycle");
+  const wltc = stored("c2", "WLTC Winter");
+  expect([city, wltc].map((r) => runAmong(r, [city, wltc]))).toEqual([
+    "City Cycle · Stored result",
+    "WLTC Winter · Stored result",
+  ]);
+  // runs of one case (a sweep, a rerun) keep their short names
+  expect(runAmong(city, [city, { ...city, name: "18:24:21" }])).toBe("Stored result");
 });

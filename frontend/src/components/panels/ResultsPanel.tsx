@@ -52,7 +52,7 @@ import {
 import { csvBlob } from "./csv";
 import { MeasurePanel, cursorsIn, measurePlugin } from "./Measure";
 import { Plot, axisStyle, syncX, type PlotHandle, type PlotOptions } from "./Plot";
-import { RunChanges, RunInfo, runLabel, runShort, runTime } from "./RunInfo";
+import { RunChanges, RunInfo, runAmong, runLabel, runShort, runTime } from "./RunInfo";
 import { RunsTable } from "./RunsTable";
 import { isQuickRun, isShipped, ranText, runRows, type RunRow } from "./runRows";
 import { DiffStrip, type DiffLook } from "./DiffStrip";
@@ -466,7 +466,7 @@ export function ResultsPanel() {
                 ? [5, 3]
                 : undefined,
           faint,
-          legend: faint ? `baseline · ${chLabel}` : multiRun ? `${runShort(r)} · ${chLabel}` : chLabel,
+          legend: faint ? `baseline · ${chLabel}` : multiRun ? `${runAmong(r, plotRuns)} · ${chLabel}` : chLabel,
           channel: c,
           run: r,
         });
@@ -926,9 +926,9 @@ export function ResultsPanel() {
   // then the other overlaid runs
   const columns = activeRun
     ? [
-        { run: activeRun, head: multiRun ? runShort(activeRun) : baseline ? "This run" : "Value" },
+        { run: activeRun, head: multiRun ? runAmong(activeRun, plotRuns) : baseline ? "This run" : "Value" },
         ...(baseline ? [{ run: baseline, head: "Baseline" }] : []),
-        ...overlayRuns.filter((r) => r !== baseline).map((r) => ({ run: r, head: runShort(r) })),
+        ...overlayRuns.filter((r) => r !== baseline).map((r) => ({ run: r, head: runAmong(r, plotRuns) })),
       ]
     : [];
 
