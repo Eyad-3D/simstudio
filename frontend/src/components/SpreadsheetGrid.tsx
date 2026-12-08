@@ -150,8 +150,9 @@ export function SpreadsheetGrid({
 }: {
   matrix: GridCell[][];
   onCommit: (r: number, c: number, text: string) => void;
-  /** returns a message when the block cannot be pasted (nothing changes) */
-  onPasteBlock: (r: number, c: number, block: string[][]) => string | void;
+  /** returns a message when the block cannot be pasted (nothing changes),
+   *  or a note on what the paste did that the user should know */
+  onPasteBlock: (r: number, c: number, block: string[][]) => string | { note: string } | void;
   onClearRange?: (cells: { r: number; c: number }[]) => void;
   onSelectionChange?: (range: GridRange) => void;
   validate?: (r: number, c: number, text: string) => GridIssue | null;
@@ -307,7 +308,7 @@ export function SpreadsheetGrid({
     );
     for (const x of changes) block[x.r - r0][x.c - c0] = x.text;
     const problem = ownStep(() => onPasteBlock(r0, c0, block));
-    if (problem) setNotice({ level: "error", text: problem.replace(/^Paste not applied/, "Not applied") });
+    if (typeof problem === "string") setNotice({ level: "error", text: problem.replace(/^Paste not applied/, "Not applied") });
     else say(done);
   };
   /** Every selected value set to `text` (typed in the unit shown). */
@@ -605,7 +606,9 @@ export function SpreadsheetGrid({
       if (cellAt(r, c)?.text !== block[0][0]) ownStep(() => onCommit(r, c, block[0][0]));
       setNotice(issue);
     } else {
-      const problem = ownStep(() => onPasteBlock(r, c, block));
+      const res = ownStep(() => onPasteBlock(r, c, block));
+      const problem = typeof res === "string" ? res : undefined;
+      const note = typeof res === "object" && res ? ` ${res.note}` : "";
       if (problem && onImportText && !own) {
         // a block that does not fit here: the preview shows how it can be read
         setNotice(null);
@@ -629,8 +632,9 @@ export function SpreadsheetGrid({
           `The paste went past the end of the table: added ${added.join(" and ")}. A breakpoint the paste did not give continues the last step.` +
             (empty
               ? ` ${empty} new cell${empty > 1 ? "s" : ""} the paste did not reach ${empty > 1 ? "are" : "is"} empty: fill ${empty > 1 ? "them" : "it"} in, or delete ${empty > 1 ? "their rows or columns" : "its row or column"}.`
-              : ""),
-          empty ? "warning" : "info",
+              : "") +
+            note,
+          empty || note ? "warning" : "info",
         );
       else setNotice(null);
     }
