@@ -206,18 +206,32 @@ def test_c_level_endless_loop_fails_within_the_limit():
     # ordinary (checked) script through simulate(). (A growing loop such as
     # list(iter(int, 1)) may hit the memory cap first, which fails the run too.)
     import app.solver.scripting as scripting
+    from app.solver import new_engine
+    code = ("def step(t, dt, inputs, state, params):\n"
+            "    return {'cmd_out': float(any(iter(int, 1)))}\n")
     orig = scripting.TIME_LIMIT_S
     scripting.TIME_LIMIT_S = 0.3
     try:
-        t0 = time.perf_counter()
-        result = simulate(_scripted(
-            "def step(t, dt, inputs, state, params):\n"
-            "    return {'cmd_out': float(any(iter(int, 1)))}\n"), "case")
-        assert time.perf_counter() - t0 < 10
+        result = simulate(_scripted(code), "case")
     finally:
         scripting.TIME_LIMIT_S = orig
     assert result.status == "failed"
     assert any("did not return within 0.3 s" in m.text for m in result.messages)
+    # The kill itself is timed on a worker that has started, as a run starts
+    # it (on Windows inside the AppContainer): 0.3 s and the 0.5 s margin,
+    # then the worker's end. The whole run above is not timed: a container's
+    # Python takes seconds to start on a busy machine (the sandbox allows it
+    # 30 s), and twice in CI that took the run past the 10 s this test once
+    # gave it (10.96 s and 10.92 s).
+    sb = ScriptSandbox([ScriptSpec("s", "Probe", code, [], {})], time_limit=0.3,
+                       strict=new_engine.WORKER_CONFINED)
+    try:
+        t0 = time.perf_counter()
+        with pytest.raises(ScriptError, match="did not return within 0.3 s"):
+            sb.run("s", "Probe", 0.0, 0.01, {}, {})
+        assert time.perf_counter() - t0 < 5
+    finally:
+        sb.close()
 
 
 def test_memory_bomb_fails_the_run():
