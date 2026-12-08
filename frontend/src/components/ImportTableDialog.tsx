@@ -160,22 +160,12 @@ function ImportTableDialog({
           {result && (
             <>
               <div className="flex flex-wrap items-end gap-2">
-                {result.sheets.length > 1 && (
-                  <label className="flex flex-col gap-0.5">
-                    <span className="text-meta text-[color:var(--ss-text-dim)]">Sheet</span>
-                    <select
-                      className="ss-input"
-                      value={result.sheet}
-                      onChange={(e) => setOptions({ sheet: e.target.value })}
-                    >
-                      {result.sheets.map((s) => (
-                        <option key={s.name} value={s.name}>
-                          {s.name}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                )}
+                <SheetField
+                  fileName={file.name}
+                  sheet={result.sheet}
+                  sheets={result.sheets}
+                  onPick={(sheet) => setOptions({ sheet })}
+                />
                 <label className="flex flex-col gap-0.5">
                   <span className="text-meta text-[color:var(--ss-text-dim)]">Cells (e.g. B3:F20)</span>
                   <input
@@ -426,6 +416,48 @@ export function Preview({
   );
 }
 
+/** A workbook's sheet that was read, or null: a text file's "sheet" is the
+ *  file itself, and "*" is every sheet. */
+export function workbookSheet(fileName: string, sheet: string | null | undefined): string | null {
+  return /\.xls[xm]$/i.test(fileName) && sheet && sheet !== "*" ? sheet : null;
+}
+
+/** The sheet read: a choice when the workbook has several, else its name
+ *  (none for a text file). */
+export function SheetField({
+  fileName,
+  sheet,
+  sheets,
+  onPick,
+}: {
+  fileName: string;
+  sheet: string;
+  sheets: { name: string }[];
+  onPick: (sheet: string) => void;
+}) {
+  if (sheets.length > 1)
+    return (
+      <label className="flex flex-col gap-0.5">
+        <span className="text-meta text-[color:var(--ss-text-dim)]">Sheet</span>
+        <select className="ss-input" value={sheet} onChange={(e) => onPick(e.target.value)}>
+          {sheets.map((s) => (
+            <option key={s.name} value={s.name}>
+              {s.name}
+            </option>
+          ))}
+        </select>
+      </label>
+    );
+  const read = workbookSheet(fileName, sheet);
+  if (!read) return null;
+  return (
+    <div className="flex flex-col gap-0.5" data-import-sheet>
+      <span className="text-meta text-[color:var(--ss-text-dim)]">Sheet</span>
+      <span className="py-[3px]">{read}</span>
+    </div>
+  );
+}
+
 /** The first cells of the sheet as read, to see where the data is; the
  *  cells a problem names (`marked`, "B7") are outlined. */
 export function Cells({ cells, marked }: { cells: api.TableImport["cells"]; marked?: Set<string> }) {
@@ -623,22 +655,12 @@ export function ImportCycleDialog({
           {result && (
             <>
               <div className="flex flex-wrap items-end gap-2">
-                {result.sheets.length > 1 && (
-                  <label className="flex flex-col gap-0.5">
-                    <span className="text-meta text-[color:var(--ss-text-dim)]">Sheet</span>
-                    <select
-                      className="ss-input"
-                      value={result.sheet}
-                      onChange={(e) => setOptions({ sheet: e.target.value })}
-                    >
-                      {result.sheets.map((s) => (
-                        <option key={s.name} value={s.name}>
-                          {s.name}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                )}
+                <SheetField
+                  fileName={file?.name ?? ""}
+                  sheet={result.sheet}
+                  sheets={result.sheets}
+                  onPick={(sheet) => setOptions({ sheet })}
+                />
                 <label className="flex flex-col gap-0.5">
                   <span className="text-meta text-[color:var(--ss-text-dim)]">Cells (e.g. B3:F20)</span>
                   <input
