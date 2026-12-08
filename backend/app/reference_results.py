@@ -2,7 +2,8 @@
 
 Each example has ``projects/reference/<example>.json``: for every case that
 is not a live (paced) copy, its status, every summary value and a few
-comparison signals recorded every second (vehicle speed and target, battery
+comparison signals recorded every second, more often in a run shorter than
+ten minutes (vehicle speed and target, battery
 SOC and power, motor speed and torque, engine fuel rate, as the model has
 them), plus how it was made (app version, git commit, the engine and its
 solver options, date, machine and the tests/golden/CHANGES.md entry that
@@ -33,7 +34,8 @@ SIGNALS = [
     ("motor.emotor", "sig_speed"), ("motor.emotor", "sig_torque"),
     ("engine.combustion", "sig_fuel_rate"),
 ]
-STEP_S = 1.0  # recorded every second
+STEP_S = 1.0  # recorded every second at most,
+MIN_POINTS = 600  # and at least this often in a run: a 4 s sprint keeps its shape
 
 
 def path_of(example_id: str) -> Path:
@@ -49,8 +51,9 @@ def _git_commit() -> Optional[str]:
 
 
 def record(project, result: SimResult) -> dict:
-    """A case's stored result: status, summary and the comparison signals at
-    1 s (the run's own points where it records more often)."""
+    """A case's stored result: status, summary and the comparison signals
+    every second, or every 1/600 of a shorter run (the run's own points where
+    it records less often)."""
     types = {el.id: el.componentDefId for s in project.systems for el in s.elements}
     wanted = [(t, p) for t, p in SIGNALS]
     signals = []
@@ -58,9 +61,10 @@ def record(project, result: SimResult) -> dict:
     for ch in result.channels:
         if (types.get(ch.elementId), ch.portId) not in wanted:
             continue
-        keep = [i for i, p in enumerate(ch.timeSeries)  # every second, and the end
+        step = min(STEP_S, ch.timeSeries[-1]["t"] / MIN_POINTS) or STEP_S
+        keep = [i for i, p in enumerate(ch.timeSeries)  # every step, and the end
                 if i == 0 or i == len(ch.timeSeries) - 1
-                or int(p["t"] / STEP_S + 1e-9) > int(ch.timeSeries[i - 1]["t"] / STEP_S + 1e-9)]
+                or int(p["t"] / step + 1e-9) > int(ch.timeSeries[i - 1]["t"] / step + 1e-9)]
         times = times or [round(ch.timeSeries[i]["t"], 3) for i in keep]
         signals.append({"elementId": ch.elementId, "portId": ch.portId, "label": ch.label,
                         "unit": ch.unit, "values": [ch.timeSeries[i]["value"] for i in keep]})
@@ -87,7 +91,7 @@ def solver_line(results: dict[str, SimResult]) -> str:
                      "at most 0.01 s")
         if kind not in kinds:
             kinds.append(kind)
-    return f"the app's engine ({', '.join(engines)}): {'; '.join(kinds)}; recorded every 1 s"
+    return f"the app's engine ({', '.join(engines)}): {'; '.join(kinds)}; recorded every 1 s, or {MIN_POINTS} times in a shorter run"
 
 
 def write(example_id: str, project, results: dict[str, SimResult], note: str) -> Path:

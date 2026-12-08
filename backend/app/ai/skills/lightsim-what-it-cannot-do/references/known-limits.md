@@ -14,31 +14,30 @@ Read the full page before relying on a number: https://github.com/Eyad-3D/simstu
 - **Profiles and the command line** : a Driving Task's or Road Profile's **Import from file…**, `lightsim-backend import-table` and a table on its own sheet of the parameter sheet read two columns or a single matrix only, as before.
 - **Without the engine** (the app running on its bundled data) the import and its preview are not available; a plain block of numbers still pastes into the cells.
 
-### What else the new engine refuses or stops
+### What else a run refuses or stops
 
-- **A value outside its parameter's limits is refused** (`NEW-LIMITS`).
-- **One count the older engine kept is missing** : how many tables a run read past their data (each such table still has its own rows).
+- **A value outside its parameter's limits is refused.** Data Checks refuse it, the part's own value or the case's over it (an Ambient temperature of -300 °C, a Vehicle wheelbase of 0, a battery margin over 100 %); a study's point, which they never see, is refused by the run in the same words.
+- **There is no count of the tables a run read past their data** (each such table still has its own rows).
 - **Some figures differ from the older engine's by more than the band the
   two engines are compared at, and no class of difference explains them
   yet** : the energy of a gear shift, a clutch that never locks exactly, the axle loads under load transfer, a car coasting up a grade (16.66 against 20.39 for the energy test's m g h), the slip Traction Control holds after the launch ramp (0.359 against under 0.3), …
 - **An Engine driven to its maximum speed can stop a run by switching
-  without end** (`RUN-EVENT-STORM`), where the older engine warned or finished.
+  without end.** See *A machine driven to its maximum speed* below.
 - **An E-Motor on an empty battery feeds its own spin losses from the
   shaft.** Where its supply cannot cover even the losses of its spinning rotor, the motor takes what the supply gives, and the rest of those losses brakes the shaft (as its *Drag Torque* does with the inverter off).
-- **A map whose sheets cover different ranges is judged against the
-  sheets each read uses** : a read is past the data only where a sheet it uses is read past that sheet's own range.
+- **A map whose sheets cover different ranges is judged against the sheets
+  each read uses** : a read is past the data only where a sheet it uses is read past that sheet's own range.
 - **A shaft whose parts together have no inertia is refused by Data
-  Checks** , naming its parts: the new engine cannot work out how fast it turns (`SINGULAR-LOOP`), where the older engine lumped every inertia together.
-- **A run the engine's integrator stops part-way fails with *Not run* and
-  `NEW-FAILED`** (`RUN-INTEGRATOR`, `RUN-EVENT-STORM`), even after it showed points: the wording says *Not run* where the run showed, say, 321 s.
+  Checks** , naming its parts: how fast it turns cannot be worked out.
+- **A run the engine stops part-way fails with *Not run** *, even after it showed points: the wording says *Not run* where the run showed, say, 321 s.
 - **A table or a Driving Task's profile edited during a live run takes
-  effect on the next run** (the engine builds them into the model as data), with a note in the run's messages, and a block's value at an output point is the one after its tick (a Script, FMU or Delay), where the older engine showed the one before.
+  effect on the next run** (the engine builds them into the model as data), with a note in the run's messages, and a block's value at an output point is the one after its tick (a Script, FMU or Delay).
 
 ## Results that can be wrong today
 
 ### Machines and maps at the edge of their data
 
-Since 0.3 an E-Motor has a *Maximum Speed* (left at 0, the last speed point of its full-load curve): its drive torque falls to zero over the last 2 % below it, and above it the inverter is off.
+An E-Motor has a *Maximum Speed* (left at 0, the last speed point of its full-load curve): its drive torque falls to zero over the last 2 % below it, and above it the inverter is off.
 
 ### A "success" checks the trace and the data edges, not plausibility
 
@@ -62,7 +61,7 @@ A Race Track's *Lift-and-Coast* and *Energy Target* (MOD-44) save energy only by
 
 ### Imported laps are drive cycles against time
 
-**Import lap** (STD-35) makes a lap from a logger or lap simulator into a drive cycle, which runs as any cycle case does (it can also make a *Lap* case, which runs on the new engine):
+**Import lap** (STD-35) makes a lap from a logger or lap simulator into a drive cycle, which runs as any cycle case does (it can also make a *Lap* case):
 
 ### The Traction Control block is a simple slip loop
 
@@ -82,7 +81,7 @@ A part's parameters, tables, help card and limit messages show the unit chosen f
 
 ### An example's stored result holds a few signals
 
-An example opened from **Open** or the *Start* page shows its stored results (CON-15), named *Stored result*: the summary, the expected values and seven comparison signals (vehicle speed and target, battery SOC and power, motor speed and torque, engine fuel rate) every second.
+An example opened from **Open** or the *Start* page shows its stored results (CON-15), named *Stored result*: the summary, the expected values and seven comparison signals (vehicle speed and target, battery SOC and power, motor speed and torque, engine fuel rate) every second, or 600 times in a run shorter than ten minutes, such as an acceleration test.
 
 ### Component models with known errors
 
@@ -99,20 +98,23 @@ An example opened from **Open** or the *Start* page shows its stored results (CO
 ### Energy, duty and limit reports
 
 - **A lap case books its gears and friction brakes as the Vehicle's.** In a cycle case every part keeps its own energy books and the *Energy* view shows them part by part, each gear, clutch, brake and wheel included; its *Not accounted for* is what is left over: on the examples at the default tolerance, from about 1e-5 % of the …
-- **The duty and the limit band come from the engine's integrals and a
-  0.1 s trace.** The duty is taken from the engine's integrals over every step it takes, so its totals cover the whole run; the limit band is read from a 0.1 s trace of the run, each change at the run's own event inside it where there is one, so a state shorter than 0.1 s can…
-- **The new engine judges a few checks its own way.** A battery's averaged power peak is over every step the engine took; a motor's or engine's time above its maximum speed is that of a 0.1 s trace of its speed (0.01 s in a case that is not a drive cycle); which supply limit held the car back, or cut a consumer …
+- **The duty and the limit band come from the engine's integrals and a 0.1
+  s trace.** The duty is taken from the engine's integrals over every step it takes, so its totals cover the whole run; the limit band is read from a 0.1 s trace of the run, each change at the run's own event inside it where there is one, so a state shorter than 0.1 s can…
+- **Some run checks are read from a trace of the run.** A battery's averaged power peak is over every step the engine took.
+- **A table is judged where its part uses it** (an E-Motor's drag table while it is unpowered, its loss map and full-load curve while it is powered, an engine's drag table while it is not fired or its idle governor brakes, its fuel map while it is fired, a Climate Control's demand table while it asks for …
+- **A table axis set to Error stops the run** where the engine reads the table past its data and uses the value, naming the table and the time.
+- **The Driver's Traction Command shows the recuperation it asks for.** The motor's supply cuts it to what it takes and the friction brakes take the rest, so the braking is right and the channel shows the larger share.
 - **Live runs.** A live run streams each point as the engine records it, and a live edit takes effect at the run's next output point, as an event there.
-- **Quick mode gives a cycle's totals only.** A case in quick mode (*Run mode*: *Quick*) runs on the new engine's fast mode: the cycle's speed is prescribed and the Driver's pedal worked out back from it, every 1 s, so it gives the summary rows that add up over the run (energies, SOC, consumptions, range…
-- **Text components need a project file edit.** A part can read its equations from a text file (its `textFile`, see Write a part as text); there is no editor for it in the app, and the file is not kept inside the project (it must be inside the projects folder, links followed, or the run fails with `NEW-TEX…
-- **A `when` set exactly at a limit the model holds can stop the run.** In a text component, a `when` that compares a value with exactly a limit the model holds a value at (a counter of the battery's power above 80 kW beside the Accumulator's 80 kW *Output Power Limit*) can stop the new engine with an event storm: once the batter…
-- **FMUs step at their own points.** An FMU is given its inputs at each multiple of its Communication Step, steps to the next and is read there (as FMPy and fmusim run it); the older engine stepped it to the end of the solver step it was in, so an FMU's outputs differ from that engine's by up to…
-- **A run the new engine cannot follow can take minutes to be refused, or
-  not end.** A run has no time limit unless the caller gives one (the app gives none; the Python module's `time_limit=` does, and its `memory_limit=` is 4 GB when not given, counting the recorded results and the events, not everything the run holds).
-- **A PID's and a Lookup's Sample Time follow a 10 ms step.** The engine runs a PID block, and a Lookup block with a Sample Time over 10 ms, at the instants the older engine did: every 10 ms step while the Sample Time is within it, otherwise the first step at or after each multiple of the Sample Time, holding the output…
-- **A machine driven to its maximum speed.** A motor or engine driven above its maximum speed by something else (a downhill grade, an engine or another motor on its shaft) is not a case of the table stopping the run: the engine reads the motor's full-load and loss maps at its speed held to the maximum, …
-- **A Driver with no P gain can succeed.** A Driver whose *Kp* is 0 follows the cycle (on the BEV, within 1.6 km/h), where the older engine lagged it by about 17 km/h and warned.
-- **A value outside its limits is refused.** A study's point can hold a value that Data Checks would refuse for a single run (a negative pressure, a CG height below 0, a wheel's load share of 0): the older engine read many such values clamped, the new engine refuses the run with the code `NEW-LIMITS` an…
+- **Quick mode gives a cycle's totals only.** A case in quick mode (*Run mode*: *Quick*) runs in fast mode: the cycle's speed is prescribed and the Driver's pedal worked out back from it, every 1 s, so it gives the summary rows that add up over the run (energies, SOC, consumptions, range, distance, each …
+- **Text components need a project file edit.** A part can read its equations from a text file (its `textFile`, see Write a part as text); there is no editor for it in the app, and the file is not kept inside the project (it must be inside the projects folder, links followed, or the run fails).
+- **A `when` set exactly at a limit the model holds can stop the run.** In a text component, a `when` that compares a value with exactly a limit the model holds a value at (a counter of the battery's power above 80 kW beside the Accumulator's 80 kW *Output Power Limit*) can stop the run with an event storm: once the battery is he…
+- **FMUs step at their own points.** An FMU is given its inputs at each multiple of its Communication Step, steps to the next and is read there (as FMPy and fmusim run it).
+- **A run the engine cannot follow can take minutes to be refused, or not
+  end.** A run has no time limit unless the caller gives one (the app gives none; the Python module's `time_limit=` does, and its `memory_limit=` is 4 GB when not given, counting the recorded results and the events, not everything the run holds).
+- **A PID's and a Lookup's Sample Time follow a 10 ms step.** A PID block, and a Lookup block with a Sample Time over 10 ms, runs every 10 ms while the Sample Time is within it, otherwise at the first 10 ms mark at or after each multiple of the Sample Time, holding the output in between.
+- **A machine driven to its maximum speed.** A motor or engine driven above its maximum speed by something else (a downhill grade, an engine or another motor on its shaft) is not a case of the table stopping the run: the engine reads the motor's full-load and loss maps at its speed held to the maximum.
+- **A Driver with no P gain can succeed.** A Driver whose *Kp* is 0 follows the cycle (on the BEV, within 1.6 km/h), and the run shows success.
+- **A value outside its limits is refused.** A study's point can hold a value that Data Checks would refuse for a single run (a negative pressure, a CG height below 0, a wheel's load share of 0): the run is refused with Data Checks' own words.
 - **Fuel energy is a heating value you set.** The fuel's energy is the fuel burnt × the Fuel Tank's *Fuel Heating Value* (42.9 MJ/kg, petrol, by default; background knowledge, not checked against a source; a model without a Fuel Tank uses that default), and hydrogen's is 119.96 MJ/kg (33.3 kWh/kg).
 - **A wheel's In and Out count both ways.** A wheel's *In* is what its axle gave it while driving and what the car gave it while braking, its *Out* the same the other way, so a wheel that drove and braked shows more than either; its *Lost* (the tyre's slip) is what it lost in both.
 - **A motor's current is its DC current.** The *Duty* view's *DC current* is the motor's electrical power over its bus voltage; the current in the motor's windings (phase current), which sets the inverter's sizing, is not modelled.
@@ -140,8 +142,8 @@ An example opened from **Open** or the *Start* page shows its stored results (CO
 - **Sweeps run side by side, but single runs do not.** A sweep's runs go in worker processes, one per processor core less one (ENG-05; LightSim counts logical processors, so on a computer with hyper-threading it may start more than its physical cores less one), and fewer when half the computer's memory would not …
 - **A sweep's time left is an estimate.** It is worked out from the pace of the points that have ended so far, which run side by side; it shows only once a point has ended, and it grows when later points take longer (a heavier car or a slower lap runs longer).
 - **The Study view charts results against one swept value.** Each chart has the first swept parameter on its x axis; the endurance energy study's power limit is a line each, and a study of more parameters cannot be made from the app yet.
-- **Peaks between recorded points are stored but not drawn.** Since 0.3 every stored point also keeps each channel's lowest, highest and time-averaged value since the point before it, taken at every step the engine's integrator takes (ENG-16), so a regeneration burst between two points is in the run: with *Store every* …
-- **The Results page shows at most 3 decimals.** Since 0.3, stored values and summary numbers keep full precision (ENG-16): one more kilogram on the Battery Electric Car changes its City Cycle's consumption and final SOC, and the energies are the engine's integrals over the run; each part's energy books, th…
+- **Peaks between recorded points are stored but not drawn.** Every stored point also keeps each channel's lowest, highest and time-averaged value since the point before it, taken at every step the engine's integrator takes (ENG-16), so a regeneration burst between two points is in the run: with *Store every* 10 on the …
+- **The Results page shows at most 3 decimals.** Stored values and summary numbers keep full precision (ENG-16): one more kilogram on the Battery Electric Car changes its City Cycle's consumption and final SOC, and the energies are the engine's integrals over the run; each part's energy books, the *Energy* …
 - **Cursor integrals come from the recorded points.** The *Results* chart's cursors integrate the stored points with the trapezoid rule, so they differ a little from the summary's energies, which the engine integrates over every step it takes: on the Battery Electric Car's City Cycle (a point every 1 s), the bat…
 - **Long runs with many lines zoom less smoothly.** On a 1-hour run (36,001 points) with 7 channels ticked and the baseline drawn faint as well (14 lines), the mouse wheel zooms at 60 frames a second most of the time, but about one step in 20 takes two frames (30-40 ms).
 
@@ -180,7 +182,7 @@ An example opened from **Open** or the *Start* page shows its stored results (CO
 - **Stored runs have a disk budget.** Finished runs are kept on disk with their project, up to 500 MB per project and 2 GB in all; past that the oldest are deleted (runs of projects that were never saved go first), and the app shows at most the 20 newest.
 - **Scripts run on LightSim's own runner, or in a locked-down process.** Script blocks hold Python code that comes with the project.
 - **FMU blocks are a first version.** An FMU block (a model from another tool, see Use a model from another tool) runs Co-Simulation FMUs of FMI 2.0 and 3.0 only.
-- **FMU support is a pack the installers carry.** It needs FMPy (BSD-2-Clause) and its NumPy, lxml, attrs and lark; the desktop build freezes it into the engine (`LIGHTSIM_FREEZE_FMU_PACK=1`).
+- **FMU support is a pack the installers carry.** It needs FMPy (BSD-2-Clause) and its NumPy, lxml, attrs and lark; the desktop build freezes it into the engine.
 - **FMUs run in a separate, locked-down process, but how locked-down
   depends on your system.** An FMU is compiled code from another company or tool.
 - **Runs with Script blocks are slower than runs without.** A Script block runs every 10 ms (or at its *Sample Time*), and at each of its ticks whose output drives the car the engine starts its integration again, so a coarser case step does not make such a run faster.
@@ -200,8 +202,8 @@ An example opened from **Open** or the *Start* page shows its stored results (CO
 - **Attached files are kept, not used yet.** A project can carry files (Project → Attached): they are copied into its resources folder, travel with Save As, **Export** (a `.lightsim.zip`) and **Import**, and Data Checks report one that is missing or changed.
 - **The trust question for attached files protects runs in the app only.** Before the first run of a project with attached FMUs, AI models or programs, LightSim asks whether you trust it, and remembers the answer by a fingerprint of those files as they are on disk (a file changed since it was attached, by a teammate or a git pull, a…
 - **Study tables are keyed by the figure's name.** A study's results table names each column by the summary figure's label; a figure renamed in a later version starts a new column.
-- **Scripting LightSim from Python or a terminal: early version.** The `lightsim` Python package and command-line tool (see *Python API* and *Command-line tool* in the help) run from the `backend/` folder of the repository, as the desktop engine's `lightsim-backend run …`, or as a wheel you build with `scripts/build-wheel.py…
-- **AI apps work hands-off; the trust list is not used.** The connection for AI apps (the MCP server) never asks you to confirm (the owner's decision, 1 November 2026): it reads, checks, runs a project and saves an edit with no question.
+- **Scripting LightSim from Python or a terminal: early version.** The `lightsim` Python package and command-line tool (see *Python API* and *Command-line tool* in the help) run from LightSim's source code, as the desktop engine's `lightsim-backend run …`, or as a Python package you build from the source; it is not on PyPI y…
+- **AI apps work hands-off; the trust list is not used.** The connection for AI apps (the MCP server) never asks you to confirm : it reads, checks, runs a project and saves an edit with no question.
 - **A few AI access settings are on the command line only.** *Connect AI → AI access* turns AI access on and off, removes allowed folders (and adds one with the desktop app's folder dialog), shows or hides the examples, takes projects off the trust list, sets the run time cap and lists the latest calls.
 - **Unsigned installers, until the owner buys a certificate.** The build can sign every Windows file, but only once the owner has a code-signing certificate.
 - **No Linux or macOS version yet.** LightSim is built and tested for Windows 10/11 (x64) only for now (the owner's decision of 10 October 2026): the installer build makes the Windows installers only.

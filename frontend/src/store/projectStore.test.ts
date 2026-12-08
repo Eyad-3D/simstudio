@@ -1182,11 +1182,26 @@ describe("data checks gate", () => {
     const p = store().project!;
     const driver = el("el-drv", "driver.driver", "Driver");
     useProjectStore.setState({ project: { ...p, systems: [{ ...p.systems[0], elements: [...p.systems[0].elements, driver] }] } });
-    const lap = { duration_s: 60, distance_m: 1000, repeated: 1, profile: [[0, 0], [60, 10]] };
+    const lap = { duration_s: 60, distance_m: 1000, repeated: 1, profile: "0:0; 60:10" };
     store().addImportedLap(lap as never, "Lap", "d76709fa" + "0".repeat(56));
     const said = messages().find((m) => m.includes("Imported lap added"));
     expect(said).toContain("; file fingerprint d76709fa. ");
     expect(said).not.toMatch(/[0-9a-f]{9}/);
+  });
+
+  it("a flying lap starts the car at the lap's first speed; a lap from rest is added as before", async () => {
+    // app pass 2, defect 8: the car started at 0 km/h with the target at 109
+    await start();
+    const p = store().project!;
+    const parts = [el("el-drv", "driver.driver", "Driver"), el("el-veh", "vehicle.body", "Vehicle")];
+    useProjectStore.setState({ project: { ...p, systems: [{ ...p.systems[0], elements: [...p.systems[0].elements, ...parts] }] } });
+    const added = () => store().project!.cases.at(-1)!.parameterOverrides!;
+    store().addImportedLap({ duration_s: 60, distance_m: 1000, repeated: 1, profile: "0:109.083; 0.2:99.624; 60:80" } as never, "Flying", "0".repeat(64));
+    expect(added()["el-veh"]).toEqual({ initial_speed_kmh: 109.083 });
+    expect(messages().at(-1)).toContain("The car starts at the lap's first speed, 109.1 km/h.");
+    store().addImportedLap({ duration_s: 60, distance_m: 1000, repeated: 1, profile: "0:0; 60:80" } as never, "Standing", "0".repeat(64));
+    expect(Object.keys(added())).toHaveLength(1); // the Driving Task's profile only
+    expect(messages().at(-1)).not.toContain("starts at");
   });
 
   it("an empty project shows no problem, and its run is refused in one plain sentence", async () => {

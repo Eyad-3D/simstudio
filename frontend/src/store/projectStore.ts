@@ -2943,6 +2943,13 @@ export const useProjectStore = create<ProjectState>((set, get) => {
       }
       const taskId = task?.id ?? uid("el");
       const caseId = uid("case");
+      // a flying lap starts the car at the lap's first speed, as its own
+      // value of the Vehicle's Initial Speed (it started at rest and met the
+      // target 1.5 s later: app pass 2, defect 8); a lap from rest adds none
+      const vehicle = all.find(({ e }) => e.componentDefId === "vehicle.body")?.e;
+      const v0 = Number(lap.profile.split(";")[0].split(":")[1]);
+      const own: Record<string, Record<string, ParamValue>> = { [taskId]: { profile: lap.profile, cycle: "" } };
+      if (vehicle && v0 > 0) own[vehicle.id] = { initial_speed_kmh: v0 };
       updateProject((draft) => {
         if (!task && driver) {
           const sys = draft.systems.find((x) => x.id === driver.sys.id);
@@ -2980,7 +2987,7 @@ export const useProjectStore = create<ProjectState>((set, get) => {
           kind: "cycle",
           outputEvery: lap.duration_s > 600 ? 10 : 1,
           ...(lap.repeated > 1 ? { fsEvent: "endurance" as const } : {}),
-          parameterOverrides: { [taskId]: { profile: lap.profile, cycle: "" } },
+          parameterOverrides: own,
         });
       });
       set({ activeCaseId: caseId });
@@ -2991,6 +2998,7 @@ export const useProjectStore = create<ProjectState>((set, get) => {
           // the file's fingerprint, short: enough to tell two files apart,
           // not 64 characters of noise in Messages (app pass 2)
           `${lap.repeated > 1 ? ` (${lap.repeated} laps)` : ""}; file fingerprint ${sha256.slice(0, 8)}. ` +
+          (own[vehicle?.id ?? ""] ? `The car starts at the lap's first speed, ${formatNumber(v0, "en", { maximumFractionDigits: 1 })} km/h. ` : "") +
           "Its speed comes from the file: LightSim gives the energy and the loads for that speed, not the cornering.",
       );
     },

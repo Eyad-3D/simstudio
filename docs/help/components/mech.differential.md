@@ -122,7 +122,5 @@ only; quick mode and a lap name one that has none.
 
 ### Good to know
 
-- The older engine (Python) models Open and Locked; it does not run a
-  Limited-slip one, and says so.
 - A project saved before the Differential had a Type, with its Locked box
   ticked, opens with Type Locked.

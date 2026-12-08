@@ -66,7 +66,7 @@ from .energy import BookFlow, energy_flows
 from .evidence import Evidence
 from .keys import fill_keys
 from .labfig import FTP_WEIGHTS, lab_base
-from .maps import MAP_BLOCK, interp1
+from .maps import MAP_BLOCK, interp1, past_value
 from .network import CONSUMER_TYPES, ModelError, build_model
 from .profiles import distance_axis
 from .references import check_references, hand_checks
@@ -1757,7 +1757,8 @@ def _tables(ctx, run, messages: list[SimMessage]) -> list:
                and m.linear[axis] else "its edge value is held")
         name = m.name if m is not None else f"'{ctx.model.elements[el_id].label}' {key}"
         messages.append(SimMessage(level="info", text=(
-            f"{name}: {use.axis} {use.value:.6g} {use.unit} is past the edge of its data "
+            f"{name}: {use.axis} {past_value(use.value, use.edge, use.unit, use.value > use.edge)} "
+            f"is past the edge of its data "
             f"({use.edge:g} {use.unit}) from t = {first:.2f} s — {how} there. "
             f"The run summary says for how long and how far.")))
     _held_at_zero(ctx, run)
@@ -1944,11 +1945,12 @@ def _stopped(e: Exception, case, model, ctx, built
                 a, elo, ehi, w0, w1 = (float(got.group(k)) for k in (3, 4, 5, 6, 7))
                 k = m.span[1] / w1 if math.isfinite(w1) and w1 != 0 else (
                     m.span[0] / w0 if math.isfinite(w0) and w0 != 0 else 1.0)
-                lo, hi, value = elo * k, ehi * k, f" {a * k:.6g} {use.unit}"
+                lo, hi = elo * k, ehi * k
+                value = f" {past_value(a * k, hi if a > ehi else lo, use.unit, a > ehi)}"
             elif got.group(3) is not None:
                 a, elo, ehi = (float(got.group(k)) for k in (3, 4, 5))
                 shown = lo + (a - elo) * (hi - lo) / (ehi - elo) if ehi != elo else a
-                value = f" {shown:.6g} {use.unit}"
+                value = f" {past_value(shown, hi if a > ehi else lo, use.unit, a > ehi)}"
             words = (f"{m.name}: {use.axis}{value} is outside its data ({lo:g} to {hi:g} "
                      f"{use.unit}) at t = {t:.2f} s — the run stopped because this axis is set to "
                      f"stop the run (Error): extend the table, or set its outside-the-data setting "

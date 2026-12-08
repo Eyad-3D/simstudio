@@ -71,18 +71,15 @@ Select the block. *Properties* shows:
 
 ## How the engine runs it
 
-An FMU block runs as a sampled part of the new engine, in the same
-locked-down process. At every multiple of its
-*Communication Step* from the start, the FMU is given its inputs, steps to
-the next multiple and its outputs are read there, as FMI's own tools
-(FMPy, fmusim) step a co-simulation FMU; between those points its outputs
-hold. (The older engine stepped the FMU at a solver step's end, so its outputs
-could be one solver step ahead of the new engine's.) With a Communication
-Step of 0 it exchanges every 10 ms. An FMU's start values and its
-Communication Step changed while a run goes take effect on the next run.
-Quick mode does not run a model with an FMU: such a case fails with
-*Not run in quick mode* and the code `QUICK-SAMPLED`; set the case's mode to
-full.
+An FMU block runs as a sampled part, in a locked-down process. At every
+multiple of its *Communication Step* from the start, the FMU is given its
+inputs, steps to the next multiple and its outputs are read there, as
+FMI's own tools (FMPy, fmusim) step a co-simulation FMU; between those
+points its outputs hold. With a Communication Step of 0 it exchanges every
+10 ms. An FMU's start values and its Communication Step changed while a
+run goes take effect on the next run. Quick mode does not run a model with
+an FMU: such a case fails with *Not run in quick mode*; set the case's
+mode to full.
 
 ## When something goes wrong
 
@@ -97,8 +94,7 @@ full.
   another computer: FMU files are not yet saved inside the project. Get
   the `.fmu` file and choose it in *Properties*.
 - **"FMU support is not installed".** This copy of LightSim was built
-  without the FMU pack (FMPy), which the installers carry. From source:
-  `pip install -r requirements-fmu.txt` then `pip install --no-deps
-  fmpy==0.3.32` in `backend/`.
+  without the FMU pack (FMPy), which the installers carry: install
+  LightSim with its installer.
 
 [Known issues](../../KNOWN-LIMITS.md) lists what FMU blocks cannot do yet.

@@ -295,6 +295,17 @@ def slug(text: str) -> str:
     return "_".join("".join(c if c.isalnum() else " " for c in text.lower()).split())
 
 
+def past_value(v: float, edge: float, unit: str, up: bool,
+               fmt=lambda x: f"{x:.6g}") -> str:
+    """``v``, read past a table's ``edge`` (above it when ``up``), as a message
+    says it: "4000.5 1/min", or "just above 4000 1/min" where its digits are
+    the edge's own (a run stops a hair past the edge, beyond the solver's
+    tolerance: app pass 2, defect 14)."""
+    if fmt(v) != fmt(edge):
+        return f"{fmt(v)} {unit}"
+    return f"just {'above' if up else 'below'} {fmt(edge)} {unit}"
+
+
 @dataclass
 class MapUse:
     """How far a run went past the data of one table axis, or past a
@@ -382,8 +393,10 @@ class Map:
             if b is not None and (v < b[0] or v > b[1]):
                 lo, hi = self.ranges[i]
                 use = self.uses[i]
+                up = v > b[1]
                 raise OutsideDataError(
-                    f"{self.name}: {use.axis} {v:.6g} {use.unit} is outside its data "
+                    f"{self.name}: {use.axis} {past_value(v, hi if up else lo, use.unit, up)}"
+                    f" is outside its data "
                     f"({lo:g} to {hi:g} {use.unit})")
         if y is None:
             return interp1(self.pts, x, self.linear[0])

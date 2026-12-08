@@ -60,19 +60,16 @@ tests check every number its tutorials and lessons quote against the app
 
 The *Start* page (and **Open**) lists a second example, a P2 hybrid sized
 after the Hyundai Ioniq Hybrid and driven on the EPA city and highway
-cycles (in this version its three cycle cases do not run, and the
-autocross lap and endurance energy case of the third example, below, do not
-run either: see [Known issues and limits](docs/KNOWN-LIMITS.md#does-not-run-in-this-version)),
-and a third, *FS Electric (generic)*, a Formula Student electric car
-with a 75 m acceleration test, an autocross lap and an endurance energy
-case, and a fourth, *Efficient Electric Sedan*, a Tesla Model 3 RWD class
-car on EPA's test data that asks what low drag buys you, next to your own
-projects; each example's entry lists the results to expect. **Home →
-Templates** starts a new project from a pre-wired template with a short
-form instead. Examples open as copies, so change them freely: **Save** keeps your
-copy as a project of your own. To watch a run as it happens, pick the *City Cycle (live, 10×)* case and
-change values while it runs (try the Driver's P and I gains, or lock the
-Differential).
+cycles, and a third, *FS Electric (generic)*, a Formula Student electric
+car with a 75 m acceleration test, an autocross lap and an endurance
+energy case, and a fourth, *Efficient Electric Sedan*, a Tesla Model 3 RWD
+class car on EPA's test data that asks what low drag buys you, next to
+your own projects; each example's entry lists the results to expect.
+**Home → Templates** starts a new project from a pre-wired template with a
+short form instead. Examples open as copies, so change them freely:
+**Save** keeps your copy as a project of your own. To watch a run as it
+happens, pick the *City Cycle (live, 10×)* case and change values while it
+runs (try the Driver's P and I gains, or lock the Differential).
 
 ## Features
 
@@ -80,17 +77,17 @@ Differential).
 |---|---|
 | **Topology builder** | Drag components from the searchable library tree onto a React Flow canvas, or add one with Enter, a double-click or click-to-place; connect ports (kind-checked), pan/zoom with a zoom readout (Fit / 50 / 100 / 200 %) and part names that stay readable at any zoom, multi-select, delete, undo/redo (Ctrl+Z / Ctrl+Y), minimap toggle |
 | **Component library** | Declarative catalog in `backend/app/library/components.json` with mandatory units on every parameter (dimensionless = `-`) and first-class lookup tables (`table1d` / `table2d`, dict-keyed by the independent variable). Every parameter has a plain-words description, typical values and where to find the real number, shown in a card when the pointer rests on it or it has focus in Properties or the parameter dialog; number parameters carry their limits (`minimum`, `exclusiveMinimum`, `maximum`), which turn a field red as it is typed and which Data Checks read too |
-| **Dynamic solver** | Causal multi-pass solver with real states: vehicle speed integrates from net tire force, per-wheel speeds with a longitudinal slip tire model, battery SOC from an equivalent-circuit model, semi-implicit Euler with solver steps of at most 10 ms. Controllers, scripts, the drive cycle, gear choice and the physics all run at every solver step (Script, PID and Lookup blocks can be given a slower *Sample Time*), and motors are held to what their battery, fuel cell or voltage source can supply. The case time step only sets how often results are stored (see [Solver](#solver)) |
+| **Dynamic solver** | Solves the whole model together, with real states: vehicle speed from net tire force, per-wheel speeds with a longitudinal slip tire model, battery SOC from an equivalent-circuit model. It chooses its own step size to a tolerance and finds the moment of each switch (a gear change, a clutch that locks, a limit reached). The Driver, the drive cycle and the physics act at every moment; Script and PID blocks run every 10 ms or at their *Sample Time*; motors are held to what their battery, fuel cell or voltage source can supply. The case time step only sets how often results are stored (see [Solver](#solver)) |
 | **Differential** | Locked/unlocked with genuinely different dynamics: unlocked = equal torque split with free output speeds (one wheel on ice spins up), locked = common speed with grip-dependent emergent torque split |
 | **Drive cycles** | The Driving Task drives one of 27 standard drive cycles (the WLTC classes 1 to 3b with their city cycles and phases, the NEDC, EPA's FTP-75, city UDDS, highway HWFET, US06, SC03, LA92 and New York City cycles, the WMTC and EPA motorcycle cycles, and a long-haul truck route with its grade; bundled in `backend/app/cycles/`, each with its source) or a profile of typed points, against time or (with *Profile Axis* set to Distance) against the distance driven, as a lap or route is given; a case over distance can end after a number of *Laps*; Properties sketches it with its phases, duration, distance and top speed. Choosing a cycle sets the length of the cases that drive it (when the model has one Driving Task, or for the case it is picked in), a case can pick its own, and the library search finds cycles by name |
 | **Driver** | Separate Driver component (speed-following PI): wire a target-speed profile and the Vehicle's speed into it; braking blends recuperation (motor generator quadrant, what the battery or other source can take back) before friction brakes |
 | **Live simulation** | Runs stream over a WebSocket: progress + all channels update live, the solver can be paced against real time (Pacing selector), cancelled, and scalar parameters (e.g. driver PI gains) can be edited mid-run from the Properties panel |
 | **Monitors** | Display-only Monitor component: add named signal inputs, wire anything into them, get live readout cards + sparklines in the Monitors panel |
-| **Scripting** | Script (Function) component: user-written Python `step(t, dt, inputs, state, params)` with named per-instance ports — for hybrid control strategies, custom recuperation logic, signal math. `step()` is called every solver step with `dt` = that step (0.01 s unless the case time step is shorter), or at the block's *Sample Time* with `dt` = the Sample Time when that is longer; wired inputs are fresh on every call. Scripts get `math`, `clamp()` and `interp()` and a small set of builtins; other imports, file access, class definitions and dunder attributes are refused, and each call must return within 2 s. During a run, a script runs on LightSim's own Script runner inside the engine (a subset of Python that gives Python's results to the last digit and can name no file, program or network) or, when it uses more (`math.sin`, `sum`, string formatting), in a separate process that the engine stops if a call overruns, with a 512 MB memory cap; on Windows that process is an AppContainer (no network, none of your files), on Linux 5.13+ the kernel (Landlock) blocks its file access, and on Linux 6.7+ its TCP connections. What each platform does and does not block: [Known issues and limits](docs/KNOWN-LIMITS.md) |
+| **Scripting** | Script (Function) component: user-written Python `step(t, dt, inputs, state, params)` with named per-instance ports — for hybrid control strategies, custom recuperation logic, signal math. `step()` is called at the block's *Sample Time*, or every 10 ms when that is 0, with `dt` = the time between calls; wired inputs are fresh on every call. Scripts get `math`, `clamp()` and `interp()` and a small set of builtins; other imports, file access, class definitions and dunder attributes are refused, and each call must return within 2 s. During a run, a script runs on LightSim's own Script runner inside the engine (a subset of Python that gives Python's results to the last digit and can name no file, program or network) or, when it uses more (`math.sin`, `sum`, string formatting), in a separate process that the engine stops if a call overruns, with a 512 MB memory cap; on Windows that process is an AppContainer (no network, none of your files), on Linux 5.13+ the kernel (Landlock) blocks its file access, and on Linux 6.7+ its TCP connections. What each platform does and does not block: [Known issues and limits](docs/KNOWN-LIMITS.md) |
 | **FMU parts** | Drop an FMU file (a Co-Simulation FMU of FMI 2.0 or 3.0 from Simulink, Dymola, GT-SUITE or a supplier) on the diagram, or choose one in an *FMU* block, and it runs with the rest of the model. *Properties* show its FMI version, kind, exporting tool, a platform badge (*Runs here*, *Windows only*, *Source only*) and FMPy's validation findings in plain words; *Variables and pins* ticks FMU variables into signal pins (wired on the Data Bus) and sets start values, which are ordinary parameters (so a case can change them). Each FMU runs only once you allow it on your computer, in a process of its own hardened like the Script process, so a crash or hang stops the run, not the engine. Needs the FMU pack (`backend/requirements-fmu.txt`, FMPy BSD-2-Clause), which the desktop installers carry; see [Use a model from another tool](docs/help/how-to/use-an-fmu.md) |
 | **Maps** | E-Motor with voltage-dependent full-load torque map, power-loss map and unpowered drag torque; combustion engine full-load curve, fuel map and unfired drag torque; battery OCV(SOC) table — all edited in table grids in the Properties panel |
 | **Problems** | One list of every problem the model has now: the Data Checks, which run by themselves a moment after a project opens and after every change, and the latest run's warnings and errors, each with a "How to fix" line; a click or Enter selects the part(s) it is about and zooms the diagram to them, and the status bar counts the errors. Data Checks are pre-run validation: reference integrity, port-kind mismatches, parameter limits (from the catalog, also for a case's own values), table data, drive-cycle and road-profile entries (an entry that is not an `x:value` pair of numbers, or points out of order, is an error; a repeated x is a warning), Sample Times (negative or not a finite number is an error, above 0.1 s a warning), script compilation (compile only — script code never runs during checks), driveline solvability (delegated to the solver's model extraction). Errors that block the run when the model cannot drive: an E-Motor with no power source, a motor or engine that reaches no wheel, an open differential with a free output, a missing command or target-speed signal, a speed demand that reaches no motor or engine, two signals wired into one input, a CG height while all wheels are on one axle, and for a lap case a missing Race Track or E-Motor, wheels all on one axle, an engine or clutch on the wheels, Laps that are not a whole number from 1 to 500, and a Custom curvature table that does not start at 0 m, is shorter than 10 m or bends tighter than 0.5 1/m. Warnings for parts the solver would leave out (unconnected, or an input that silently reads 0) and for implausible values (vehicle mass, battery size, auxiliary load, final-drive ratio, wheel load shares that do not add up to 100 %, which the solver scales to 100 % (a 0 % total is an error), a CG height above the wheelbase, a battery that starts empty; for a lap case, a gearbox held in its gear and a Custom closed track that does not close). An all-clear says what was checked; it does not vouch for the results |
-| **Results** | Dedicated full-page Results workspace (own ribbon tab): channel picker grouped per element, headline numbers above the chart (consumption or fuel, distance, charge and energy; a test's time and speed, with its pass or fail), multi-channel time-series **chart or table view** that fills in live during the run and opens on target against actual speed, with zoom and pan on every chart (mouse wheel, a dragged box, Shift+drag; a double-click shows the whole run), each y axis fitted to its data (*Axes* starts one at 0 or sets its ends) and the x axis in s, min or h or against the distance driven, measurement cursors A and B (*Cursors* or C; typed times, the arrow keys or a dragged line) with each signal's values there, the difference, and its minimum, maximum, mean, RMS and integral between them (kWh from kW) and a time-to-reach form (0 to 100 km/h), the full summary table under the chart (SOC, energy, recuperation, distance, consumption, fuel and CO₂ per km, electrical energy balance error, time a motor was held back by its supply, regeneration a motor's supply could not take) with a *not valid* note on figures the run's checks rule out (see [Run status](#run-status-and-not-valid-figures)), CSV export along the chart's x axis. Each run keeps a copy of the model and case settings it ran with, the app version and the parameters edited while it ran; *Run info* (ⓘ next to the run picker) shows them and opens that model again as an unsaved copy. A run of a case is compared with the previous one (or another run picked as the *Baseline*): it is named after what changed (*Vehicle Mass 2,300 kg*; the name and a note can be edited in *Run info* and are stored with the run), the baseline is drawn faint and dashed with it, the headline numbers and the summary give the change and % change (*~ 0* within the rounding of a run stored before 0.3), and *What changed* lists the edits between the two, each part a click from the diagram. Each case keeps its ticked channels, view, axes and zoom across runs and restarts, and a new run keeps the runs you overlaid. Point 0 is the initial state at t = 0, each later point holds the state at its own time, and the run ends exactly at the case duration (an Acceleration case at the end of the solver step that reaches its line; a Lap case when its laps are driven, whatever the duration). **Energy** shows where the battery's or fuel's energy went as a Sankey chart and per part (in, out, lost; CSV and SVG), **Duty** each motor's, battery's and engine's highest, mean and RMS power, torque and current, and a band under the chart what held the car back (tyre grip, the motor or engine, the battery or a set power limit). The diagram's lightning button labels each part with its energy, and parts changed since the run shown get a dot while Results says how many changes the run is from before |
+| **Results** | Dedicated full-page Results workspace (own ribbon tab): channel picker grouped per element, headline numbers above the chart (consumption or fuel, distance, charge and energy; a test's time and speed, with its pass or fail), multi-channel time-series **chart or table view** that fills in live during the run and opens on target against actual speed, with zoom and pan on every chart (mouse wheel, a dragged box, Shift+drag; a double-click shows the whole run), each y axis fitted to its data (*Axes* starts one at 0 or sets its ends) and the x axis in s, min or h or against the distance driven, measurement cursors A and B (*Cursors* or C; typed times, the arrow keys or a dragged line) with each signal's values there, the difference, and its minimum, maximum, mean, RMS and integral between them (kWh from kW) and a time-to-reach form (0 to 100 km/h), the full summary table under the chart (SOC, energy, recuperation, distance, consumption, fuel and CO₂ per km, electrical energy balance error, time a motor was held back by its supply, regeneration a motor's supply could not take) with a *not valid* note on figures the run's checks rule out (see [Run status](#run-status-and-not-valid-figures)), CSV export along the chart's x axis. Each run keeps a copy of the model and case settings it ran with, the app version and the parameters edited while it ran; *Run info* (ⓘ next to the run picker) shows them and opens that model again as an unsaved copy. A run of a case is compared with the previous one (or another run picked as the *Baseline*): it is named after what changed (*Vehicle Mass 2,300 kg*; the name and a note can be edited in *Run info* and are stored with the run), the baseline is drawn faint and dashed with it, the headline numbers and the summary give the change and % change (*~ 0* within the rounding of a run stored before 0.3), and *What changed* lists the edits between the two, each part a click from the diagram. Each case keeps its ticked channels, view, axes and zoom across runs and restarts, and a new run keeps the runs you overlaid. Point 0 is the initial state at t = 0, each later point holds the state at its own time, and the run ends exactly at the case duration (an Acceleration case where the car reaches its line; a Lap case when its laps are driven, whatever the duration). **Energy** shows where the battery's or fuel's energy went as a Sankey chart and per part (in, out, lost; CSV and SVG), **Duty** each motor's, battery's and engine's highest, mean and RMS power, torque and current, and a band under the chart what held the car back (tyre grip, the motor or engine, the battery or a set power limit). The diagram's lightning button labels each part with its energy, and parts changed since the run shown get a dot while Results says how many changes the run is from before |
 | **Parameter studies** | Per-case parameter overrides and one-parameter sweeps of up to 200 points (Cases & Parameters panel), run side by side on the computer's processor cores. Each sweep is kept as a study, with the project's runs and not in the model file: what was swept on which case, and its results table with a row per point (value, status, run, every summary value; CSV download), kept after its runs leave the Results history |
 | **Electrical** | Two-terminal components: every electrical element has explicit positive (+, red) and negative (−, blue) pins; the solver balances power on the supply rail with the negative terminals as the return (wire to Ground, or leave implicit) |
 | **Canvas** | Signal/data-bus wiring is edited in the Data Bus panel, one row per signal input with a searchable box that offers the outputs (those that share a word with the input's name first, then its unit), so a link is two clicks; a part's right-click menu has *Signals…*; links between two inputs or two outputs are refused; an optional dashed overlay draws those links on the canvas (the *signal* layer in Layer Configurations, off by default); background-grid toggle; double-click an element for a modal parameter dialog; Shift+click a pin to move it to the next side of its node, Shift+drag a pin to slide it anywhere along the node's edges (Shift+drag elsewhere draws a selection box) |
@@ -151,12 +148,11 @@ repository or a course folder: **File → Save As…**, **File → Open…**, a
 double-click on the file or a drop on the window (desktop app). Its runs,
 backups and attached files sit next to it in `<name>.lightsim-runs/`,
 `<name>.lightsim-backups/` (both ignored by git) and
-`<name>.lightsim-resources/`; see
-[Keep a project in a folder of your own](docs/help/how-to/save-in-any-folder.md).
-Running a case or a sweep never changes a project file. The backups
-folder also holds the project's history (`history.jsonl`): one line per
-save, by the app or an AI agent, with what changed and why
-([format](docs/spec/project.md#project-history)).
+`<name>.lightsim-resources/`; see [Keep a project in a folder of your
+own](docs/help/how-to/save-in-any-folder.md). Running a case or a sweep
+never changes a project file. The backups folder also holds the project's
+history (`history.jsonl`): one line per save, by the app or an AI agent,
+with what changed and why.
 
 Every file records its format version and the LightSim that saved it. An
 older file is upgraded step by step when it opens (the first save keeps
@@ -689,117 +685,86 @@ and [Runs and results](docs/spec/results.md).
 
 ## Solver
 
-The solver steps with semi-implicit Euler at a fixed solver step of at most
-10 ms: each case time step (*Step (s)* in Cases & Parameters) is split into
-equal solver steps. Every solver step runs, in this order:
+LightSim solves the whole model together and chooses its own step size: small
+where things change fast, long where little happens, so that its error stays
+within a tolerance (one part in a million of each value). Where something
+switches, such as a gear change, a clutch that locks or a limit that is
+reached, it finds that moment and goes on from there. The Driver and the
+physics act at every moment; controllers and scripts run every 10 ms, or at
+their *Sample Time*, and hold their outputs in between. How each part
+computes is on its own help page (select the part and press F1).
 
-1. **Control** — signal sources (Constant, Driving Task, Road Profile) and
-   blocks (Script, PID, Lookup) in topological order over the signal graph,
-   with a one-solver-step delay on loops. A Script, PID or Lookup whose
-   *Sample Time* is longer than the solver step runs only at multiples of
-   it and holds its outputs in between.
-2. **Gear** — each gearbox reads its Gear Select signal; a shift rebuilds
-   the driveline at that step.
-3. **Source limits** — each electrical bus with its battery, fuel cell or
-   voltage source, plus the buses DC-DC converters feed from it, states what
-   the source can deliver and take back over the step. A battery delivers up
-   to its maximum-power point and takes back up to its max charge power,
-   never past its minimum SOC or 100 %; a fuel cell delivers up to its power
-   at maximum current, and nothing once its hydrogen tank is empty; a voltage
-   source has no limit. A fuel cell, and a bus fed through a one-way DC-DC,
-   take nothing back. Power Consumers and DC-DC setpoints are served first
-   and are cut back, with a message, when the source cannot carry them; the
-   motors share what is left.
-4. **Driver** — PI on target vs. actual speed → traction command ∈ [−1, 1]
-   and brake command, with capability-aware regen blending (motor Q4 map ×
-   recuperation weight, what the sources can take back this step, fade-out
-   near standstill); the friction brakes take the rest of the braking.
-5. **Mechanics** — before any torque is applied, each motor gets an
-   electrical-power window: motors that draw share the room in proportion
-   to what they ask for, and a motor's torque is cut until its electrical
-   power fits (a message names the limit, and the summary shows how long
-   the motor was held back). Motor torque comes from the voltage-dependent
-   full-load map, engine torque from the throttle and the full-load curve;
-   both are reflected through the gear chain (direction-aware
-   efficiencies) into the differential; per-segment equations of motion
-   (2×2 coupled mass matrix for an open diff, merged inertia when locked);
-   brakes with proper static-friction standstill hold; tire slip term
-   integrated implicitly (it is numerically stiff at low speed).
-6. **Vehicle** — net tire force − aero drag − rolling resistance − grade
-   force integrates speed and distance. Drag and rolling resistance come
-   from Cd × frontal area (at the air density the Ambient block's
-   temperature and pressure give) and the wheels' coefficients, or from
-   road-load coefficients A + B·v + C·v²; the grade acts through the slope
-   angle (m·g·sin on the car, m·g·cos on the tyres).
-7. **Electrical** — motor electrical power = shaft power + loss map; buses
-   solved in dependency order (DC-DC bridges); battery equivalent circuit
-   (OCV(SOC) table, R0, optional RC pair) solved closed-form per step; SOC
-   integrates; the terminal voltage feeds the next step's motor map.
-8. The state signals wired into block inputs (SOC, speeds, torques, tank
-   level …) are refreshed, so the next control pass reads current values.
-9. **Energy book** — every part's energy in, out, lost and stored is
-   added up (`app/solver/energy.py`): machines, batteries, consumers and
-   the Vehicle where they work out their power, gears from their sources'
-   running totals (or every step where a clutch's power joins a motor's),
-   brakes, propellers and wheels where the driveline is solved, each
-   torque at the step's mean speed as the step applied it, so the run
-   result's *partEnergy* list closes part by part and the summary's
-   *Energy balance residual* (how far the whole model's books are from
-   closing) is only rounding. The *Energy* view (`app/solver/reports.py`) is drawn from
-   these books: one row per part, and *Not accounted for* is that
-   residual.
+**What is stored.** A case's *Step (s)* sets how often a point is stored, not
+how finely the run is solved: changing it does not change the results, only
+the stored points and when live edits apply. *Store every* keeps every Nth of
+those points. Point 0 is the state at the start, and the run ends exactly at
+the case's *Duration* (an Acceleration case where the car reaches its line, a
+Lap case when its laps are driven).
 
-Results are recorded at the end of each case time step: point 0 is the
-initial state at t = 0, every later point holds the state at its own time,
-and a last, shorter step makes the run end exactly at the case duration
-(an Acceleration case ends at the end of the solver step that reaches its
-line, and a Lap case when its laps are driven, whatever the duration).
-*Store every* keeps every Nth of those points. Changing the case time step
-does not change the results (the solver step stays at 10 ms whenever the
-case step is a multiple of 10 ms), only how many points are stored and when
-live edits apply. At point 0, values that blocks, the Driver or the physics
-compute (commands, torques, powers) read 0, because nothing has computed
-them yet; at later points they come from the last solver step before the
-point.
+**Changing values during a run.** A live edit applies at the run's next stored
+time (a Lap case: at the next lap's start). Values a run cannot change while
+it goes, such as ratios, inertias, code and table axes, take effect on the
+next run, and Messages says so.
 
-Live `set_param` messages apply at the start of the next case time step
-and stay in force through gear shifts; structural parameters (ratios,
-inertias, code, table axes) take effect on the next run and say so in
-Messages.
+**Energy.** Every part's energy in, out, lost and stored is booked, and the
+*Energy* view is drawn from those books. *Not accounted for*, the summary's
+*Energy balance residual*, is how far they are from closing.
 
-### Motors, engines and fuel
+### Kinds of case
 
-- **E-Motor** — the *Power Loss (Motor + Inverter)* map holds every loss
-  while the inverter is powered, spin losses at zero torque included, so
-  electrical power = shaft torque × speed + map loss. *Drag Torque
-  (unpowered)* applies only when the motor coasts unpowered: a command of
-  exactly 0, no live supply, or a source that cannot cover even the spin
-  loss. It then draws nothing. *Shaft Torque* and *Mechanical Power* are
-  net shaft values, and *Losses* is electrical minus shaft power. The
-  library defaults are generic values for a motor of this size, not data
-  for a real one: about 1 kW of spin loss near 8,000 1/min, with the
-  unpowered drag below it at every speed.
-- **Combustion Engine** — the full-load curve and fuel map are brake (net)
-  values, as on a datasheet: fired, the engine gives throttle × full-load
-  torque and burns map(speed, torque). *Drag Torque (unfired)* applies only
-  when it is not fired: switched off, out of fuel, in overrun fuel cut-off
-  (zero throttle above the *Fuel Cut-Off Re-Entry Speed*, 1,100 1/min by
-  default), or above the full-load curve's last speed, where a rev limiter
-  cuts fuel and torque and says so in Messages. At zero throttle below the
-  re-entry speed an idle governor holds idle speed: below idle it adds
-  torque, above it trims the fuel down to the drag torque, with fuel
-  falling linearly from map(speed, 0) to 0. There is no speed governor
-  above idle, so a declutched engine given any throttle above 0 runs up to
-  its rev limiter: control scripts should set the throttle to 0, or switch
-  the engine off, while the clutch is open. *Engine Torque* is the net
-  shaft torque.
-- **Resizing** — an E-Motor's *Torque*, *Speed* and *Voltage Scale* and an
-  engine's *Engine Scale* rescale the machine's maps together
-  (`app/solver/scaling.py` states the rules), for sizing sweeps.
-- **Fuel Tank** — its density turns the fuel burnt into litres, and its
-  *CO₂ per kg of Fuel* (3.17 by default, for petrol) gives the *CO₂
-  emissions* row of the summary. Without a tank, 0.745 kg/l and 3.17 are
-  used.
+A case's *Kind* is *Cycle* by default: the Driver follows the target speed
+over time. [Quick mode](docs/help/how-to/run-in-quick-mode.md) works a drive
+cycle back from its speed instead.
+
+Set it to *Performance* for a 0-100 km/h or top-speed test driven by a step
+in the target (for example `0:100` from standstill): the Driver holds full
+throttle until the car reaches the target and holds the target after that.
+The trace is not judged, and the summary adds *Maximum speed* and *Time to …
+km/h* (from the start to where the speed first reaches the target's highest
+value). When the car never reaches the target, Messages says so and there is
+no *Time to* row; a car that starts at the target or above has none either.
+
+Set it to *Acceleration* for a standing-start run over a distance, such as
+Formula Student's 75 m. Simulations → *Acceleration test* runs the first
+acceleration case, or adds one first: 75 m from a start line 0.30 m ahead
+with a 25 s limit (FS Rules 2026 v1.1 (FSG) D 5.1.1, D 5.2.3 and D 9.2.1,
+which sets the 25 s for driverless runs only; FSUK and FSAE may differ,
+check the current season's rules). The Driver holds full throttle the whole
+run and needs no Target Speed, and the run ends where the car reaches *Start
+line* + *Distance*. The summary leads with *Time to … m* from the start line
+and *Speed at … m*, then the *Gap to reference time* (when one is set), *Time
+to 100 km/h*, each battery's peak and mean terminal power and the share of
+the run a driven wheel spent at the tyres' grip limit. The case *Duration* is
+the time limit, counted from rest: a car that has not reached the line by
+then gets a warning and no time.
+
+Set it to *Lap* to drive the model's *Race Track* (Driver & Signals). Its
+*Track layout* and *Laps*, set in the case, choose the run: Autocross (a
+979 m closed lap), Skidpad (the right and left circles, 9.125 m on the lane
+centre) or Acceleration 75 m, drawn for LightSim after FS Rules 2026 v1.1
+(FSG) D 4.1, D 5.1.1, D 6.1 and D 7.1 (FSUK and FSAE may differ, check the
+current season's rules), or Custom, from the track's curvature and elevation
+tables. For each lap LightSim first finds the fastest speed about every metre
+from the tyres' grip and the powertrain, then drives that speed through the
+whole model for its energy; the Race Track's help page says how. Lap 1 starts
+at the Vehicle's *Initial Speed* (lower if the first corner asks for it),
+later laps at the speed the one before ended with. *Duration*, *Step* and
+*Pacing* do not apply, and *Store every* counts track points. The summary
+leads with *Lap time* (the fastest), with more than one lap *Lap 1 time* and
+*Total time*, then the fastest lap's *Sector … time*, *Average speed*, *Speed
+at the finish* (open tracks), *Energy per lap*, *RMS battery power*, the time
+*limited by* each limit and the *Lap energy balance error*. The Race Track's
+channels give the lap distance, curvature, longitudinal and lateral
+acceleration in g, what limited the car and a map (plot them in the X-Y
+view). Lap cases drive E-Motor cars only. Lap cases also carry the
+[Formula Student events](docs/help/how-to/score-fs-events.md) and
+[Calibrate lap](docs/help/how-to/calibrate-lap-mode.md); a lap you
+[imported from a logger](docs/help/how-to/import-a-lap.md) runs as a drive
+cycle.
+
+Acceleration and Lap results are estimates, and Messages, Run info, the
+headline numbers and the summary header say so (see
+[Known issues and limits](docs/KNOWN-LIMITS.md)).
 
 ### Run status and not-valid figures
 
@@ -807,101 +772,44 @@ Each run ends as *success*, *warning*, *cancelled* or *failed*:
 
 - **failed** — an error was raised, for example: the model could not be
   built, a script failed, the vehicle covered less than 5 % of the distance
-  its target speed asks for, or a result went NaN or infinite. When no
-  distance has been covered after 60 s, a warning already says so while the
-  run goes on.
-- **cancelled** — a stop cut the run short (a stop that arrives as the
-  run ends leaves a complete run). A stopped run that failed a check is
-  *failed*. The run list, Results and study tables show a cancelled run
-  as *incomplete (stopped at t = …)*.
-- **warning** — a warning was raised. This includes *Cycle not followed*:
-  the vehicle speed was outside ±2 km/h and ±1 s of the target for more
-  than 1 % of the run (at least 2 s). The trace is checked every 0.1 s of
-  simulated time, whatever the case time step. It also includes a motor,
-  engine, battery or fuel cell that spent longer than the same allowance
-  outside the data of one of its tables or above its maximum speed: the
-  message names the part, how far past and for how long (Lookup blocks
-  are not judged; their summary rows still show it).
+  its target speed asks for, or a result was not a number. When no distance
+  has been covered after 60 s, a warning already says so while the run goes
+  on.
+- **cancelled** — a stop cut the run short (a stop that arrives as the run
+  ends leaves a complete run). A stopped run that failed a check is *failed*.
+  The run list, Results and study tables show a cancelled run as *incomplete
+  (stopped at t = …)*.
+- **warning** — a warning was raised. This includes *Cycle not followed*: the
+  vehicle speed was outside ±2 km/h and ±1 s of the target for more than 1 %
+  of the run (at least 2 s), checked every 0.1 s of simulated time. It also
+  includes a motor, engine, battery or fuel cell that spent longer than the
+  same allowance outside the data of one of its tables or above its maximum
+  speed: the message names the part, how far past and for how long (Lookup
+  blocks are not judged; their summary rows still show it).
 - **success** — none of the above.
 
-A case's *Kind* is *Cycle* by default. Set it to *Performance* for a
-0-100 km/h or top-speed test driven by a step in the target (for example
-`0:100` from standstill): the Driver then holds full throttle until the
-car reaches the target and holds the target after that, as in a cycle; the
-trace is not judged, and the summary adds *Maximum speed* and *Time to …
-km/h* (from t = 0 to where the speed first reaches the target's highest
-value, read at every solver step). When the car never reaches the target,
-Messages says so and there is no *Time to* row; a car that starts at the
-target or above has none either.
-
-Set it to *Acceleration* for a standing-start run over a distance, such as
-Formula Student's 75 m. Simulations → *Acceleration test* runs the first
-acceleration case, or adds one first: 75 m from a start line 0.30 m ahead
-with a 25 s limit (FS Rules 2026 v1.1 (FSG) D 5.1.1, D 5.2.3 and D 9.2.1,
-which sets the 25 s for driverless runs only; FSUK and FSAE may differ,
-check the current season's rules). The Driver holds full throttle the
-whole run and needs no Target Speed, and the run ends at the end of the
-solver step that reaches *Start line* + *Distance*. The summary leads with
-*Time to … m* from the start line and *Speed at … m*, both read inside
-that step, then the *Gap to reference time* (when one is set), *Time to
-100 km/h* from t = 0, each battery's peak and mean terminal power and the
-share of the run a driven wheel spent at the tyres' grip limit. The case
-*Duration* is the time limit, counted from rest: a car that has not
-reached the line by then gets a warning and no time. The results are
-estimates, and Messages, Run info, the headline numbers and the summary
-header say so (see [Known issues and limits](docs/KNOWN-LIMITS.md)).
-
-Set it to *Lap* to drive the model's *Race Track* (Driver & Signals). A Lap
-case does not run in this version yet (`NEW-LAP`); what follows describes
-the lap solver of today's engine, which a later version ports. Its
-*Track layout* and *Laps*, set in the case, choose the run: Autocross (a
-979 m closed lap), Skidpad (the right and left circles, 9.125 m on the lane
-centre) or Acceleration 75 m, drawn for LightSim after FS Rules 2026 v1.1
-(FSG) D 4.1, D 5.1.1, D 6.1 and D 7.1 (FSUK and FSAE may differ, check the
-current season's rules), or Custom, from the track's curvature and
-elevation tables. A quasi-steady-state lap solver finds the fastest speed
-about every metre from the tyres' grip (with the Vehicle's downforce and
-load transfer, sideways too in corners, and each Wheel's load sensitivity
-and friction ellipse) and the powertrain (the E-Motors' full-load curves
-through the gears, cut to the battery's deliverable power and Output Power
-Limit); the motors, gears, brakes and battery then drive that speed with
-the drive cycles' own models. Lap 1 starts at the Vehicle's *Initial
-Speed*, later laps at the speed the one before ended with. *Duration*,
-*Step* and *Pacing* do not apply; *Store every* counts track points. The
-summary leads with *Lap time* (the fastest), *Lap 1 time* and *Total
-time*, the fastest lap's *Sector … time*, *Average speed*, *Speed at the
-finish* (open tracks), *Energy per lap*, *RMS battery power*, the time
-*limited by* cornering grip, traction grip, motor, battery, power cap and
-braking (they add up to the total), and the *Lap energy balance error*; the
-Race Track's channels give the lap distance, curvature, longitudinal and
-lateral acceleration in g, what limited the car and a map (plot them in
-the X-Y view). Lap cases drive E-Motor cars only. The results are
-estimates, and Messages, Run info, the headline numbers and the summary
-header say so.
-
-Summary figures that a failed check makes meaningless are marked *not
-valid*, with the reason, in the results table:
+Summary figures that a failed check makes meaningless are marked *not valid*,
+with the reason, in the results table:
 
 - Consumption, Fuel consumption and CO₂ emissions when the cycle was not
-  followed ("cycle not followed"), the run was cancelled ("run cancelled
-  at t = …") or an error stopped it part-way ("run stopped by an error at
+  followed ("cycle not followed"), the run was cancelled ("run cancelled at
+  t = …") or an error stopped it part-way ("run stopped by an error at
   t = …"), the last two also marking a performance test's *Maximum speed*;
-- Consumption, Fuel consumption, CO₂ emissions and a performance test's
-  rows when a part ran past its data longer than allowed (the reason names
-  the part, for example "E-Motor 'E-Motor' ran 43 V past its 'Full-Load
-  Torque' table for 30 s");
-- Consumption once the battery reached its minimum SOC, and the fuel
-  figures once the tank ran empty;
-- battery, energy and consumption figures when the *Electrical energy
-  balance error* (energy that no source supplied or absorbed, as a share
-  of all the energy through the buses) is above 0.1 %;
-- every figure except the simulated duration when a result went NaN or
-  infinite ("the solution broke down").
+- Consumption, Fuel consumption, CO₂ emissions and a performance test's rows
+  when a part ran past its data longer than allowed (the reason names the
+  part, for example "E-Motor 'E-Motor' ran 43 V past its 'Full-Load Torque'
+  table for 30 s");
+- Consumption once the battery reached its minimum SOC, and the fuel figures
+  once the tank ran empty;
+- battery, energy and consumption figures when the *Electrical energy balance
+  error* (energy that no source supplied or absorbed, as a share of all the
+  energy through the buses) is above 0.1 %;
+- every figure except the simulated duration when a result was not a number
+  ("the solution broke down").
 
 A success means the car followed its target, its parts stayed inside their
-data, and nothing warned. It does not mean the numbers match a real
-vehicle: see
-[Known limits](docs/KNOWN-LIMITS.md).
+data, and nothing warned. It does not mean the numbers match a real vehicle:
+see [Known limits](docs/KNOWN-LIMITS.md).
 
 ## License
 

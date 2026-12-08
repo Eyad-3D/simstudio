@@ -24,6 +24,8 @@ from app.solver import (
     parse_table2d,
     simulate,
 )
+from app.solver.maps import past_value
+from app.solver.verdict import _num
 from app.storage import load_example
 from app.validation import validate_project
 
@@ -123,6 +125,14 @@ def test_maximum_speed_below_the_map_is_a_speed_limiter():
     assert any("maximum speed (9,000 1/min)" in t for t in _texts(result, "info"))
 
 
+def test_a_value_past_the_edge_never_prints_as_the_edge():
+    assert past_value(4000.5, 4000, "1/min", True) == "4000.5 1/min"
+    assert past_value(4000.0002, 4000, "1/min", True) == "just above 4000 1/min"
+    assert past_value(199.9999999, 200, "N·m", False) == "just below 200 N·m"
+    assert past_value(4000.3, 4000, "1/min", True, _num) == "just above 4,000 1/min"
+    assert past_value(4012, 4000, "1/min", True, _num) == "4,012 1/min"
+
+
 def test_maximum_speed_beyond_the_map_stops_the_run():
     proj = bev_axle(profile="0:0; 3:300; 300:300")
     proj.cases[0].duration = 300
@@ -132,7 +142,9 @@ def test_maximum_speed_beyond_the_map_stops_the_run():
     [error] = _texts(result, "error")
     # (its full-load and loss maps both end at 12,000 1/min: either may stop it)
     assert error.startswith("E-Motor 'E-Motor' ")
-    assert ": Speed 12000 1/min is outside its data (0 to 12000 1/min) at t = " in error
+    # (it stops a hair past 12,000, beyond the solver's tolerance: said in
+    # words, not as a value equal to the edge; app pass 2, defect 14)
+    assert ": Speed just above 12000 1/min is outside its data (0 to 12000 1/min) at t = " in error
     assert "set to stop the run (Error)" in error
     # it names the part and the table, for the Problems list to open the
     # part's window there (app pass 2, defect 13)
