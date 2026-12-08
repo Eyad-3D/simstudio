@@ -71,6 +71,7 @@ import { fitMenu } from "./menuPlace";
 import { CanvasTools } from "./CanvasTools";
 import { fitPadding, refitAfterResize } from "./view";
 import { clearEnergyFigures } from "./energyRoom";
+import { fitNames } from "./nameRoom";
 import { JUNCTIONS, asDrawn, partDef, physicalPorts, portInUse, routingInput, wiredPorts } from "./portPlaces";
 import { fitEnds, pathMiddle, roundedPath, routeWires, type Pt } from "./route";
 
@@ -437,18 +438,36 @@ function TopologyCanvasInner() {
   }, [rfStore, getNodes, getNodesBounds, autoFit]);
 
   // the zoom as a CSS variable for the part names (.ss-node-label), set on
-  // the DOM so a zoom does not re-render the diagram; at 50 % and below, as
-  // the zoom box shows it, the names keep one line (index.css,
-  // data-names-short)
+  // the DOM so a zoom does not re-render the diagram. The names that have no
+  // room are cut or give way (nameRoom.ts): worked out once a frame at most,
+  // when the zoom or the drawing changes, not on a pan; the Energy figures,
+  // which make room for the names, follow. On every change of the zoom, not
+  // each 1 % step: an animated zoom ends inside a step, and the names were
+  // left as they fitted a few frames before its end
   useEffect(() => {
+    let frame = 0;
+    const fit = () => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => {
+        if (!wrapperRef.current) return;
+        fitNames(wrapperRef.current);
+        clearEnergyFigures(wrapperRef.current);
+      });
+    };
     const set = (zoom: number) => {
       wrapperRef.current?.style.setProperty("--ss-zoom", String(zoom));
-      wrapperRef.current?.toggleAttribute("data-names-short", Math.round(zoom * 100) <= 50);
+      fit();
     };
     set(rfStore.getState().transform[2]);
-    return rfStore.subscribe((s, prev) => {
+    const unsubscribe = rfStore.subscribe((s, prev) => {
+      // (nodes, not nodeLookup: React Flow changes that map in place)
       if (s.transform[2] !== prev.transform[2]) set(s.transform[2]);
+      else if (s.nodes !== prev.nodes) fit();
     });
+    return () => {
+      unsubscribe();
+      cancelAnimationFrame(frame);
+    };
   }, [rfStore]);
 
   // With Energy on, the figures that have no room under the names give way:

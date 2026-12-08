@@ -75,7 +75,9 @@ paste.
   line under the grid says how many were added, and a breakpoint the
   paste did not give continues the last step. In a map of two axes, a
   new cell the paste did not reach is left empty, and the line says how
-  many. A paste is one step for
+  many. In a curve, a new row whose value the paste did not give holds
+  the value above it, and the line says at which breakpoints. A paste is
+  one step for
   **Undo**. A whole
   table copied from LightSim goes back where it came from, wherever the
   selection is: copy a table, change it in Excel, copy it there and click

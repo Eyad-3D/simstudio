@@ -1204,6 +1204,18 @@ describe("data checks gate", () => {
     expect(messages().at(-1)).not.toContain("starts at");
   });
 
+  it("with two Vehicles an imported lap sets neither one's Initial Speed, and says why", async () => {
+    // a model runs with one Vehicle, the one its Driver drives; a run refuses a second
+    await start();
+    const p = store().project!;
+    const parts = [el("el-drv", "driver.driver", "Driver"), el("el-v1", "vehicle.body", "Vehicle"), el("el-v2", "vehicle.body", "Vehicle 2")];
+    useProjectStore.setState({ project: { ...p, systems: [{ ...p.systems[0], elements: [...p.systems[0].elements, ...parts] }] } });
+    store().addImportedLap({ duration_s: 60, distance_m: 1000, repeated: 1, profile: "0:109.083; 60:80" } as never, "Flying", "0".repeat(64));
+    expect(Object.keys(store().project!.cases.at(-1)!.parameterOverrides!)).toHaveLength(1);
+    expect(messages().at(-1)).not.toContain("The car starts at");
+    expect(messages().at(-1)).toContain("The project has 2 Vehicles and a run takes one, so no Initial Speed was set");
+  });
+
   it("an empty project shows no problem, and its run is refused in one plain sentence", async () => {
     // app pass 2, crowding 17: a brand-new project showed a red "1 error"
     await start();

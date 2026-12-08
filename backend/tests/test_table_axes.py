@@ -319,6 +319,29 @@ def test_a_map_block_goes_through_the_parameter_sheet_as_a_long_list(depth):
     assert change.new["out1"] == project.systems[0].elements[-1].parameterOverrides["maps"]["out1"]
 
 
+def test_a_map_port_s_own_unit_text_goes_to_the_sheet_and_back():
+    # a port with no unit group shows its own unit text; the sheet says it too
+    project = _with(_map(2))
+    el = project.systems[0].elements[-1]
+    (out0,) = [q for q in el.dynamicPorts if q.id == "out0"]
+    out0.unitGroup, out0.unitText = "No Unit", "N·m/A"
+    wb, name = _sheet(project, "Motor Map")
+    rows = [[c.value for c in r] for r in wb[name].iter_rows()]
+    assert rows[1][:4] == ["In 0 [1/min]", "In 1 [N·m]", "Out 0 [N·m/A]", "Out 1 [kW]"]
+    res = params.import_sheet(project, params.export_xlsx(project), "p.xlsx")
+    assert res.errors == [] and res.changes == []
+    # a sheet written before (the column said "-") still reads, as the same numbers
+    wb[name].cell(row=2, column=3, value="Out 0 [-]")
+    wb[name].cell(row=3, column=3, value=7.5)
+    buf = io.BytesIO()
+    wb.save(buf)
+    res = params.import_sheet(project, buf.getvalue(), "p.xlsx")
+    assert res.errors == []
+    (change,) = res.changes
+    assert change.new["out0"]["0"]["0"] == 7.5
+    assert change.new["out1"] == el.parameterOverrides["maps"]["out1"]
+
+
 def test_a_long_list_that_is_not_a_full_grid_is_refused_with_its_row():
     project = _with(_map(3))
     wb, name = _sheet(project, "Motor Map")

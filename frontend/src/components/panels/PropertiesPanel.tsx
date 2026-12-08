@@ -167,7 +167,7 @@ function Table1DEditor({
     onChange(rebuild(rows));
   };
 
-  const pasteBlock = (r: number, c: number, block: string[][]): string | void => {
+  const pasteBlock = (r: number, c: number, block: string[][]): string | { note: string } | void => {
     const rows = pairs.map((p) => [...p] as [string, string]);
     const startRow = r <= 0 ? 0 : r - 1;
     const startCol = Math.min(1, Math.max(0, c));
@@ -179,13 +179,22 @@ function Table1DEditor({
         const tc = startCol + bj;
         if (tc > 1) return;
         const tr = startRow + bi;
-        while (rows.length <= tr) rows.push(["", "0"]);
+        while (rows.length <= tr) rows.push(["", ""]);
         rows[tr][tc] = val;
       });
     });
     // a breakpoint a paste past the end did not give continues the last step
     const xs = continueKeys(rows.map((row) => row[0]));
     rows.forEach((row, i) => i >= pairs.length && (row[0] = xs[i]));
+    // a value a paste past the end did not give (it gave only breakpoints, or
+    // a short row) holds the value above it, as a row added by hand does, and
+    // the paste says at which breakpoints (a 1D table has no empty values)
+    const held: string[] = [];
+    rows.forEach((row, i) => {
+      if (i < pairs.length || i === 0 || row[1].trim() !== "") return;
+      row[1] = rows[i - 1][1];
+      held.push(row[0]);
+    });
     const problem =
       pastedAxisIssue(axis.name, rows.map((row) => row[0]), rows.length) ??
       rows
@@ -195,6 +204,19 @@ function Table1DEditor({
         .find(Boolean);
     if (problem) return `Paste not applied: ${problem.text}`;
     onChange(rebuild(rows));
+    if (held.length === 0) return;
+    const at =
+      held.length > 4
+        ? `${held[0]} to ${held[held.length - 1]}`
+        : held.length > 1
+          ? `${held.slice(0, -1).join(", ")} and ${held[held.length - 1]}`
+          : held[0];
+    const one = held.length === 1;
+    return {
+      note: `The paste gave no ${valueLabel} value at ${axis.name} ${at}${xUnit === "-" ? "" : ` ${xUnit}`}: ${
+        one ? "it holds the value above it" : "each holds the value above it"
+      }. Change ${one ? "it" : "them"} if that is wrong.`,
+    };
   };
 
   const clearRange = (cells: { r: number; c: number }[]) => {

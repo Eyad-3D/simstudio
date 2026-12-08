@@ -261,6 +261,21 @@ test("a paste past the end grows the table: breakpoints not given continue the l
   );
 });
 
+test("a 1D paste past the end that gives only breakpoints: each new value holds the one above, and the paste says where", async () => {
+  const curve = grid("Speed");
+  down(cell(curve, 4, 0)); // Speed 30
+  act(() => {
+    const e = new Event("paste", { bubbles: true, cancelable: true }) as Event & { clipboardData: unknown };
+    e.clipboardData = { getData: () => "40\n50\n60" };
+    curve.querySelector(".ss-grid-frame")!.dispatchEvent(e);
+  });
+  // no made-up 0 (fix-tables-3)
+  expect(value("curve")).toEqual({ "0": 0, "10": 5, "20": 10, "40": 15, "50": 15, "60": 15 });
+  expect(notice()).toBe(
+    "The paste went past the end of the table: added 2 rows. A breakpoint the paste did not give continues the last step. The paste gave no Curve value at Speed 50 and 60: each holds the value above it. Change them if that is wrong.",
+  );
+});
+
 test("a cell picked on the plot is selected (the grid's focusCell)", () => {
   act(() => root.unmount());
   root = createRoot(document.body.appendChild(document.createElement("div")));
