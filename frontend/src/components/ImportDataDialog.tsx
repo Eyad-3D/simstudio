@@ -11,7 +11,7 @@ import { useOwnerWindow } from "../ownerWindow";
 import { useProjectStore } from "../store/projectStore";
 import type { Grid } from "../tableN";
 import type { TableN } from "../types";
-import { Cells } from "./ImportTableDialog";
+import { Cells, workbookSheet } from "./ImportTableDialog";
 import { TableNEditor, type SetGridUnit, type ShownQuantity } from "./panels/TableNEditor";
 import { formatNumber } from "../format";
 
@@ -213,8 +213,7 @@ export function ImportDataDialog({
   const from = "file" in source ? source.file.name : "the clipboard";
   // a workbook's sheet read (a text file's "sheet" is the file itself); the
   // choice of sheets is offered only when there are several
-  const sheetRead =
-    "file" in source && /\.xls[xm]$/i.test(source.file.name) && result?.sheet && result.sheet !== "*" ? result.sheet : null;
+  const sheetRead = "file" in source ? workbookSheet(source.file.name, result?.sheet) : null;
   const inputs = result?.ports?.filter((p) => p.direction === "input").length ?? 0;
 
   return (

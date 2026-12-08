@@ -20,7 +20,7 @@ import time
 from dataclasses import dataclass, field
 from typing import Any, Optional
 
-from ..library import library_by_id, unit_groups
+from ..library import library_by_id, port_unit, unit_groups
 from ..schemas import TABLE_TYPES, ComponentDef, ParameterDef, Project
 from ..solver.maps import TableError, parse_grid
 from ..version import VERSION
@@ -57,10 +57,13 @@ def _is_table(p: ParameterDef) -> bool:
 Columns = tuple[list[tuple[str, str]], list[tuple[Optional[str], str, str]]]
 
 
-def _long_form(el, p: ParameterDef) -> Optional[Columns]:
+def _long_form(el, p: ParameterDef, own_units: bool = True) -> Optional[Columns]:
     """The columns of a table the sheet holds in long form (docs/spec/tables.md):
     ([(axis name, unit)], [(output port id or None, value name, unit)]) for a
-    table of three or more axes and a Map block's maps; None for the others."""
+    table of three or more axes and a Map block's maps; None for the others.
+    A Map port's unit is the one it shows (its unit group's, else its own unit
+    text); `own_units=False` gives "-" for the text, as sheets written before
+    it was used say."""
     if p.type in TABLE_TYPES and len(p.axes or []) >= 3:
         return [(a.name, a.unit) for a in p.axes or []], [(None, p.label, p.unit)]
     if p.type == "maps":
@@ -68,7 +71,7 @@ def _long_form(el, p: ParameterDef) -> Optional[Columns]:
         ports = el.dynamicPorts or []
 
         def unit(port) -> str:
-            return groups.get(port.unitGroup or "No Unit", "-")
+            return port_unit(port, groups) if own_units else groups.get(port.unitGroup or "No Unit", "-")
         return ([(q.name, unit(q)) for q in ports if q.direction == "input"],
                 [(q.id, q.name, unit(q)) for q in ports if q.direction == "output"])
     return None
@@ -117,7 +120,8 @@ def _read_long(sheet: Sheet, cols: Columns) -> tuple[Any, list[dict]]:
     conv: list[Optional[tuple[str, str]]] = []
     for (name, unit), text in zip(want, sheet.rows[hr][:width]):
         _, written, as_written = U.split_header(str(text))
-        if as_written is None or written == unit or (written and U.canonical(unit) == written):
+        if (as_written is None or written == unit or as_written.strip() == unit
+                or (written and U.canonical(unit) == written)):
             conv.append(None)
         elif written and U.same_group(written, unit):
             conv.append((written, unit))
@@ -478,6 +482,12 @@ def import_sheet(project: Project, data: bytes, filename: str) -> SheetImport:
                     continue
                 if (long := _long_form(el, p)) is not None:
                     new, problems = _read_long(sheet, long)
+                    # (a sheet written before a Map port's own unit text was
+                    # used: "-" there, the same numbers)
+                    if problems and (old := _long_form(el, p, own_units=False)) != long:
+                        older, old_problems = _read_long(sheet, old)
+                        if not old_problems:
+                            new, problems = older, []
                     if problems:
                         out.errors.extend(problems)
                         continue
