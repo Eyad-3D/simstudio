@@ -440,11 +440,12 @@ function TopologyCanvasInner() {
   // the zoom as a CSS variable for the part names (.ss-node-label), set on
   // the DOM so a zoom does not re-render the diagram. The names that have no
   // room are cut or give way (nameRoom.ts): worked out once a frame at most,
-  // when the zoom step (1 %) or the drawing changes, not on a pan; the
-  // Energy figures, which make room for the names, follow
+  // when the zoom or the drawing changes, not on a pan; the Energy figures,
+  // which make room for the names, follow. On every change of the zoom, not
+  // each 1 % step: an animated zoom ends inside a step, and the names were
+  // left as they fitted a few frames before its end
   useEffect(() => {
     let frame = 0;
-    let step = NaN;
     const fit = () => {
       cancelAnimationFrame(frame);
       frame = requestAnimationFrame(() => {
@@ -455,10 +456,7 @@ function TopologyCanvasInner() {
     };
     const set = (zoom: number) => {
       wrapperRef.current?.style.setProperty("--ss-zoom", String(zoom));
-      if (Math.round(zoom * 100) !== step) {
-        step = Math.round(zoom * 100);
-        fit();
-      }
+      fit();
     };
     set(rfStore.getState().transform[2]);
     const unsubscribe = rfStore.subscribe((s, prev) => {
