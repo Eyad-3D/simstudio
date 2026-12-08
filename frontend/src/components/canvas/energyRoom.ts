@@ -23,7 +23,7 @@ export function giveWay(figures: Box[], obstacles: Box[]): boolean[] {
   });
 }
 
-const boxOf = (r: DOMRect): Box => ({ x: r.left, y: r.top, w: r.width, h: r.height });
+export const boxOf = (r: DOMRect): Box => ({ x: r.left, y: r.top, w: r.width, h: r.height });
 
 /** The figure's own extent: its lines of text, not the block they sit in. */
 function figureBox(el: Element): Box {
