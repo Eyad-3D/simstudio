@@ -172,3 +172,29 @@ def test_an_engine_behind_a_closed_clutch_keeps_its_speed_and_the_clutch_slips()
     assert stuck < 1.2 and all(abs(slip[t]) < 1e-9 for t in slip if t >= stuck)  # for good
     books = _books(r)
     assert books["Clutch"].losses > 0 and books["Gearbox"].terms["gear shifts"] > 0
+
+
+def test_the_hybrid_started_at_speed_is_in_its_own_gear_from_the_first_step():
+    """The hybrid example's control script started in gear 1 whatever the
+    speed and shifted one gear a call: from 100 km/h its first point was in
+    2nd at 6941 1/min, the next in 6th at 1993. It now starts in the gear
+    its shift map holds at the starting speed (from rest: 1st, as before)."""
+    import re
+
+    from app.schemas import SimCase
+    from app.storage import load_example
+
+    p = load_example("hybrid-car")
+    code = next(e for s in p.systems for e in s.elements if e.id == "el-hcu").parameterOverrides["code"]
+    up = [float(u) for u in re.search(r"^UP = \(([^)]*)\)", code, re.M).group(1).split(",")]
+    p.cases.append(SimCase(id="at-100", name="At 100 km/h", duration=1.0, timeStep=0.1, kind="cycle",
+                           chargeBalance=False,
+                           parameterOverrides={"el-task": {"profile": "0:100; 1:100", "cycle": ""},
+                                               "el-vehicle": {"initial_speed_kmh": 100.0}}))
+    r = simulate(p, "at-100")
+    gear = series(r, "el-hcu", "gear")
+    rpm = [x["value"] for x in series(r, "el-hcu", "motor_rpm")]
+    # the shift map's gear at 100 km/h: one more than the upshift speeds below it
+    assert gear[0]["t"] == 0.0 and gear[0]["value"] == 1 + sum(100.0 > u for u in up) == 6
+    assert all(x["value"] == 6 for x in gear)
+    assert max(rpm) - min(rpm) < 0.01 * min(rpm)  # no jump: 2025 to 2024 1/min
