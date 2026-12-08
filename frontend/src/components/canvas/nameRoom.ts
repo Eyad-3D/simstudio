@@ -5,7 +5,7 @@
 // "…" to about its part's width (index.css, data-name-cut). One that still
 // runs into a name gives way (data-name-hidden). The selected part's name is
 // always whole, and every part's name is in its tooltip. Worked out on the
-// drawn diagram (in screen pixels) when the layout or the zoom step changes.
+// drawn diagram (in screen pixels) when the layout or the zoom changes.
 import { boxOf, type Box } from "./energyRoom";
 
 export interface Name {
