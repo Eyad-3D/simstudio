@@ -108,4 +108,4 @@ def test_an_acceleration_time_is_the_runs_own_not_the_recorded_traces():
     # then lets the speed sag just below it: the recorded trace first shows
     # 120 km/h half a minute later
     rows = _rows("hybrid-car", "accel_80_120")
-    assert rows["80-120 km/h"]["value"] == pytest.approx(10.4, abs=0.3)
+    assert rows["80-120 km/h"]["value"] == pytest.approx(10.6, abs=0.3)

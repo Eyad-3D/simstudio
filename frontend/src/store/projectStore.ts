@@ -2945,8 +2945,11 @@ export const useProjectStore = create<ProjectState>((set, get) => {
       const caseId = uid("case");
       // a flying lap starts the car at the lap's first speed, as its own
       // value of the Vehicle's Initial Speed (it started at rest and met the
-      // target 1.5 s later: app pass 2, defect 8); a lap from rest adds none
-      const vehicle = all.find(({ e }) => e.componentDefId === "vehicle.body")?.e;
+      // target 1.5 s later: app pass 2, defect 8); a lap from rest adds none.
+      // The Driver drives the model's one Vehicle (a run refuses a second:
+      // the engine's facts.rs `single`), so with two the lap sets neither
+      const vehicles = all.filter(({ e }) => e.componentDefId === "vehicle.body");
+      const vehicle = vehicles.length === 1 ? vehicles[0].e : undefined;
       const v0 = Number(lap.profile.split(";")[0].split(":")[1]);
       const own: Record<string, Record<string, ParamValue>> = { [taskId]: { profile: lap.profile, cycle: "" } };
       if (vehicle && v0 > 0) own[vehicle.id] = { initial_speed_kmh: v0 };
@@ -2999,6 +3002,9 @@ export const useProjectStore = create<ProjectState>((set, get) => {
           // not 64 characters of noise in Messages (app pass 2)
           `${lap.repeated > 1 ? ` (${lap.repeated} laps)` : ""}; file fingerprint ${sha256.slice(0, 8)}. ` +
           (own[vehicle?.id ?? ""] ? `The car starts at the lap's first speed, ${formatNumber(v0, "en", { maximumFractionDigits: 1 })} km/h. ` : "") +
+          (vehicles.length > 1 && v0 > 0
+            ? `The project has ${vehicles.length} Vehicles and a run takes one, so no Initial Speed was set for the lap's first speed. `
+            : "") +
           "Its speed comes from the file: LightSim gives the energy and the loads for that speed, not the cornering.",
       );
     },
