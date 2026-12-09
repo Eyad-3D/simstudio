@@ -627,8 +627,11 @@ LIMITED = [(c.id, p) for c in load_library() for p in c.parameters
            if p.type == "number" and (p.minimum, p.exclusiveMinimum, p.maximum) != (None,) * 3]
 
 
-def _range_errors(cid: str, key: str, value) -> list[str]:
-    proj = project([el("x", cid, "X", **{key: value})], [], [])
+def _range_errors(cid: str, pdef, value) -> list[str]:
+    values = {pdef.key: value}
+    if pdef.showIf is not None:  # with the setting that shows it: a hidden value breaks no limit
+        values[pdef.showIf.key] = pdef.showIf.values[0]
+    proj = project([el("x", cid, "X", **values)], [], [])
     return [c.text for c in validate_project(proj) if c.level == "error" and " of 'X' " in c.text]
 
 
@@ -645,11 +648,11 @@ def test_every_catalog_limit_is_checked(cid, pdef):
         outside.append(pdef.maximum + 1)
     name = pdef.label.split(" (")[0]
     for v in outside:
-        assert _range_errors(cid, pdef.key, v) == [
+        assert _range_errors(cid, pdef, v) == [
             f"{name} of 'X' {pdef.range_problem(v)} — got {v:g}."]
     for v in (pdef.default, *(e for e in edges if e is not None)):
-        assert _range_errors(cid, pdef.key, v) == []
-    assert _range_errors(cid, pdef.key, "abc") == [f"{name} of 'X' is not a number."]
+        assert _range_errors(cid, pdef, v) == []
+    assert _range_errors(cid, pdef, "abc") == [f"{name} of 'X' is not a number."]
 
 
 def test_a_case_override_keeps_to_the_limits_too():

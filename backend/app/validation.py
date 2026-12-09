@@ -109,6 +109,19 @@ def _number_problem(pdef: ParameterDef, value) -> str | None:
     return f"{problem} — got {v:g}" if problem else None
 
 
+def _hidden(pdef: ParameterDef, cdef, values: dict) -> bool:
+    """Whether the part shows, and a run reads, ``pdef`` only with another
+    setting (showIf) than the one in ``values`` (the part's default if not
+    there): the Vehicle's Cd with road load from coefficients. A value no
+    run reads breaks no limit; tests/test_hidden_values.py holds that a run
+    does not read one."""
+    if pdef.showIf is None:
+        return False
+    setting = values.get(pdef.showIf.key, next(
+        (q.default for q in cdef.parameters if q.key == pdef.showIf.key), None))
+    return setting not in pdef.showIf.values
+
+
 def value_problems(project: Project, case_id: str) -> list[str]:
     """The numbers a run of case ``case_id`` reads (each part's own value,
     the case's own over it) that break their parameters' limits, in Data
@@ -124,6 +137,8 @@ def value_problems(project: Project, case_id: str) -> list[str]:
             for pdef in cdef.parameters if cdef else ():
                 own = pdef.key in over.get(el.id, {})
                 value = over[el.id][pdef.key] if own else el.parameterOverrides.get(pdef.key, pdef.default)
+                if _hidden(pdef, cdef, {**el.parameterOverrides, **over.get(el.id, {})}):
+                    continue
                 if pdef.type == "number" and (problem := _number_problem(pdef, value)):
                     where = f" in case '{case.name}'" if own else ""
                     out.append(f"{_name(pdef)} of '{el.label}'{where} {problem}")
@@ -305,7 +320,8 @@ def validate_project(project: Project) -> list[DataCheck]:
         params = {p.key: p.default for p in cdef.parameters}
         params.update(el.parameterOverrides)
         for pdef in cdef.parameters:  # number limits, from the catalogue
-            if pdef.type == "number" and (problem := _number_problem(pdef, params[pdef.key])):
+            if pdef.type == "number" and not _hidden(pdef, cdef, params) \
+                    and (problem := _number_problem(pdef, params[pdef.key])):
                 add("error", f"{_name(pdef)} of '{el.label}' {problem}.", el,
                     param=pdef.key)
 
@@ -366,6 +382,7 @@ def validate_project(project: Project) -> list[DataCheck]:
             cdef = defs.get(el.componentDefId) if el else None
             for pdef in cdef.parameters if cdef else ():
                 if pdef.type == "number" and pdef.key in values \
+                        and not _hidden(pdef, cdef, {**el.parameterOverrides, **values}) \
                         and (problem := _number_problem(pdef, values[pdef.key])):
                     add("error", f"{_name(pdef)} of '{el.label}' in case '{case.name}' {problem}.",
                         el, fix="Change or remove the override in Cases & Parameters.",
@@ -441,11 +458,8 @@ def value_provenance(project: Project, defs: dict) -> tuple[int, int]:
             for pdef in cdef.parameters:
                 if pdef.type != "number" and pdef.type not in TABLE_TYPES:
                     continue
-                if pdef.showIf is not None:  # only for another setting (MOD-08's cell values)
-                    shown = el.parameterOverrides.get(pdef.showIf.key, next(
-                        (q.default for q in cdef.parameters if q.key == pdef.showIf.key), None))
-                    if shown not in pdef.showIf.values:
-                        continue
+                if _hidden(pdef, cdef, el.parameterOverrides):  # (MOD-08's cell values)
+                    continue
                 total += 1
                 if pdef.key not in el.parameterOverrides and pdef.key not in sources:
                     at_default += 1
