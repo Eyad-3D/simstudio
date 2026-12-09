@@ -58,6 +58,28 @@ test("New project → add a component → save → reopen", async ({ page }) => 
   expect(labels).toEqual(["Constant 1"]);
 });
 
+test("the first Save of a new project asks its name; Cancel saves nothing", async ({ page }) => {
+  const name = `E2E first save ${Date.now() % 100000}`;
+  await openApp(page);
+  await page.getByRole("button", { name: "New", exact: true }).click();
+  await page.getByRole("button", { name: /^Blank project/ }).click();
+  await expectProject(page, "New Project", { unsaved: false });
+  await dragComponent(page, "Constant", { x: 240, y: 160 });
+
+  const ask = page.getByRole("dialog", { name: "Name this project" });
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(ask.getByRole("textbox")).toHaveValue("New Project");
+  await ask.getByRole("button", { name: "Cancel" }).click();
+  await expectProject(page, "New Project", { unsaved: true });
+
+  await page.keyboard.press("Control+s");
+  await ask.getByRole("textbox").fill(name);
+  await ask.getByRole("textbox").press("Enter");
+  await expectProject(page, name, { unsaved: false });
+  await openFromMenu(page, "Battery Electric Car");
+  await openFromMenu(page, name);
+});
+
 test("reload brings back unsaved work, but not after it was saved", async ({ page }) => {
   const name = `E2E draft ${Date.now() % 100000}`;
   await openApp(page);

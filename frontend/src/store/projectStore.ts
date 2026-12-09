@@ -3,7 +3,7 @@ import { create } from "zustand";
 import * as api from "../api";
 import { failureText, isNotFound, type Refusal } from "../errorText";
 import { changesSince } from "../staleness";
-import { confirmDialog, scriptTrustDialog, unsavedChangesDialog } from "../dialog";
+import { confirmDialog, promptDialog, scriptTrustDialog, unsavedChangesDialog } from "../dialog";
 import { desktop } from "../desktop";
 import { loadDraft } from "../persist";
 import { diffSnapshots, modelFingerprint, nameFromChanges } from "../provenance";
@@ -64,6 +64,9 @@ export function uid(prefix: string): string {
 function now(): string {
   return new Date().toLocaleTimeString([], { hour12: false });
 }
+
+/** The name New gives a project, until the user gives it one. */
+const UNNAMED = "New Project";
 
 /** An example opened as an unsaved copy: the example with an id of its own
  *  (named after it), so saving the copy makes a new project, never writes the
@@ -2123,8 +2126,8 @@ export const useProjectStore = create<ProjectState>((set, get) => {
       const caseId = uid("case");
       const project: Project = {
         id: uid("project"),
-        name: "New Project",
-        systems: [{ id: rootId, name: "New Project", parentId: null, elements: [], connections: [] }],
+        name: UNNAMED,
+        systems: [{ id: rootId, name: UNNAMED, parentId: null, elements: [], connections: [] }],
         dataBusConnections: [],
         cases: [{ id: caseId, name: "Case 1", duration: 600, timeStep: 1 }],
       };
@@ -2296,6 +2299,18 @@ export const useProjectStore = create<ProjectState>((set, get) => {
 
     saveRemote: () => {
       const save = async (attempt = 0): Promise<void> => {
+        // a project never named is asked its name at its first save, so that
+        // no file is left called "New Project" unasked. A name another project
+        // has is allowed, as the Project name box allows it
+        const open = get();
+        if (open.project?.name === UNNAMED && open.revision === null && !open.readOnly) {
+          const name = (
+            await promptDialog({ title: "Name this project", defaultValue: UNNAMED, confirmLabel: "Save" })
+          )?.trim();
+          const still = get().project;
+          if (!name || still?.id !== open.project.id) return; // cancelled: nothing is saved
+          if (name !== UNNAMED) get().renameSystem(rootSystemOf(still).id, name);
+        }
         const { project, revision, exampleId, log, readOnly, filePath } = get();
         if (!project) return;
         if (readOnly) {

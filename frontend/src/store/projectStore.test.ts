@@ -2936,3 +2936,48 @@ describe("an AI agent's edits in the open window (step 6)", () => {
     expect(messages()).toContain("info: Undone in the file: 1 change by claude-code.");
   });
 });
+
+describe("the first save of a project never named", () => {
+  /** Answer "Name this project" with `name` (null: Cancel), as DialogHost does. */
+  async function answer(name: string | null) {
+    await vi.waitFor(() => expect(useUIStore.getState().dialog?.title).toBe("Name this project"));
+    const dialog = useUIStore.getState().dialog!;
+    expect(dialog).toMatchObject({ kind: "prompt", defaultValue: "New Project", confirmLabel: "Save" });
+    useUIStore.getState().closeDialog();
+    dialog.resolve(name);
+  }
+  const saved = () => api.saveProject.mock.calls.at(-1)![0];
+
+  beforeEach(() => {
+    useUIStore.getState().closeDialog();
+    api.saveProject.mockReset().mockResolvedValue({ revision: "r1" } as Awaited<ReturnType<typeof api.saveProject>>);
+    store().newProject();
+  });
+
+  it("asks the name, saves under it and does not ask again", async () => {
+    const saving = store().saveRemote();
+    await answer("  My car ");
+    await saving;
+    expect(saved()).toMatchObject({ name: "My car", systems: [{ name: "My car" }] });
+    expect(store()).toMatchObject({ dirty: false, revision: "r1" });
+    await store().saveRemote();
+    expect(useUIStore.getState().dialog).toBeNull();
+    expect(api.saveProject).toHaveBeenCalledTimes(2);
+  });
+
+  it("writes nothing when the question is cancelled", async () => {
+    const saving = store().saveRemote();
+    await answer(null);
+    await saving;
+    expect(api.saveProject).not.toHaveBeenCalled();
+    expect(store()).toMatchObject({ revision: null, project: { name: "New Project" } });
+  });
+
+  it("does not ask about a project the user has named", async () => {
+    store().renameSystem(store().project!.systems[0].id, "Named already");
+    await store().saveRemote();
+    expect(useUIStore.getState().dialog).toBeNull();
+    expect(saved().name).toBe("Named already");
+  });
+});
+
