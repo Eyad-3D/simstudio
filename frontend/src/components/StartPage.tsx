@@ -5,9 +5,12 @@ import { openHelp } from "../help";
 import { confirmReplaceProject, countOf, useProjectStore } from "../store/projectStore";
 import { useUIStore } from "../store/uiStore";
 
-/** A sketch of a project's top diagram: a box where each part sits. */
-function Thumb({ pts }: { pts?: [number, number][] }) {
-  if (!pts?.length) return <div className="h-[60px] rounded bg-[color:var(--ss-panel-alt)]" />;
+/** A sketch of a project's top diagram: a box where each part sits. `big`:
+ *  an example's, twice the height, so the layout of its parts can be seen
+ *  (the page still fits a 1366 × 768 screen). */
+function Thumb({ pts, big = false }: { pts?: [number, number][]; big?: boolean }) {
+  const h = big ? "h-[128px]" : "h-[60px]";
+  if (!pts?.length) return <div className={`${h} rounded bg-[color:var(--ss-panel-alt)]`} />;
   const xs = pts.map((p) => p[0]);
   const ys = pts.map((p) => p[1]);
   const x0 = Math.min(...xs) - 20;
@@ -15,7 +18,7 @@ function Thumb({ pts }: { pts?: [number, number][] }) {
   return (
     <svg
       viewBox={`${x0} ${y0} ${Math.max(...xs) - x0 + 112} ${Math.max(...ys) - y0 + 80}`}
-      className="h-[60px] w-full rounded bg-[color:var(--ss-panel-alt)]"
+      className={`${h} w-full rounded bg-[color:var(--ss-panel-alt)]`}
       aria-hidden="true"
     >
       {pts.map(([x, y], i) => (
@@ -35,6 +38,7 @@ function Card({
   meta,
   text,
   pts,
+  big,
   onClick,
   open = false,
   onToggle,
@@ -44,6 +48,7 @@ function Card({
   meta: string;
   text?: string | null;
   pts?: [number, number][];
+  big?: boolean;
   onClick: () => void;
   open?: boolean;
   onToggle?: () => void;
@@ -69,7 +74,7 @@ function Card({
         aria-describedby={text ? `${id}-text` : undefined}
         onClick={onClick}
       >
-        <Thumb pts={pts} />
+        <Thumb pts={pts} big={big} />
         <span className="text-title font-semibold text-[color:var(--ss-text)]">{title}</span>{" "}
         <span className="text-meta text-[color:var(--ss-text-dim)] [overflow-wrap:anywhere]">{meta}</span>
       </button>
@@ -176,6 +181,7 @@ export function StartPage() {
               meta={[parts(e.elements), "opens as a copy"].filter(Boolean).join(" · ")}
               text={e.description}
               pts={e.thumb}
+              big
               open={more === e.id}
               onToggle={() => setMore(more === e.id ? null : e.id)}
               onClick={() => replaceWith(`Opening '${e.name}'`, () => store().openExample(e.id))}
