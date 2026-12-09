@@ -146,6 +146,11 @@ class ComponentDef(BaseModel):
     icon: str
     domain: Literal["mechanical", "electrical", "thermal", "signal", "fluid"]
     description: Optional[str] = None
+    # What the Components panel's tooltip says, read while the pointer rests
+    # there: one short sentence, and the ports in brief (after "Ports: ").
+    # The description above stays the full text. Display only.
+    summary: Optional[str] = None
+    portsSummary: Optional[str] = None
     ports: list[PortDef]
     parameters: list[ParameterDef]
     # The parameter window's headings, in order; empty for a part with few

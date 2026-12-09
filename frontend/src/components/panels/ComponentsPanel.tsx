@@ -7,6 +7,17 @@ import { cycleText } from "./CyclePicker";
 import { searchLibrary, searchTerms } from "../../componentSearch";
 import type { ComponentDef } from "../../types";
 
+/** A library part's tooltip, read while the pointer rests there: its name,
+ *  one sentence, its ports in brief and where the rest is. The full
+ *  description is in the part's window and its Help page; how to add a part
+ *  is at the foot of the panel. */
+function partTip(def: ComponentDef) {
+  if (!def.summary) return def.description ?? def.name;
+  return [def.name, def.summary, def.portsSummary && `Ports: ${def.portsSummary}`, "More: double-click a placed part, then Help."]
+    .filter(Boolean)
+    .join("\n");
+}
+
 export function ComponentsPanel() {
   const library = useProjectStore((s) => s.library);
   const cycles = useProjectStore((s) => s.cycles);
@@ -141,7 +152,7 @@ export function ComponentsPanel() {
                       // arming it; the diagram's banner announces an armed part
                       data-placing={placing || undefined}
                       aria-label={`Add ${def.name} ${def.domain.slice(0, 4)}`}
-                      title={`${def.description ?? def.name}\n\nDrag onto the diagram, double-click or press Enter to add it in the middle, or click it and then click where it goes.`}
+                      title={partTip(def)}
                       onDragStart={(e) => {
                         useUIStore.getState().setPlacingComponent(null);
                         e.dataTransfer.setData("application/lightsim", def.id);
