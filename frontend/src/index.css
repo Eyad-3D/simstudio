@@ -651,10 +651,26 @@ body,
     white-space: normal;
     overflow-wrap: anywhere;
   }
-  /* the fields fill the value column, as wide as its longest choice or value
-     (a choice whole, as in the part's window), each unit right after its field */
-  .ss-props-body .ss-param-grid td:nth-child(2) :is(select, .ss-input[type="number"]) {
+  /* a number field fills the value column, as wide as its longest value up
+     to the room a unit leaves, each unit right after its field; a value too
+     long for that scrolls inside its field (the cell's min-width: a field
+     sized to its content would widen the column and the panel past its edge) */
+  .ss-props-body .ss-param-grid td:nth-child(2) {
+    min-width: 0;
+  }
+  .ss-props-body .ss-param-grid td:nth-child(2) .ss-input[type="number"] {
     width: 100%;
+  }
+  /* a choice has no unit: it takes the line, as wide as its longest choice
+     (as in the part's window) up to the panel's width, so it shows whole */
+  .ss-props-body .ss-param-grid tr[data-param]:has(> td > select) > td:nth-child(2) {
+    grid-column: 1 / -1;
+  }
+  .ss-props-body .ss-param-grid tr[data-param]:has(> td > select) > td:nth-child(3) {
+    display: none;
+  }
+  .ss-props-body .ss-param-grid td:nth-child(2) select {
+    width: calc(var(--ss-option-ch, 8) * 1ch + 32px);
   }
 }
 /* a value that is not the library's: a dot in the value cell's left padding
