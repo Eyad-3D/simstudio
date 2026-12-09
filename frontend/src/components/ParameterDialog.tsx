@@ -62,7 +62,7 @@ export function ParameterDialog() {
   }, [paramDialogId, paramDialogKey]);
 
   if (!paramDialogId || !element || !def) return null;
-  const Icon = componentIcon(def.icon);
+  const Icon = componentIcon(def.icon, def.id);
 
   return (
     <div

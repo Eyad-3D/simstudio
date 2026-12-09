@@ -3,6 +3,7 @@
 // parts it finds under it. Arrows move, Enter places the part, Esc or a
 // press elsewhere closes it and leaves nothing behind.
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { KIND_COLOR } from "./ElementNode";
 import { componentIcon } from "../../icons";
 import type { ComponentDef, PortDef } from "../../types";
 import { partsFor, wirePort } from "./addPart";
@@ -114,7 +115,7 @@ export function AddPartBox({
         style={{ maxHeight: SHORT * 26 }}
       >
         {parts.map((def, i) => {
-          const Icon = componentIcon(def.icon);
+          const Icon = componentIcon(def.icon, def.id);
           const port = from ? def.ports.find((p) => p.id === wirePort(def, from)) : null;
           return (
             <li
@@ -130,7 +131,7 @@ export function AddPartBox({
               onMouseDown={(e) => e.preventDefault()}
               onClick={() => onPick(def)}
             >
-              <Icon size={14} strokeWidth={1.6} className="shrink-0 text-[color:var(--ss-node-icon)]" />
+              <Icon size={16} strokeWidth={1.8} className="shrink-0 text-[color:var(--ss-node-icon)]" style={{ color: KIND_COLOR[def.domain] }} />
               <span className="truncate">{def.name}</span>
               {port && <span className="ml-auto truncate text-meta text-[color:var(--ss-text-dim)]">{port.name}</span>}
             </li>

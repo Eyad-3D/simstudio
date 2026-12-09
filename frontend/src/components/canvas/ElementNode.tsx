@@ -205,7 +205,7 @@ function PhysicalPort({
 
 export const ElementNode = memo(({ data, selected }: NodeProps<ElementFlowNode>) => {
   const { def, element } = data;
-  const Icon = componentIcon(def.icon);
+  const Icon = componentIcon(def.icon, def.id);
   const placePort = useProjectStore((s) => s.placePort);
   const dataChecks = useProjectStore((s) => s.dataChecks);
   const boxRef = useRef<HTMLDivElement | null>(null);
