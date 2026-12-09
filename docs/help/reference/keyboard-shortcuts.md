@@ -54,7 +54,13 @@ forward there in the desktop app.
 
 A part with many parameters (the battery, the Vehicle, a Wheel) shows them
 under headings; its rarely used ones sit in the last heading, folded until
-you open it, and the window remembers what you opened or folded. Type in
+you open it, and the window remembers what you opened or folded. A value
+that only one setting uses shows only while that setting is chosen (the
+Vehicle's A, B and C once *Road Load From* is Coefficients A/B/C), and the
+search finds it only then. The part's ports and its description are one
+line each at the bottom: click one to open it. *Properties* beside the
+diagram shows the same headings; where it is narrow, each name sits whole
+above its value. Type in
 **Search parameters** at the top to see only the parameters whose name or
 help holds those words, and tick **Changed only** to see only the values
 that are not the library's. A small dot beside a value marks one you

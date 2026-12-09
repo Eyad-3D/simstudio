@@ -4,7 +4,7 @@
 // the library's back), and a line where the active case runs with its own
 // value, which goes to that value in Cases & Parameters.
 import { expect, test, type Page } from "@playwright/test";
-import { openApp, openParams, selectElement, showPanel } from "./app";
+import { openApp, openParams, paramWindow, selectElement, showPanel } from "./app";
 
 const section = (win: Page, name: string) => win.locator("details.ss-param-section", { has: win.locator("summary", { hasText: name }) });
 const rows = (win: Page) => win.locator("tr[data-param]");
@@ -59,6 +59,40 @@ test("the battery's window: sections, a search, Changed only and a reset", async
   await win.close();
   const again = await openParams(page, "HV Battery Pack");
   await expect(section(again, "Advanced")).toHaveAttribute("open");
+});
+
+test("round 2 item 4: the Vehicle's window shows only the values its road load setting uses, and its ports and description one line each", async ({ page }) => {
+  await openApp(page);
+  // (the Vehicle itself, not the Vehicle Monitor or the Vehicle Task)
+  const vehicle = page.locator(".react-flow__node").filter({ has: page.getByText("Vehicle", { exact: true }) });
+  const win = await paramWindow(page, () => vehicle.first().dblclick());
+  const row = (key: string) => win.locator(`tr[data-param="${key}"]`);
+  const abc = ["road_load_a_N", "road_load_b_N_per_kmh", "road_load_c_N_per_kmh2", "abc_include_driveline_losses"];
+  // the example's road load comes from drag and rolling resistance: no A, B, C
+  await expect(row("cd")).toBeVisible();
+  await expect(row("frontal_area_m2")).toBeVisible();
+  for (const key of abc) await expect(row(key)).toHaveCount(0);
+  // nor does the search find them
+  const search = win.getByRole("searchbox", { name: "Search parameters" });
+  await search.fill("Road Load A");
+  await expect(win.getByRole("status")).toHaveText("No parameter matches “Road Load A”.");
+  await search.fill("");
+  // set to coefficients: A, B, C and the driveline losses, and no Cd or frontal area
+  await win.getByRole("combobox", { name: "Road Load From" }).selectOption("Coefficients A/B/C");
+  for (const key of abc) await expect(row(key)).toBeVisible();
+  await expect(row("cd")).toHaveCount(0);
+  await expect(row("frontal_area_m2")).toHaveCount(0);
+  // the ports and the description: one line each, opened with a click
+  const ports = win.getByTestId("part-ports");
+  await expect(ports.locator("summary")).toHaveText(/^Ports \(\d+\)$/);
+  await expect(ports.getByText("Road Grade", { exact: true })).toBeHidden();
+  await ports.locator("summary").click();
+  await expect(ports.getByText("Road Grade", { exact: true })).toBeVisible();
+  const about = win.getByTestId("part-about");
+  await expect(about.locator("summary")).toHaveText("About this part");
+  await expect(about.getByText(/^Longitudinal vehicle body/)).toBeHidden();
+  await about.locator("summary").click();
+  await expect(about.getByText(/^Longitudinal vehicle body/)).toBeVisible();
 });
 
 test("the active case's own value shows in the part's window and leads to Cases & Parameters", async ({ page }) => {

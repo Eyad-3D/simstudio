@@ -110,6 +110,7 @@
         {
           "key": "cd",
           "section": "Mass and road load",
+          "showIf": {"key": "road_load_mode", "values": ["Drag and rolling resistance"]},
           "label": "Drag Coefficient (Cd)",
           "unit": "-",
           "default": 0.28,
@@ -122,6 +123,7 @@
         {
           "key": "frontal_area_m2",
           "section": "Mass and road load",
+          "showIf": {"key": "road_load_mode", "values": ["Drag and rolling resistance"]},
           "label": "Frontal Area",
           "unit": "m²",
           "default": 2.2,
@@ -147,6 +149,7 @@
         {
           "key": "road_load_a_N",
           "section": "Mass and road load",
+          "showIf": {"key": "road_load_mode", "values": ["Coefficients A/B/C"]},
           "label": "Road Load A (f0)",
           "unit": "N",
           "default": 212,
@@ -158,6 +161,7 @@
         {
           "key": "road_load_b_N_per_kmh",
           "section": "Mass and road load",
+          "showIf": {"key": "road_load_mode", "values": ["Coefficients A/B/C"]},
           "label": "Road Load B (f1)",
           "unit": "N/(km/h)",
           "default": 0,
@@ -169,6 +173,7 @@
         {
           "key": "road_load_c_N_per_kmh2",
           "section": "Mass and road load",
+          "showIf": {"key": "road_load_mode", "values": ["Coefficients A/B/C"]},
           "label": "Road Load C (f2)",
           "unit": "N/(km/h)²",
           "default": 0.0286,
@@ -180,6 +185,7 @@
         {
           "key": "abc_include_driveline_losses",
           "section": "Mass and road load",
+          "showIf": {"key": "road_load_mode", "values": ["Coefficients A/B/C"]},
           "variability": "fixed",
           "label": "Coefficients Include Driveline Losses",
           "unit": "-",

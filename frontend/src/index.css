@@ -591,9 +591,10 @@ body,
   scroll-padding-top: calc(48px * var(--ss-ui-scale, 1));
 }
 /* the window's sections: one value and one unit column for all of them
-   (ElementForm sets the widths), so values line up from section to section */
+   (ElementForm sets the widths), so values line up from section to section;
+   the docked panel's sections, which set none, have its usual columns */
 .ss-param-sections .ss-param-grid {
-  grid-template-columns: minmax(72px, 1fr) var(--ss-value-col) var(--ss-unit-col);
+  grid-template-columns: minmax(72px, 1fr) var(--ss-value-col, minmax(0, auto)) var(--ss-unit-col, auto);
 }
 /* the window's sections: a plain heading, folded or open */
 .ss-param-section {
@@ -606,6 +607,55 @@ body,
   font-size: var(--text-meta);
   font-weight: 600;
   color: var(--ss-text-dim);
+}
+/* a part's ports and its description: one line each, opened with a click */
+.ss-part-more > summary {
+  cursor: pointer;
+  font-size: var(--text-meta);
+  color: var(--ss-text-dim);
+}
+.ss-part-more[open] > summary {
+  margin-bottom: 4px;
+}
+/* the docked Properties panel where it is narrow (at 1366 px): a parameter's
+   name on a line of its own, whole, and its value and unit under it; where
+   the panel has the room, the three columns */
+.ss-props-body {
+  container: ss-props / inline-size;
+}
+@container ss-props (max-width: 359px) {
+  /* the value as wide as it needs, up to the room a unit leaves; the unit
+     right after it */
+  .ss-props-body .ss-param-grid {
+    grid-template-columns: fit-content(calc(100% - 5rem)) minmax(0, 1fr);
+  }
+  /* the column names for screen readers only, as under a section's heading */
+  .ss-props-body .ss-param-grid thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .ss-props-body .ss-param-grid tr[data-param] > td:first-child {
+    grid-column: 1 / -1;
+    flex-wrap: wrap;
+    padding-bottom: 0;
+  }
+  .ss-props-body .ss-param-grid tr[data-param] > td:first-child > span {
+    max-width: none;
+    overflow: visible;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  /* the fields fill the value column, as wide as its longest choice or value
+     (a choice whole, as in the part's window), each unit right after its field */
+  .ss-props-body .ss-param-grid td:nth-child(2) :is(select, .ss-input[type="number"]) {
+    width: 100%;
+  }
 }
 /* a value that is not the library's: a dot in the value cell's left padding
    (it takes no room), a button that puts the library's value back */

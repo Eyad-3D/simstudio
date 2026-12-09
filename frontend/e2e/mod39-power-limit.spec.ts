@@ -21,6 +21,8 @@ test("MOD-39: the Formula Student preset holds the battery to 80 kW and the summ
   await expect(page.getByText(/^FS Rules 2026 v1\.1 \(FSG\): 80 kW/)).toBeVisible();
   await page.getByRole("button", { name: "Apply", exact: true }).click();
   await expect(page.getByRole("spinbutton", { name: "Output Power Limit (0 = none)" })).toHaveValue("80");
+  // (Voltage Class is under the folded Advanced heading)
+  await page.locator("[data-properties-panel] details.ss-param-section > summary", { hasText: "Advanced" }).click();
   await expect(page.getByRole("spinbutton", { name: "Voltage Class (0 = none)" })).toHaveValue("600");
 
   await runActiveCase(page);
