@@ -37,6 +37,9 @@ front:
 
 On the Battery Electric Car's *City Cycle*, an expected *Consumption* of
 11 kWh/100 km ± 5 % reads **within**, +0.12 kWh/100km (+1.09 %).
+A source longer than a line, such as a hand calculation of the expected
+value, is folded: the line ends with *How 16.78 was worked out* (with your
+own expected value), and a click opens it.
 *Run info* lists the same lines with the run, and a parameter sweep's
 table in *Saved studies* gets an *Expected* column with the gap of each
 point when you pick a result that has an expected value.
