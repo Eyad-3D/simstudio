@@ -1676,33 +1676,9 @@ export function ElementForm({
       ) : (
         def.allowDynamicPorts && def.id !== MAP_DEF_ID && <DynamicPortsEditor element={element} />
       )}
-      {!filtering && def.ports.length > 0 && (
-        <div>
-          <div className="mb-1 text-meta font-semibold text-[color:var(--ss-text-dim)]">
-            Ports
-          </div>
-          {partDef(element, def).ports.map((p) => (
-            // the docked panel: one line, the name cut with "…" and whole on
-            // hover (GUI-34); the window: the name in full, its kind and
-            // direction beside it or on a line of their own (#26)
-            <div key={p.id} className={`flex items-center py-0.5 text-meta ${compact ? "gap-2" : "flex-wrap gap-x-2"}`}>
-              <span
-                className="h-2 w-2 shrink-0 rounded-full"
-                style={{ background: KIND_COLOR[p.kind] }}
-              />
-              <span className={compact ? "truncate" : "ss-param-name"} title={p.name}>
-                {p.name}
-              </span>
-              <span className={`ml-auto whitespace-nowrap text-meta text-[color:var(--ss-text-dim)] ${compact ? "shrink-0" : "pl-4"}`}>
-                {element.hiddenPorts?.includes(p.id) && (
-                  <span title="Not drawn on the diagram: the part's right-click menu shows it again">hidden · </span>
-                )}
-                {p.kind} · {p.direction}
-              </span>
-            </div>
-          ))}
-        </div>
-      )}
+      {/* the help card (a popover: where it shows does not depend on its place
+          here) right after the last parameter, so Tab from that parameter
+          reaches the card's button */}
       <div
         ref={card}
         // manual: a click in the row it explains must not close it, as an
@@ -1738,10 +1714,36 @@ export function ElementForm({
           </>
         )}
       </div>
+      {!filtering && def.ports.length > 0 && (
+        <details className="ss-part-more" data-testid="part-ports">
+          <summary>Ports ({partDef(element, def).ports.length})</summary>
+          {partDef(element, def).ports.map((p) => (
+            // the docked panel: one line, the name cut with "…" and whole on
+            // hover (GUI-34); the window: the name in full, its kind and
+            // direction beside it or on a line of their own (#26)
+            <div key={p.id} className={`flex items-center py-0.5 text-meta ${compact ? "gap-2" : "flex-wrap gap-x-2"}`}>
+              <span
+                className="h-2 w-2 shrink-0 rounded-full"
+                style={{ background: KIND_COLOR[p.kind] }}
+              />
+              <span className={compact ? "truncate" : "ss-param-name"} title={p.name}>
+                {p.name}
+              </span>
+              <span className={`ml-auto whitespace-nowrap text-meta text-[color:var(--ss-text-dim)] ${compact ? "shrink-0" : "pl-4"}`}>
+                {element.hiddenPorts?.includes(p.id) && (
+                  <span title="Not drawn on the diagram: the part's right-click menu shows it again">hidden · </span>
+                )}
+                {p.kind} · {p.direction}
+              </span>
+            </div>
+          ))}
+        </details>
+      )}
       {!filtering && def.description && (
-        <p className="border-t border-[color:var(--ss-border)] pt-2 text-meta italic text-[color:var(--ss-text-dim)]">
-          {def.description}
-        </p>
+        <details className="ss-part-more" data-testid="part-about">
+          <summary>About this part</summary>
+          <p className="text-meta italic text-[color:var(--ss-text-dim)]">{def.description}</p>
+        </details>
       )}
     </div>
   );

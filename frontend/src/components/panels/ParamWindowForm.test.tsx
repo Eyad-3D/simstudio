@@ -180,6 +180,33 @@ test("the battery's parameters sit under its sections, the last folded, and fold
   expect(sectionNames()).toEqual(["Advanced"]);
 });
 
+test("a part's window shows only the values its present setting uses; its ports and description are one line each, opened with a click (round 2 item 4)", () => {
+  show("v");
+  const keys = () => [...host.querySelectorAll("tr[data-param]")].map((r) => r.getAttribute("data-param"));
+  const abc = ["road_load_a_N", "road_load_b_N_per_kmh", "road_load_c_N_per_kmh2", "abc_include_driveline_losses"];
+  // drag and rolling resistance (the library's): no A, B, C
+  expect(keys()).toEqual(expect.arrayContaining(["cd", "frontal_area_m2", "road_load_mode", "initial_speed_kmh"]));
+  for (const k of abc) expect(keys()).not.toContain(k);
+  // set to coefficients: A, B, C and the driveline losses, and no Cd or frontal area
+  act(() => useProjectStore.getState().setParameter("v", "road_load_mode", "Coefficients A/B/C"));
+  expect(keys()).toEqual(expect.arrayContaining(abc));
+  expect(keys()).not.toContain("cd");
+  expect(keys()).not.toContain("frontal_area_m2");
+  // a value not used is not found by the search either
+  setValue(search(), "Drag Coefficient");
+  expect(rowLabels()).toEqual([]);
+  setValue(search(), "");
+  // the ports and the description: one line each, folded
+  const def = libraryById["vehicle.body"];
+  const ports = host.querySelector<HTMLDetailsElement>('details[data-testid="part-ports"]')!;
+  expect(ports.open).toBe(false);
+  expect(ports.querySelector("summary")!.textContent).toBe(`Ports (${def.ports.length})`);
+  const about = host.querySelector<HTMLDetailsElement>('details[data-testid="part-about"]')!;
+  expect(about.open).toBe(false);
+  expect(about.querySelector("summary")!.textContent).toBe("About this part");
+  expect(about.textContent).toContain(def.description!);
+});
+
 test("a part with few parameters has no sections", () => {
   useProjectStore.setState({
     project: {

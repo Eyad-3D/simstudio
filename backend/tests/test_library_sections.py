@@ -31,3 +31,37 @@ def test_a_part_with_few_parameters_has_no_sections():
             assert not comp.sections, f"{comp.id} has {len(comp.parameters)} parameters and sections"
         if not comp.sections:
             assert all(p.section is None for p in comp.parameters), comp.id
+
+
+def test_a_value_shown_only_with_a_setting_names_a_choice_of_its_part():
+    # a part's window shows a value only while the setting that uses it is
+    # chosen (showIf); the setting is a choice of the same part, and each
+    # value it names is one of that choice's options
+    for comp in load_library():
+        by_key = {p.key: p for p in comp.parameters}
+        for p in comp.parameters:
+            if p.showIf is None:
+                continue
+            choice = by_key.get(p.showIf.key)
+            assert choice is not None and choice.type in ("enum", "boolean"), (comp.id, p.key)
+            options = choice.options if choice.type == "enum" else [True, False]
+            assert set(p.showIf.values) <= set(options), (comp.id, p.key)
+
+
+def test_the_vehicle_shows_the_road_load_values_its_setting_uses():
+    # the solver reads Cd and the frontal area only for drag and rolling
+    # resistance, and A, B, C and "Coefficients Include Driveline Losses"
+    # only for coefficients (network.py and facts.rs: lossless axle only with
+    # coefficients) (round 2 item 4)
+    (veh,) = [c for c in load_library() if c.id == "vehicle.body"]
+    shown = {p.key: (p.showIf.values if p.showIf else None) for p in veh.parameters}
+    assert shown == {
+        "mass_kg": None, "cd": ["Drag and rolling resistance"],
+        "frontal_area_m2": ["Drag and rolling resistance"], "road_load_mode": None,
+        "road_load_a_N": ["Coefficients A/B/C"], "road_load_b_N_per_kmh": ["Coefficients A/B/C"],
+        "road_load_c_N_per_kmh2": ["Coefficients A/B/C"],
+        "abc_include_driveline_losses": ["Coefficients A/B/C"],
+        "initial_speed_kmh": None, "cg_height_m": None, "wheelbase_m": None,
+        "downforce_cza_m2": None, "aero_balance_front_pct": None,
+        "track_front_m": None, "track_rear_m": None,
+    }

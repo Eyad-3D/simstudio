@@ -607,6 +607,15 @@ body,
   font-weight: 600;
   color: var(--ss-text-dim);
 }
+/* a part's ports and its description: one line each, opened with a click */
+.ss-part-more > summary {
+  cursor: pointer;
+  font-size: var(--text-meta);
+  color: var(--ss-text-dim);
+}
+.ss-part-more[open] > summary {
+  margin-bottom: 4px;
+}
 /* a value that is not the library's: a dot in the value cell's left padding
    (it takes no room), a button that puts the library's value back */
 .ss-changed-dot {
