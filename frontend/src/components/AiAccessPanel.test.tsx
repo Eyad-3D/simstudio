@@ -73,7 +73,10 @@ it("cannot turn AI access on when the organisation's policy keeps it off", async
   expect(box("Let AI tools use LightSim").checked).toBe(false);
   // off refuses every tool call, but the connection still serves its skill pack and part library
   expect(host.querySelector("[data-testid=ai-access-state]")!.textContent).toBe(
-    "AI access is off: every tool call from an AI tool is refused, though a connected AI app can still read the skill pack and the part library that come with LightSim.",
+    "Off: every tool call from an AI tool is refused.",
+  );
+  expect(host.querySelector("details")!.textContent!.replace(/\s+/g, " ")).toContain(
+    "While AI access is off, a connected AI app can still read the skill pack and the part library that come with LightSim.",
   );
 });
 
@@ -97,6 +100,17 @@ it("shows a refusal and the settings as they are", async () => {
   expect(box("Let AI tools use LightSim").checked).toBe(false); // read again after the refusal
 });
 
+it("shows the switch, the folders and the examples; the rest is folded under For developers", async () => {
+  await render(base);
+  const fold = host.querySelector("details")!;
+  expect(fold.open).toBe(false);
+  expect(fold.querySelector("summary")!.textContent).toBe("For developers");
+  for (const el of [box("Let AI tools use LightSim"), box("examples that come with LightSim"), button("Add"), button("Remove /home/me/LightSim")])
+    expect(fold.contains(el)).toBe(false);
+  for (const el of [box("Stop an AI tool's run after"), button("Untrust Hybrid"), host.querySelector("table")!])
+    expect(fold.contains(el)).toBe(true);
+});
+
 // The page says what the connection does today (AI-01, step 6): an agent works
 // hands-off — the connection never asks to confirm; a script LightSim runs
 // itself reaches no file or network, one that needs Python and every FMU go in
@@ -107,6 +121,8 @@ it("shows a refusal and the settings as they are", async () => {
 it("says what the connection for AI apps does today", async () => {
   await render(base);
   const text = (host.textContent ?? "").replace(/\s+/g, " ");
+  expect(text).toContain("Scripts and FMUs it runs are sandboxed, or the run is refused.");
+  expect(text).toContain("except a project hidden from them with lightsim ai block <file>.");
   expect(text).toContain("An AI app you connected reads these settings before every tool call.");
   expect(text).toContain("Python code that uses lightsim.ai_access.AgentSession reads them when it starts a session.");
   expect(text).toContain("An AI agent works hands-off: the connection never asks you to confirm.");

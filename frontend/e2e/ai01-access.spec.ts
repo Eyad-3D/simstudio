@@ -44,7 +44,7 @@ test("AI-01: the AI access tab changes what AI tools may do", async ({ page }) =
   const access = dialog.getByTestId("ai-access");
 
   // the switch
-  await expect(access.getByTestId("ai-access-state")).toHaveText(/^AI access is off/);
+  await expect(access.getByTestId("ai-access-state")).toHaveText(/^Off: every tool call/);
   await access.getByRole("checkbox", { name: "Let AI tools use LightSim" }).check();
   await expect(access.getByTestId("ai-access-state")).toHaveText(/^AI access is on/);
   expect((await settings(page)).on).toBe(true);
@@ -63,6 +63,10 @@ test("AI-01: the AI access tab changes what AI tools may do", async ({ page }) =
   await access.getByLabel("Folder to allow").fill(join(projectsFolder, "no-such-folder"));
   await access.getByRole("button", { name: "Add", exact: true }).click();
   await expect(access.getByText(/^No folder/)).toBeVisible();
+
+  // the rest is folded away until asked for
+  await expect(access.getByLabel("Run time cap in seconds")).toBeHidden();
+  await access.getByText("For developers").click();
 
   // the examples and the run time cap
   await access.getByRole("checkbox", { name: /examples that come with LightSim/ }).uncheck();
@@ -96,7 +100,7 @@ test("AI-01: the AI access tab changes what AI tools may do", async ({ page }) =
 
   // the switch off again
   await access.getByRole("checkbox", { name: "Let AI tools use LightSim" }).uncheck();
-  await expect(access.getByTestId("ai-access-state")).toHaveText(/^AI access is off/);
+  await expect(access.getByTestId("ai-access-state")).toHaveText(/^Off: every tool call/);
   await dialog.getByRole("button", { name: "Close" }).click();
   await expect(dialog).toHaveCount(0);
 });
