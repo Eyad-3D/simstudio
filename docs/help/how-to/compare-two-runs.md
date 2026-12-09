@@ -32,6 +32,9 @@ ran, its name, its case, how it ended and its main figures, such as
   table and summary are the ones on the page.
 - Tick a row to draw that run on the chart with the run shown. A run older
   than the newest 20 is read from disk when you tick it.
+- With several runs drawn, the key under the chart names each run once, by
+  its colour, and each channel once, by its line style, in the order you
+  ticked the channels. To read each run's values, turn **Cursors** on.
 
 ## See the difference between two runs
 
@@ -106,7 +109,7 @@ longer matches it:
 
 - each part you edited or added gets a small dot at its top left on the
   diagram, a wire you added gets a dot along it, and an edited case gets a
-  dot next to the case list in the *Cases* tab;
+  dot next to its name at the top of the *Cases* tab;
 - *Results* says *These results are from before 3 changes to the model*.
   Click **Show changes** for the list (part, parameter, old → new, with
   units; click a part to show it on the diagram), or **Re-run** to run the

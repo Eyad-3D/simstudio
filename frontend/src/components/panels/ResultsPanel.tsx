@@ -68,6 +68,8 @@ import { formatNumber, signedNumber } from "../../format";
 
 // dash patterns to distinguish channels when several runs are overlaid at once
 const DASHES = [[], [5, 3], [2, 2], [7, 3, 2, 3], [9, 4]];
+// the faint baseline among several runs: grey, as the colours name the runs
+const GHOST = "#8a919c";
 
 /** Chart columns, with each row's sample time as `t` (on a distance axis the
  *  x column is not the time). */
@@ -286,6 +288,54 @@ async function exportMat(run: SimRun) {
   }
 }
 
+type ChartKeyEntries = {
+  runs: { id: string; name: string; color: string; faint?: boolean }[];
+  styles: { key: string; name: string; dash?: number[] }[];
+};
+
+/** A short line in a colour and a dash pattern, as a chart draws it. */
+function Swatch({ color, dash, faint }: { color: string; dash?: number[]; faint?: boolean }) {
+  return (
+    <svg width="22" height="6" aria-hidden className="shrink-0" opacity={faint ? 0.45 : 1}>
+      <line x1="0" y1="3" x2="22" y2="3" stroke={color} strokeWidth="2" strokeDasharray={dash?.join(" ")} />
+    </svg>
+  );
+}
+
+/** The key under a chart of several runs: each run once, by its colour,
+ *  and each channel once, by its line style. A run's values under the
+ *  pointer are in the Cursors' table. */
+function ChartKey({ runs, styles }: ChartKeyEntries) {
+  const item = "flex items-center gap-1.5";
+  return (
+    <div
+      className="flex shrink-0 flex-col items-center gap-0.5 pt-1 text-meta"
+      role="group"
+      aria-label="Chart key"
+      title="Each run's values under the pointer: turn Cursors on"
+    >
+      <ul className="m-0 flex list-none flex-wrap justify-center gap-x-4 p-0" aria-label="Runs">
+        {runs.map((r) => (
+          <li key={r.id} className={item}>
+            <Swatch color={r.color} faint={r.faint} />
+            {r.name}
+          </li>
+        ))}
+      </ul>
+      {styles.length > 0 && (
+        <ul className="m-0 flex list-none flex-wrap justify-center gap-x-4 p-0" aria-label="Channels">
+          {styles.map((s) => (
+            <li key={s.key} className={item}>
+              <Swatch color="var(--ss-text)" dash={s.dash} />
+              {s.name}
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
 /** Whether a run has the distance driven (a Vehicle's); an example's
  *  stored result keeps only the vehicle's speed. */
 const hasDistance = (r: SimRun) => r.result.channels.some((c) => c.portId === "sig_distance");
@@ -453,15 +503,17 @@ export function ResultsPanel() {
         defs.push({
           dataKey: `${r.id}::${key}`,
           unit: c.unit,
-          // the baseline in the primary run's colour, dashed and faint
-          color: multiRun ? runColor(faint ? 0 : ri) : channelColor(key),
+          // one run: the baseline in its colour, dashed and faint; several:
+          // the colour names the run (the baseline's grey), the line style
+          // the channel, in the order the channels were ticked
+          color: multiRun ? (faint ? GHOST : runColor(ri)) : channelColor(key),
           // one run: a speed target is dashed, so it still shows where the car follows it
-          dash: faint
-            ? [4, 3]
-            : multiRun
-              ? selectedList.length > 1
-                ? DASHES[ci % DASHES.length]
-                : undefined
+          dash: multiRun
+            ? selectedList.length > 1
+              ? DASHES[ci % DASHES.length]
+              : undefined
+            : faint
+              ? [4, 3]
               : c.portId === "sig_demand"
                 ? [5, 3]
                 : undefined,
@@ -533,6 +585,22 @@ export function ResultsPanel() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pair?.[0], pair?.[1], seriesDefs, chartData, xAxis.kind]);
   const chartUnits = useMemo(() => [...new Set(seriesDefs.map((d) => d.unit))], [seriesDefs]);
+  // several runs drawn: a key under the chart names each run once, by its
+  // colour, and each channel once, by its line style (in the order ticked),
+  // in place of a legend row per run and channel
+  const chartKey = useMemo((): ChartKeyEntries | null => {
+    if (!multiRun) return null;
+    const drawn = new Set(seriesDefs.map((d) => d.run.id));
+    const runs: ChartKeyEntries["runs"] = plotRuns
+      .map((r, i) => ({ id: r.id, name: runAmong(r, plotRuns), color: runColor(i) }))
+      .filter((r) => drawn.has(r.id));
+    if (ghost && drawn.has(ghost.id)) runs.push({ id: ghost.id, name: `baseline · ${runAmong(ghost, drawnRuns)}`, color: GHOST, faint: true });
+    const styles = selectedList.flatMap((key) => {
+      const d = seriesDefs.find((e) => !e.faint && channelKey(e.channel) === key);
+      return d ? [{ key, name: channelName(d.channel, drawnSelected), dash: d.dash }] : [];
+    });
+    return { runs, styles };
+  }, [multiRun, seriesDefs, plotRuns, ghost, drawnRuns, selectedList, drawnSelected]);
   // what the series and axes look like, as strings: a live run replaces its
   // channel objects on every flush, and options built from them would rebuild
   // the chart (and drop a zoom box being drawn) ten times a second
@@ -555,6 +623,8 @@ export function ResultsPanel() {
     const at = (u: uPlot, s: number, i: number | null | undefined) => legendIdx(u.data[s] as LegendColumn, u.data[0], i);
     return {
       scales: { x: { time: false }, ...Object.fromEntries(units.map((u) => [u, { range: yRange(ys[u] ?? {}, uPlot.rangeNum) }])) },
+      // several runs: the key under the chart names them (ChartKey)
+      legend: { show: !multiRun },
       series: [
         {
           label: x.kind === "t" ? "t" : "Distance",
@@ -609,7 +679,7 @@ export function ResultsPanel() {
     };
     // (the limit band is drawn from the store: a switch redraws it)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [seriesLook, xLook, yLook, theme, showLimits, syncKey]);
+  }, [seriesLook, xLook, yLook, theme, showLimits, syncKey, multiRun]);
 
   // table shows only the active run (aligned time grid), every sample; only
   // the rows scrolled into view are drawn (see onTableScroll)
@@ -1515,19 +1585,24 @@ export function ResultsPanel() {
             )}
           </div>
         ) : (
-          <div className="min-h-[260px] flex-[3] p-1" ref={chartHost}>
+          <div className="flex min-h-[260px] flex-[3] flex-col p-1" ref={chartHost}>
             {seriesDefs.length > 0 && hasSize ? (
-              // each case opens on the zoom it kept (RES-19); a change
-              // between time and distance starts from the whole run
-              <Plot
-                key={`chart-${selKey}-${xAxis.kind}`}
-                options={chartOptions}
-                data={chartData}
-                label="Results chart"
-                ref={plotRef}
-                xRange={plot?.zoom?.kind === xAxis.kind ? plot.zoom : null}
-                onXRangeChange={(r) => savePlot({ zoom: r ? { kind: xAxis.kind, ...r } : undefined })}
-              />
+              <>
+                <div className="min-h-0 flex-1">
+                  {/* each case opens on the zoom it kept (RES-19); a change
+                      between time and distance starts from the whole run */}
+                  <Plot
+                    key={`chart-${selKey}-${xAxis.kind}`}
+                    options={chartOptions}
+                    data={chartData}
+                    label="Results chart"
+                    ref={plotRef}
+                    xRange={plot?.zoom?.kind === xAxis.kind ? plot.zoom : null}
+                    onXRangeChange={(r) => savePlot({ zoom: r ? { kind: xAxis.kind, ...r } : undefined })}
+                  />
+                </div>
+                {chartKey && <ChartKey {...chartKey} />}
+              </>
             ) : (
               <div className="flex h-full items-center justify-center text-body text-[color:var(--ss-text-dim)]">
                 Tick channels on the left to plot them.

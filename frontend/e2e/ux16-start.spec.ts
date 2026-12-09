@@ -27,6 +27,19 @@ test("UX-16: a first launch shows Start, and an example runs in two clicks", asy
   await showResults(page);
 });
 
+test("UX-16: an example's sketch is twice the height, and the page still fits a 1366 × 768 screen", async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await page.goto("/");
+  await expect(startHeading(page)).toBeVisible();
+  const card = page.getByRole("button", { name: /^Battery Electric Car, 24 parts/ });
+  // the same grey blocks, one per part, drawn larger (interface round 2, item 8)
+  await expect(card.locator("svg")).toHaveCSS("height", "128px");
+  await expect(card.locator("svg rect")).toHaveCount(24);
+  // the examples, Blank project and the Recent heading are all in view
+  await expect(page.getByRole("button", { name: /^Blank project/ })).toBeInViewport({ ratio: 1 });
+  await expect(page.getByRole("heading", { name: "Recent projects" })).toBeInViewport({ ratio: 1 });
+});
+
 test("UX-16: New opens Start; an example is ready to run in two clicks; Blank offers the next steps", async ({
   page,
 }) => {

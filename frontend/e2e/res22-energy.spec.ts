@@ -77,4 +77,14 @@ test("RES-22/38/39 and UX-41: energy, duty and limits of a run, and what changed
   await expect(page.getByText("2 stored runs", { exact: true })).toBeVisible({ timeout: 60_000 });
   await expect(banner).toBeHidden();
   await expect(dots).toHaveCount(0);
+
+  // a case edit puts the dot beside the Cases panel's heading
+  await ribbonTab(page, "Home").click();
+  await showPanel(page, "Cases & Parameters");
+  const cases = page.getByRole("region", { name: "Cases" });
+  await expect(cases.getByRole("img", { name: "Changed since the results shown" })).toHaveCount(0);
+  const step = cases.locator("label", { hasText: /^Step \(s\)/ }).locator("input");
+  await step.fill("0.5");
+  await step.press("Tab");
+  await expect(cases.getByRole("img", { name: "Changed since the results shown" })).toBeVisible();
 });

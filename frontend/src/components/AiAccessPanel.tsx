@@ -28,7 +28,8 @@ const message = (e: unknown) => String((e as Error).message ?? e).replace(/^Erro
  *  project trusted with `lightsim ai trust`. When the organisation's policy
  *  turns AI access off, it cannot be turned on here. Every sentence about
  *  what AI tools do is held by backend/tests/test_ai_claims.py and by
- *  AiAccessPanel.test.tsx. */
+ *  AiAccessPanel.test.tsx. The page shows the short version, the switch, the
+ *  folders and the examples; the rest is folded under "For developers". */
 export function AiAccessPanel() {
   const [state, setState] = useState<api.AiAccess | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -94,11 +95,14 @@ export function AiAccessPanel() {
 
   return (
     <div data-testid="ai-access">
-      <p className="text-[color:var(--ss-text-dim)]">
-        An AI app you connected reads these settings before every tool call. Python code that uses{" "}
-        <code>lightsim.ai_access.AgentSession</code> reads them when it starts a session. Other Python code (
-        <code>import lightsim</code>, <code>lightsim run</code>) does not read them. They are the same settings as{" "}
-        <code>lightsim ai …</code> on the command line.
+      <p>
+        A connected AI app can read, check, run and edit projects, without asking you.
+        <br />
+        It sees the projects in the folders you add here, and the examples if ticked.
+        <br />
+        Scripts and FMUs it runs are sandboxed, or the run is refused.
+        <br />
+        Every edit it saves can be undone with one click, or the whole session at once.
       </p>
       {state.managed && (
         <p className="mt-2 text-amber-600" data-testid="ai-access-managed">
@@ -117,7 +121,7 @@ export function AiAccessPanel() {
       <p className="text-[color:var(--ss-text-dim)]" data-testid="ai-access-state">
         {state.on
           ? "AI access is on: AI tools may open the projects below and the examples you let them see."
-          : "AI access is off: every tool call from an AI tool is refused, though a connected AI app can still read the skill pack and the part library that come with LightSim."}
+          : "Off: every tool call from an AI tool is refused."}
       </p>
 
       <div className={heading}>Folders AI tools may see</div>
@@ -167,11 +171,6 @@ export function AiAccessPanel() {
           </button>
         </form>
       )}
-      <p className="text-[color:var(--ss-text-dim)]">
-        AI tools can list and open the project files in these folders, except a project hidden from them with{" "}
-        <code>lightsim ai block &lt;file&gt;</code>.
-      </p>
-
       <label className="mt-3 flex items-center gap-2">
         <input
           type="checkbox"
@@ -182,108 +181,126 @@ export function AiAccessPanel() {
         AI tools may open the examples that come with LightSim
       </label>
 
-      <div className={heading}>What the connection does without asking you</div>
-      <p className="text-[color:var(--ss-text-dim)]">
-        An AI agent works hands-off: the connection never asks you to confirm. Reading, checking and comparing models,
-        running a project, and saving an edit all go through with no question. Safety comes from the design instead.
-      </p>
-      <ul aria-label="What the connection does" className="list-disc pl-5">
-        <li>Saving an edit: saved straight away. An example is saved as a new project, and the previous version is kept
-          as a backup, so the change can be undone. Each edit saved to a project is one step in the project's history,
-          with the AI app's reason: the open LightSim window shows it at once, and one click undoes it or the agent's
-          whole session.</li>
-        <li>
-          Running a project with Script blocks (Python code) or FMUs: a script LightSim runs itself cannot reach files
-          or the network at all; a script that needs Python, and every FMU, runs in an OS sandbox with access to the
-          project's folder only, and no network — a Script can open none, and an FMU's native code is held off by the
-          OS (Known issues has the per-platform detail; on Windows the sandbox is an AppContainer). If that sandbox
-          cannot be set up — on Linux older than 5.13, or on a Windows computer that cannot make the AppContainer — a
-          run of a project with Script blocks or FMUs is refused with the code <code>sandbox_unavailable</code> rather
-          than run less safely. A brand-new script an assistant writes runs straight away, with no{" "}
-          <b>Run scripts</b> approval — LightSim's own runner and the sandbox are the safety. (A run you start yourself
-          in LightSim still asks you to approve new script code.)
-        </li>
-        <li>
-          The command-line tool (<code>lightsim run</code>) runs every project the same way, with no approval: it cannot
-          tell an agent from a person.
-        </li>
-      </ul>
-
-      <div className={heading}>Trusted projects (Python package only)</div>
-      <ul aria-label="Trusted projects">
-        {state.trusted.map((t) => (
-          <li key={t.path} className={row}>
-            <span className="min-w-0 flex-1 break-all">
-              {t.name && <b>{t.name} </b>}
-              <span className="text-[color:var(--ss-text-dim)]">{t.path}</span>
-              {!t.exists ? (
-                <span className="text-amber-600"> (not found)</span>
-              ) : (
-                !t.current && <span className="text-amber-600"> (its scripts changed since: not trusted now)</span>
-              )}
-            </span>
-            <button
-              className={button}
-              disabled={busy}
-              aria-label={`Untrust ${t.name ?? t.path}`}
-              onClick={() => void change({ untrust: [t.path] })}
-            >
-              Untrust
-            </button>
-          </li>
-        ))}
-        {state.trusted.length === 0 && <li className={`${row} text-[color:var(--ss-text-dim)]`}>None.</li>}
-      </ul>
-      <p className="text-[color:var(--ss-text-dim)]">
-        <code>lightsim ai trust &lt;file&gt;</code> puts a project on this list. Only Python code that uses{" "}
-        <code>lightsim.ai_access.AgentSession</code> reads it, to decide which projects' Script blocks it may run. The
-        connection for AI apps does not read this list. Changing a script ends the trust.
-      </p>
-
-      <label className="mt-3 flex items-center gap-2">
-        Stop an AI tool's run after
-        <input
-          className="ss-input w-[80px]"
-          type="number"
-          min={1}
-          max={86400}
-          aria-label="Run time cap in seconds"
-          value={cap}
-          disabled={busy}
-          onChange={(e) => setCap(e.target.value)}
-          onBlur={saveCap}
-          onKeyDown={(e) => e.key === "Enter" && saveCap()}
-        />
-        s
-      </label>
-
-      <div className={heading}>Latest calls from AI tools</div>
-      {state.audit.length ? (
-        <table className="w-full" aria-label="Latest calls from AI tools">
-          <tbody>
-            {state.audit.map((a, i) => (
-              <tr key={i} className="border-t border-[color:var(--ss-border)] align-top">
-                <td className="whitespace-nowrap py-0.5 pr-2 text-[color:var(--ss-text-dim)]">
-                  {new Date(a.time * 1000).toLocaleString()}
-                </td>
-                <td className="py-0.5 pr-2">
-                  {a.tool}
-                  {a.client && <span className="text-[color:var(--ss-text-dim)]"> by {a.client}</span>}
-                  {a.project && <div className="break-all text-[color:var(--ss-text-dim)]">{a.project}</div>}
-                </td>
-                <td className={`py-0.5 ${a.outcome === "ok" ? "" : "text-amber-600"}`}>{a.outcome}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      ) : (
-        <p className="text-[color:var(--ss-text-dim)]" data-testid="ai-audit-empty">
-          No AI tool has used LightSim yet.
+      <details className="mt-3">
+        <summary className="cursor-pointer text-[color:var(--ss-text-dim)]">For developers</summary>
+        <p className="mt-2 text-[color:var(--ss-text-dim)]">
+          An AI app you connected reads these settings before every tool call. Python code that uses{" "}
+          <code>lightsim.ai_access.AgentSession</code> reads them when it starts a session. Other Python code (
+          <code>import lightsim</code>, <code>lightsim run</code>) does not read them. They are the same settings as{" "}
+          <code>lightsim ai …</code> on the command line.
         </p>
-      )}
-      <p className="mt-2 text-meta text-[color:var(--ss-text-dim)]">
-        Kept on this computer only. Settings: <span className="break-all">{state.settingsPath}</span>
-      </p>
+        <p className="mt-2 text-[color:var(--ss-text-dim)]">
+          While AI access is off, a connected AI app can still read the skill pack and the part library that come with
+          LightSim.
+        </p>
+        <p className="mt-2 text-[color:var(--ss-text-dim)]">
+          AI tools can list and open the project files in these folders, except a project hidden from them with{" "}
+          <code>lightsim ai block &lt;file&gt;</code>.
+        </p>
+
+        <div className={heading}>What the connection does without asking you</div>
+        <p className="text-[color:var(--ss-text-dim)]">
+          An AI agent works hands-off: the connection never asks you to confirm. Reading, checking and comparing models,
+          running a project, and saving an edit all go through with no question. Safety comes from the design instead.
+        </p>
+        <ul aria-label="What the connection does" className="list-disc pl-5">
+          <li>Saving an edit: saved straight away. An example is saved as a new project, and the previous version is kept
+            as a backup, so the change can be undone. Each edit saved to a project is one step in the project's history,
+            with the AI app's reason: the open LightSim window shows it at once, and one click undoes it or the agent's
+            whole session.</li>
+          <li>
+            Running a project with Script blocks (Python code) or FMUs: a script LightSim runs itself cannot reach files
+            or the network at all; a script that needs Python, and every FMU, runs in an OS sandbox with access to the
+            project's folder only, and no network — a Script can open none, and an FMU's native code is held off by the
+            OS (Known issues has the per-platform detail; on Windows the sandbox is an AppContainer). If that sandbox
+            cannot be set up — on Linux older than 5.13, or on a Windows computer that cannot make the AppContainer — a
+            run of a project with Script blocks or FMUs is refused with the code <code>sandbox_unavailable</code> rather
+            than run less safely. A brand-new script an assistant writes runs straight away, with no{" "}
+            <b>Run scripts</b> approval — LightSim's own runner and the sandbox are the safety. (A run you start yourself
+            in LightSim still asks you to approve new script code.)
+          </li>
+          <li>
+            The command-line tool (<code>lightsim run</code>) runs every project the same way, with no approval: it cannot
+            tell an agent from a person.
+          </li>
+        </ul>
+
+        <div className={heading}>Trusted projects (Python package only)</div>
+        <ul aria-label="Trusted projects">
+          {state.trusted.map((t) => (
+            <li key={t.path} className={row}>
+              <span className="min-w-0 flex-1 break-all">
+                {t.name && <b>{t.name} </b>}
+                <span className="text-[color:var(--ss-text-dim)]">{t.path}</span>
+                {!t.exists ? (
+                  <span className="text-amber-600"> (not found)</span>
+                ) : (
+                  !t.current && <span className="text-amber-600"> (its scripts changed since: not trusted now)</span>
+                )}
+              </span>
+              <button
+                className={button}
+                disabled={busy}
+                aria-label={`Untrust ${t.name ?? t.path}`}
+                onClick={() => void change({ untrust: [t.path] })}
+              >
+                Untrust
+              </button>
+            </li>
+          ))}
+          {state.trusted.length === 0 && <li className={`${row} text-[color:var(--ss-text-dim)]`}>None.</li>}
+        </ul>
+        <p className="text-[color:var(--ss-text-dim)]">
+          <code>lightsim ai trust &lt;file&gt;</code> puts a project on this list. Only Python code that uses{" "}
+          <code>lightsim.ai_access.AgentSession</code> reads it, to decide which projects' Script blocks it may run. The
+          connection for AI apps does not read this list. Changing a script ends the trust.
+        </p>
+
+        <label className="mt-3 flex items-center gap-2">
+          Stop an AI tool's run after
+          <input
+            className="ss-input w-[80px]"
+            type="number"
+            min={1}
+            max={86400}
+            aria-label="Run time cap in seconds"
+            value={cap}
+            disabled={busy}
+            onChange={(e) => setCap(e.target.value)}
+            onBlur={saveCap}
+            onKeyDown={(e) => e.key === "Enter" && saveCap()}
+          />
+          s
+        </label>
+
+        <div className={heading}>Latest calls from AI tools</div>
+        {state.audit.length ? (
+          <table className="w-full" aria-label="Latest calls from AI tools">
+            <tbody>
+              {state.audit.map((a, i) => (
+                <tr key={i} className="border-t border-[color:var(--ss-border)] align-top">
+                  <td className="whitespace-nowrap py-0.5 pr-2 text-[color:var(--ss-text-dim)]">
+                    {new Date(a.time * 1000).toLocaleString()}
+                  </td>
+                  <td className="py-0.5 pr-2">
+                    {a.tool}
+                    {a.client && <span className="text-[color:var(--ss-text-dim)]"> by {a.client}</span>}
+                    {a.project && <div className="break-all text-[color:var(--ss-text-dim)]">{a.project}</div>}
+                  </td>
+                  <td className={`py-0.5 ${a.outcome === "ok" ? "" : "text-amber-600"}`}>{a.outcome}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        ) : (
+          <p className="text-[color:var(--ss-text-dim)]" data-testid="ai-audit-empty">
+            No AI tool has used LightSim yet.
+          </p>
+        )}
+        <p className="mt-2 text-meta text-[color:var(--ss-text-dim)]">
+          Kept on this computer only. Settings: <span className="break-all">{state.settingsPath}</span>
+        </p>
+      </details>
       {error && <p className="text-red-600">{error}</p>}
     </div>
   );

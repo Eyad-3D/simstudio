@@ -12,7 +12,9 @@ for, each from runs of the model as it is, with no hand-made cycle.
   reached given on its own (a hybrid's battery boost fades, for one).
 - Constant-speed consumption at 50, 90 and 120 km/h: 600 s at the speed,
   starting at it; with the battery's usable energy, the range at that speed
-  (none when a fuel cell or a voltage source also supplies the car).
+  (none when a fuel cell or a voltage source also supplies the car). An
+  engine that switches on and off at the speed gives its fuel figure over
+  its whole on/off cycles (_whole_cycles).
 - Gradeability: the steepest constant grade the car climbs at 30 km/h,
   found by halving the interval between a grade it holds and one it does
   not (it holds when it stays within 1 km/h of the target over the last
@@ -38,6 +40,7 @@ from .solver.network import resolve_params
 
 TESTS = ("accel_0_100", "accel_80_120", "top_speed", "constant_speed", "gradeability", "coast_down")
 STEADY_SPEEDS = (50, 90, 120)
+STEADY_S = 600.0
 GRADE_SPEED = 30.0
 COAST_FROM, COAST_FIT = 130.0, (125.0, 15.0)
 TOP_RUN_S, TOP_HOLD_S, TOP_SETTLED_KMH = 120.0, 10.0, 0.2  # top speed: run, window, change
@@ -198,9 +201,32 @@ def _top_speed(project, veh, task) -> list[dict]:
     return [_row("Top speed", v_held, "km/h", how, f"limited by {limit}")]
 
 
+def _whole_cycles(r, engines: list[ElementInstance], value: float) -> tuple[float, int]:
+    """A hybrid's engine may switch on and off at a constant speed (the
+    example's at 50 km/h: 19 s on, 54 s off), and a run ends anywhere in
+    that cycle, so its fuel figure moved with its length: 2.06, 2.13 and
+    2.09 l/100km over 600, 1800 and 7200 s. Over the whole cycles, from the
+    first switch-on to the last, it is 2.108 for all three, and the battery
+    ends such a window where it began. Returns that figure and the number
+    of cycles; `value` and 0 when the engines did not switch on twice."""
+    series = [_series(r, e.id, "sig_fuel_rate") for e in engines]
+    if not series or len({len(s) for s in series}) != 1:
+        return value, 0
+    rate = [(pts[0][0], sum(x for _, x in pts)) for pts in zip(*series)]
+    ons = [i for i in range(1, len(rate)) if rate[i - 1][1] <= 0 < rate[i][1]]
+    if len(ons) < 2:
+        return value, 0
+
+    def mean(pts: list[tuple[float, float]]) -> float:
+        return sum((t1 - t0) * (a + b) / 2 for (t0, a), (t1, b) in zip(pts, pts[1:])) / (pts[-1][0] - pts[0][0])
+
+    # the speed is constant, so the consumption goes with the mean fuel rate
+    return value * mean(rate[ons[0]:ons[-1] + 1]) / mean(rate), len(ons) - 1
+
+
 def _constant_speed(project, veh, task) -> list[dict]:
     rows = []
-    engines = any(e.componentDefId == "engine.combustion" for e in _elements(project))
+    engines = [e for e in _elements(project) if e.componentDefId == "engine.combustion"]
     # a fuel cell's or a voltage source's energy is not in the Consumption,
     # so no range follows from it
     others = uncounted_sources(project)
@@ -210,13 +236,13 @@ def _constant_speed(project, veh, task) -> list[dict]:
             p = _params(el)
             usable_kwh += float(p["capacity_kWh"]) * (1 - float(p["min_soc_pct"]) / 100)
     for v in STEADY_SPEEDS:
-        case = _case(f"test-steady-{v}", f"Constant {v} km/h", "cycle", 600.0, task,
-                     f"0:{v}; 600:{v}", {veh.id: {"initial_speed_kmh": v}})
+        case = _case(f"test-steady-{v}", f"Constant {v} km/h", "cycle", STEADY_S, task,
+                     f"0:{v}; {STEADY_S:g}:{v}", {veh.id: {"initial_speed_kmh": v}})
         r = _run(project, case)
+        how = f"{STEADY_S:g} s at a constant {v} km/h, from that speed"
         if r.status == "failed":
             label, unit = ("Fuel consumption", "l/100km") if engines else ("Consumption", "kWh/100km")
-            rows.append(_row(f"{label} at {v} km/h", None, unit,
-                             f"600 s at a constant {v} km/h, from that speed", _failure(r)))
+            rows.append(_row(f"{label} at {v} km/h", None, unit, how, _failure(r)))
             continue
         s = {x.label: x for x in r.summary}
         for label, unit in (("Consumption", "kWh/100km"), ("Fuel consumption", "l/100km")):
@@ -225,8 +251,12 @@ def _constant_speed(project, veh, task) -> list[dict]:
                 if label == "Consumption" and others:
                     note = "; ".join(x for x in (note, f"at the battery only, without the energy "
                                                        f"of {', '.join(others)}") if x)
-                rows.append(_row(f"{label} at {v} km/h", s[label].value, unit,
-                                 f"600 s at a constant {v} km/h, from that speed", note))
+                value, cycles = s[label].value, 0
+                if label == "Fuel consumption":
+                    value, cycles = _whole_cycles(r, engines, value)
+                rows.append(_row(f"{label} at {v} km/h", value, unit,
+                                 how + (f"; over the engine's {cycles} whole on/off cycles" if cycles else ""),
+                                 note))
                 if label == "Consumption" and usable_kwh > 0 and s[label].value > 0 and not others:
                     rows.append(_row(f"Range at {v} km/h", usable_kwh / s[label].value * 100, "km",
                                      "the batteries' Usable Capacity above their Minimum SOC ÷ "

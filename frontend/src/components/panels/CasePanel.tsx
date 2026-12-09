@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { Play, Plus, Sliders, Square, X } from "lucide-react";
+import { Play, Plus, Sliders, X } from "lucide-react";
 import { useActiveRun, useProjectStore } from "../../store/projectStore";
 import { useStaleness } from "./StaleBanner";
 import type { ComponentDef, ElementInstance, ParamValue, ParameterDef } from "../../types";
@@ -176,13 +176,10 @@ function CaseForms() {
   const libraryById = useProjectStore((s) => s.libraryById);
   const activeCaseId = useProjectStore((s) => s.activeCaseId);
   const running = useProjectStore((s) => s.running);
-  const setActiveCase = useProjectStore((s) => s.setActiveCase);
   const setCaseField = useProjectStore((s) => s.setCaseField);
   const setCaseOverride = useProjectStore((s) => s.setCaseOverride);
   const clearCaseOverride = useProjectStore((s) => s.clearCaseOverride);
   const setDrivingCycle = useProjectStore((s) => s.setDrivingCycle);
-  const run = useProjectStore((s) => s.run);
-  const stopRun = useProjectStore((s) => s.stopRun);
   const staleness = useStaleness(useActiveRun());
   const runSweep = useProjectStore((s) => s.runSweep);
 
@@ -306,47 +303,17 @@ function CaseForms() {
 
   return (
     <div className="flex h-full flex-col">
-      {/* in a narrow panel the Run/Stop buttons wrap below the case */}
-      <div className="ss-panel-toolbar flex-wrap">
-        <span className="text-meta text-[color:var(--ss-text-dim)]">Case</span>
-        <select
-          className="ss-input w-[150px]"
-          aria-label="Case"
-          value={activeCase.id}
-          onChange={(e) => setActiveCase(e.target.value)}
-        >
-          {cases.map((c) => (
-            <option key={c.id} value={c.id}>
-              {staleCases.has(c.id) ? `${c.name} •` : c.name}
-            </option>
-          ))}
-        </select>
+      {/* no picker or Run of its own: the top bar's serve every tab */}
+      <div className="ss-panel-toolbar text-meta font-semibold">
+        <span className="min-w-0 truncate">Case — {activeCase.name}</span>
         {staleCases.has(activeCase.id) && (
           <span
             className="h-2 w-2 shrink-0 rounded-full bg-[color:var(--ss-accent)]"
             role="img"
             aria-label="Changed since the results shown"
-            title="This case changed since the run shown in Results (•)"
+            title="This case changed since the run shown in Results"
           />
         )}
-        <div className="ml-auto flex items-center gap-1">
-          <button
-            className="ss-toolbtn border border-[color:var(--ss-border)]"
-            disabled={running}
-            onClick={() => void run()}
-            title="Run this case with its overrides"
-          >
-            <Play size={13} /> Run case
-          </button>
-          <button
-            className="ss-toolbtn border border-[color:var(--ss-border)] disabled:opacity-40"
-            disabled={!running}
-            onClick={stopRun}
-            title="Stop the running simulation / sweep"
-          >
-            <Square size={13} /> Stop
-          </button>
-        </div>
       </div>
 
       <div className="min-h-0 flex-1 overflow-y-auto p-2">

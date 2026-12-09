@@ -26,3 +26,4 @@ Python API. The rules for when a version changes are in the
 | Result (`SimResult`) and stored run | 1 | New optional field `scriptRunners`: which ran each Script block, by the block's id: `engine` (LightSim's own Script runner) or `worker` (Python in a separate process) (PLT-35) |
 | Data Checks | 1 | A Data Check's new optional field `portId`: the signal input with no source it is about, for the Problems list to open Data Bus Connections there |
 | Result (`SimResult`) and stored run | 1 | A message's new optional fields `elementId` and `paramKey`: the part and the table a run stopped on (read outside its data), for the Problems list to open the part's window there. Left out when a message is about no table |
+| Library | 1 | A part's new optional fields `summary` (one short sentence) and `portsSummary` (its ports in brief): what the Components panel's tooltip says. `description` stays the full text |

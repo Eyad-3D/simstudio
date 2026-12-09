@@ -37,6 +37,8 @@ export const PARAM_WINDOW_KEY = "lightsim-param-window";
 /** the parameter window's sections a user opened or folded, by "part id/section"
  *  (components/panels/PropertiesPanel.tsx) */
 export const PARAM_SECTIONS_KEY = "lightsim-param-sections";
+/** the parts list's groups a user left open, by name (components/panels/ComponentsPanel.tsx) */
+export const PARTS_GROUPS_KEY = "lightsim-parts-groups";
 
 const PREFIX = "lightsim-";
 const OLD_PREFIX = "simstudio-";

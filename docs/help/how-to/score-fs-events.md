@@ -9,7 +9,7 @@ season's rules.
 ## Run the four events
 
 1. Open your car, or the example *FS Electric (generic)* from
-   **Home → Open**. The car needs a *Race Track* (Driver & Signals).
+   **Home → Open**. The car needs a *Race Track* (Vehicle & road).
 2. On the *Simulations* tab of the ribbon, click **FS events**.
 3. LightSim marks a case for each event, or adds one where none fits:
    - *Acceleration*: an Acceleration case over 75 m, staged 0.30 m behind
@@ -30,11 +30,12 @@ Marking the cases is one step: **Undo** takes it back.
 
 ## Score the acceleration
 
-1. In the *Cases* tab, pick an Acceleration case in the **Case** list (the
-   example's *Acceleration 75 m*, or the one **Acceleration test** adds).
-2. Set **FS event** to *Acceleration*.
+1. In the list next to **Run** at the top right, pick an Acceleration case
+   (the example's *Acceleration 75 m*, or the one **Acceleration test**
+   adds).
+2. In the *Cases* tab, set **FS event** to *Acceleration*.
 3. Type the fastest team's time in **Reference time (s)**.
-4. Click **Run case**. The summary starts with the *Acceleration time*, the
+4. Click **Run** at the top right. The summary starts with the *Acceleration time*, the
    three rule checks below and the *Acceleration points (estimate)*.
 
 ## Give the points a reference
@@ -43,13 +44,15 @@ Points depend on the other teams. Each event's points are worked out
 against the fastest team's time, so the table shows no points until you
 give it one:
 
-1. In the *Cases* tab, pick the event's case in the **Case** list.
+1. Pick the event's case in the list next to **Run**, and open the *Cases*
+   tab.
 2. Type the fastest team's time in **Reference time (s)**, for example
    from last season's results.
 3. For the endurance, also type the most efficient team's energy in
    **Reference energy (kWh)**, and its time in **Its time (s)** if it was
    not the fastest team.
-4. Click **Run events** above the table, or **Run case** for one case.
+4. Click **Run events** above the table, or **Run** at the top right for
+   one case.
 
 A time faster than the reference gets the full points; one slower than
 the rules' Tmax (1.35 to 1.7 times the reference) gets the minimum.
@@ -92,7 +95,8 @@ endurance the car does not finish scores no endurance or efficiency points.
 If the endurance runs out of energy, or you want to see how much faster
 it could go with a given pack:
 
-1. Pick the endurance case in the *Cases* tab.
+1. Pick the endurance case in the list next to **Run**, and open the
+   *Cases* tab.
 2. Type the energy the car may use in **Energy target (kWh)**, for example
    the accumulator's usable energy less a margin.
 3. Run it. Lap mode makes the driver lift off and coast before the braking
@@ -106,7 +110,8 @@ To see the trade-off yourself, sweep the Race Track's **Lift-and-Coast**
 
 The *Endurance energy study* shows how pack size and power cap trade off.
 
-1. Pick a case marked **FS event** *Endurance* in the *Cases* tab. It can
+1. In the list next to **Run**, pick a case whose **FS event** (in the
+   *Cases* tab) is *Endurance*. It can
    be a Lap case, or a Cycle case made from an imported lap repeated to
    22 km ([Import a lap](import-a-lap.md)).
 2. Under **Endurance energy study**, type the accumulator capacities

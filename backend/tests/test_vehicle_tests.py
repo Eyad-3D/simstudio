@@ -109,3 +109,22 @@ def test_an_acceleration_time_is_the_runs_own_not_the_recorded_traces():
     # 120 km/h half a minute later
     rows = _rows("hybrid-car", "accel_80_120")
     assert rows["80-120 km/h"]["value"] == pytest.approx(10.6, abs=0.3)
+
+
+def test_a_hybrids_constant_speed_fuel_is_over_the_engines_whole_cycles(monkeypatch):
+    """At 50 km/h the hybrid's engine runs 19 s and rests 54 s, and a run
+    ends anywhere in that cycle: 600 s gave 2.06 l/100km, 1800 s 2.13 and
+    7200 s 2.09. Over the engine's whole cycles the figure is 2.108 whatever
+    the run's length. At 90 km/h the engine stays on: the run's own figure."""
+    monkeypatch.setattr(vehicle_tests, "STEADY_SPEEDS", (50, 90))
+    rows = _rows("hybrid-car", "constant_speed")
+    at_50 = rows["Fuel consumption at 50 km/h"]
+    assert at_50["value"] == pytest.approx(2.108, abs=0.01)
+    assert at_50["how"] == "600 s at a constant 50 km/h, from that speed; over the engine's 8 whole on/off cycles"
+    assert rows["Fuel consumption at 90 km/h"]["how"] == "600 s at a constant 90 km/h, from that speed"
+    assert rows["Fuel consumption at 90 km/h"]["value"] == pytest.approx(3.666, abs=0.01)
+    # a run that ends elsewhere in the cycle gives the same figure
+    monkeypatch.setattr(vehicle_tests, "STEADY_SPEEDS", (50,))
+    monkeypatch.setattr(vehicle_tests, "STEADY_S", 840.0)
+    longer = _rows("hybrid-car", "constant_speed")["Fuel consumption at 50 km/h"]
+    assert longer["value"] == pytest.approx(at_50["value"], rel=0.002)
