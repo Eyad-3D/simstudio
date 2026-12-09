@@ -2851,7 +2851,7 @@ export const useProjectStore = create<ProjectState>((set, get) => {
       if (!project || running) return;
       const track = project.systems.flatMap((sys) => sys.elements).find((e) => e.componentDefId === "track.lap");
       if (!track) {
-        log("error", "Formula Student events need a Race Track: add one from Driver & Signals.");
+        log("error", "Formula Student events need a Race Track: add one from Vehicle & road.");
         return;
       }
       const layoutOf = (c: SimCase) =>
@@ -2938,7 +2938,7 @@ export const useProjectStore = create<ProjectState>((set, get) => {
       const driver = all.find(({ e }) => e.componentDefId === "driver.driver");
       const task = all.find(({ e }) => e.componentDefId === "signal.driving_task")?.e;
       if (!task && !driver) {
-        log("error", "An imported lap needs a Driver to follow it: add one from Driver & Signals.");
+        log("error", "An imported lap needs a Driver to follow it: add one from Vehicle & road.");
         return;
       }
       const taskId = task?.id ?? uid("el");

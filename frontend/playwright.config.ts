@@ -21,6 +21,10 @@ function freePort(): number {
 process.env.LIGHTSIM_E2E_PORT ||= String(freePort());
 const port = Number(process.env.LIGHTSIM_E2E_PORT);
 const baseURL = `http://127.0.0.1:${port}`;
+// The parts list's groups start closed for a new user (ComponentsPanel.tsx).
+// The tests were written with every part in view, so each starts with the
+// five groups open; e2e/round2-parts-groups.spec.ts starts as a new user.
+const PARTS_GROUPS = ["Vehicle & road", "Electric", "Engine & fuel cell", "Driveline & wheels", "Control & signals"];
 
 export default defineConfig({
   testDir: "e2e",
@@ -37,6 +41,10 @@ export default defineConfig({
   reporter: process.env.CI ? [["list"], ["html", { open: "never" }]] : "list",
   use: {
     baseURL,
+    storageState: {
+      cookies: [],
+      origins: [{ origin: baseURL, localStorage: [{ name: "lightsim-parts-groups", value: JSON.stringify(PARTS_GROUPS) }] }],
+    },
     acceptDownloads: true,
     trace: "retain-on-failure",
     screenshot: "only-on-failure",

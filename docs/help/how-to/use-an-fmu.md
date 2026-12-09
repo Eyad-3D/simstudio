@@ -15,7 +15,7 @@ tool's solver) does not run yet.
 ## Add the FMU to your model
 
 1. Drag the `.fmu` file from your file manager onto the diagram.
-   Or: in *Components*, under *Driver & Signals*, add **FMU (Model from
+   Or: in *Components*, under *Control & signals*, add **FMU (Model from
    Another Tool)**, then click **Choose FMU file…** in *Properties*.
 2. LightSim asks **Allow … to run?** An FMU contains compiled code from
    another tool or company. Click **Allow it to run** only if you trust

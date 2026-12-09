@@ -20,7 +20,7 @@
   "components": [
     {
       "id": "vehicle.body",
-      "category": "Vehicle",
+      "category": "Vehicle & road",
       "name": "Vehicle",
       "icon": "car",
       "domain": "mechanical",
@@ -278,7 +278,7 @@
     },
     {
       "id": "driver.driver",
-      "category": "Vehicle",
+      "category": "Vehicle & road",
       "name": "Driver",
       "icon": "user",
       "domain": "signal",
@@ -368,7 +368,7 @@
     },
     {
       "id": "battery.generic",
-      "category": "Battery",
+      "category": "Electric",
       "name": "HV Battery Pack",
       "icon": "battery-charging",
       "domain": "electrical",
@@ -1317,7 +1317,7 @@
     },
     {
       "id": "motor.emotor",
-      "category": "E-Drive",
+      "category": "Electric",
       "name": "E-Motor",
       "icon": "fan",
       "domain": "electrical",
@@ -1579,7 +1579,7 @@
     },
     {
       "id": "controller.dcdc",
-      "category": "E-Drive",
+      "category": "Electric",
       "name": "DC-DC Converter",
       "icon": "sliders-horizontal",
       "domain": "electrical",
@@ -1690,7 +1690,7 @@
     },
     {
       "id": "electric.voltage_source",
-      "category": "Base Electric",
+      "category": "Electric",
       "name": "Voltage Source",
       "icon": "zap",
       "domain": "electrical",
@@ -1747,7 +1747,7 @@
     },
     {
       "id": "electric.node",
-      "category": "Base Electric",
+      "category": "Electric",
       "name": "Electric Node",
       "icon": "circle-dot",
       "domain": "electrical",
@@ -1807,7 +1807,7 @@
     },
     {
       "id": "electric.constant_drive",
-      "category": "Base Electric",
+      "category": "Electric",
       "name": "Power Consumer",
       "icon": "plug",
       "domain": "electrical",
@@ -1863,7 +1863,7 @@
     },
     {
       "id": "electric.climate",
-      "category": "Base Electric",
+      "category": "Electric",
       "name": "Climate Control",
       "icon": "thermometer",
       "domain": "electrical",
@@ -2010,7 +2010,7 @@
     },
     {
       "id": "boundary.ground",
-      "category": "Base Electric",
+      "category": "Electric",
       "name": "Ground",
       "icon": "anchor",
       "domain": "electrical",
@@ -2047,7 +2047,7 @@
     },
     {
       "id": "mech.shaft",
-      "category": "Driveline",
+      "category": "Driveline & wheels",
       "name": "Shaft",
       "icon": "minus",
       "domain": "mechanical",
@@ -2116,7 +2116,7 @@
     },
     {
       "id": "mech.final_drive",
-      "category": "Driveline",
+      "category": "Driveline & wheels",
       "name": "Final Drive",
       "icon": "cog",
       "domain": "mechanical",
@@ -2216,7 +2216,7 @@
     },
     {
       "id": "mech.differential",
-      "category": "Driveline",
+      "category": "Driveline & wheels",
       "name": "Differential",
       "icon": "git-fork",
       "domain": "mechanical",
@@ -2376,7 +2376,7 @@
     },
     {
       "id": "mech.node",
-      "category": "Driveline",
+      "category": "Driveline & wheels",
       "name": "Mechanical Node",
       "icon": "asterisk",
       "domain": "mechanical",
@@ -2428,7 +2428,7 @@
     },
     {
       "id": "propulsion.wheel",
-      "category": "Wheels & Brakes",
+      "category": "Driveline & wheels",
       "name": "Wheel",
       "icon": "circle",
       "domain": "mechanical",
@@ -2668,7 +2668,7 @@
     },
     {
       "id": "mech.brake",
-      "category": "Wheels & Brakes",
+      "category": "Driveline & wheels",
       "name": "Brake",
       "icon": "disc",
       "domain": "mechanical",
@@ -2734,7 +2734,7 @@
     },
     {
       "id": "propulsion.propeller",
-      "category": "Propulsion",
+      "category": "Driveline & wheels",
       "name": "Propeller",
       "icon": "loader-pinwheel",
       "domain": "mechanical",
@@ -2806,7 +2806,7 @@
     },
     {
       "id": "signal.driving_task",
-      "category": "Driver & Signals",
+      "category": "Vehicle & road",
       "name": "Driving Task",
       "icon": "route",
       "domain": "signal",
@@ -2880,7 +2880,7 @@
     },
     {
       "id": "signal.constant",
-      "category": "Driver & Signals",
+      "category": "Control & signals",
       "name": "Constant",
       "icon": "equal",
       "domain": "signal",
@@ -2911,7 +2911,7 @@
     },
     {
       "id": "signal.script",
-      "category": "Driver & Signals",
+      "category": "Control & signals",
       "name": "Script (Function)",
       "icon": "code",
       "domain": "signal",
@@ -2947,7 +2947,7 @@
     },
     {
       "id": "signal.fmu",
-      "category": "Driver & Signals",
+      "category": "Control & signals",
       "name": "FMU (Model from Another Tool)",
       "icon": "package",
       "domain": "signal",
@@ -3005,7 +3005,7 @@
     },
     {
       "id": "signal.monitor",
-      "category": "Driver & Signals",
+      "category": "Control & signals",
       "name": "Monitor",
       "icon": "gauge",
       "domain": "signal",
@@ -3018,7 +3018,7 @@
     },
     {
       "id": "boundary.ambient",
-      "category": "Boundaries",
+      "category": "Vehicle & road",
       "name": "Ambient",
       "icon": "cloud-sun",
       "domain": "thermal",
@@ -3085,7 +3085,7 @@
     },
     {
       "id": "container.system",
-      "category": "Containers",
+      "category": "Control & signals",
       "name": "System",
       "icon": "box",
       "domain": "signal",
@@ -3097,7 +3097,7 @@
     },
     {
       "id": "engine.combustion",
-      "category": "ICE Powertrain",
+      "category": "Engine & fuel cell",
       "name": "Combustion Engine",
       "icon": "flame",
       "domain": "mechanical",
@@ -3292,7 +3292,7 @@
     },
     {
       "id": "fuel.tank",
-      "category": "ICE Powertrain",
+      "category": "Engine & fuel cell",
       "name": "Fuel Tank",
       "icon": "fuel",
       "domain": "fluid",
@@ -3380,7 +3380,7 @@
     },
     {
       "id": "mech.gearbox",
-      "category": "Driveline",
+      "category": "Driveline & wheels",
       "name": "Gearbox",
       "icon": "settings-2",
       "domain": "mechanical",
@@ -3513,7 +3513,7 @@
     },
     {
       "id": "mech.clutch",
-      "category": "Driveline",
+      "category": "Driveline & wheels",
       "name": "Clutch",
       "icon": "target",
       "domain": "mechanical",
@@ -3582,7 +3582,7 @@
     },
     {
       "id": "mech.transfer_case",
-      "category": "Driveline",
+      "category": "Driveline & wheels",
       "name": "Transfer Case",
       "icon": "git-branch",
       "domain": "mechanical",
@@ -3715,7 +3715,7 @@
     },
     {
       "id": "fuelcell.stack",
-      "category": "Fuel Cell",
+      "category": "Engine & fuel cell",
       "name": "Fuel Cell Stack",
       "icon": "layers",
       "domain": "electrical",
@@ -3825,7 +3825,7 @@
     },
     {
       "id": "fuel.h2_tank",
-      "category": "Fuel Cell",
+      "category": "Engine & fuel cell",
       "name": "Hydrogen Tank",
       "icon": "cylinder",
       "domain": "fluid",
@@ -3878,7 +3878,7 @@
     },
     {
       "id": "control.traction",
-      "category": "Driver & Signals",
+      "category": "Control & signals",
       "name": "Traction Control",
       "icon": "activity",
       "domain": "signal",
@@ -4006,7 +4006,7 @@
     },
     {
       "id": "control.pid",
-      "category": "Driver & Signals",
+      "category": "Control & signals",
       "name": "PID Controller",
       "icon": "activity",
       "domain": "signal",
@@ -4113,7 +4113,7 @@
     },
     {
       "id": "signal.lookup",
-      "category": "Driver & Signals",
+      "category": "Control & signals",
       "name": "Lookup Table",
       "icon": "table",
       "domain": "signal",
@@ -4219,7 +4219,7 @@
     },
     {
       "id": "signal.road_profile",
-      "category": "Driver & Signals",
+      "category": "Vehicle & road",
       "name": "Road Profile",
       "icon": "mountain",
       "domain": "signal",
@@ -4289,7 +4289,7 @@
     },
     {
       "id": "track.lap",
-      "category": "Driver & Signals",
+      "category": "Vehicle & road",
       "name": "Race Track",
       "icon": "flag",
       "domain": "signal",
@@ -4467,7 +4467,7 @@
     },
     {
       "id": "signal.map",
-      "category": "Driver & Signals",
+      "category": "Control & signals",
       "name": "Map",
       "icon": "map",
       "domain": "signal",
