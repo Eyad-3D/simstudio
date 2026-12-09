@@ -2,6 +2,7 @@ import { useMemo, useRef, useState } from "react";
 import { ChevronDown, ChevronRight, Search } from "lucide-react";
 import { useProjectStore } from "../../store/projectStore";
 import { useUIStore } from "../../store/uiStore";
+import { KIND_COLOR } from "../canvas/ElementNode";
 import { componentIcon } from "../../icons";
 import { cycleText } from "./CyclePicker";
 import { searchLibrary, searchTerms } from "../../componentSearch";
@@ -156,7 +157,7 @@ export function ComponentsPanel() {
                       }}
                       onDoubleClick={() => insert(def)}
                     >
-                      <Icon size={14} strokeWidth={1.6} className="shrink-0 text-[color:var(--ss-node-icon)]" />
+                      <Icon size={16} strokeWidth={1.8} className="shrink-0 text-[color:var(--ss-node-icon)]" style={{ color: KIND_COLOR[def.domain] }} />
                       <span className="truncate">{def.name}</span>
                       {" "}
                       <span className="ml-auto pr-1 text-meta uppercase text-[color:var(--ss-text-dim)]">
@@ -187,7 +188,7 @@ export function ComponentsPanel() {
                     insertCycle(c);
                   }}
                 >
-                  <Icon size={14} strokeWidth={1.6} className="shrink-0 text-[color:var(--ss-node-icon)]" />
+                  <Icon size={16} strokeWidth={1.8} className="shrink-0 text-[color:var(--ss-node-icon)]" style={{ color: KIND_COLOR[task.domain] }} />
                   <span className="truncate">{cycleText(c)}</span>
                 </button>
               );

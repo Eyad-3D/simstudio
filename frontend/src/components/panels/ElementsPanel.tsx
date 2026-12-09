@@ -1,4 +1,5 @@
 import { useActiveSystem, useProjectStore } from "../../store/projectStore";
+import { KIND_COLOR } from "../canvas/ElementNode";
 import { componentIcon } from "../../icons";
 import { deleteSelection, renameSelection } from "../../store/canvasSelection";
 
@@ -41,7 +42,7 @@ export function ElementsPanel() {
               }}
               title={def?.name}
             >
-              <Icon size={14} strokeWidth={1.6} className="shrink-0 text-[color:var(--ss-node-icon)]" />
+              <Icon size={16} strokeWidth={1.8} className="shrink-0 text-[color:var(--ss-node-icon)]" style={{ color: def && KIND_COLOR[def.domain] }} />
               <span className="truncate">{el.label}</span>
               <span className="ml-auto pr-1 text-meta text-[color:var(--ss-text-dim)]">
                 {def?.name}
