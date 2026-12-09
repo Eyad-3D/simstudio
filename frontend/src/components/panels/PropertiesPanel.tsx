@@ -1305,10 +1305,10 @@ export function ElementForm({
             className={`ss-td flex items-center text-meta ${compact ? "" : "flex-wrap"}`}
             title={p.description ? undefined : p.label}
           >
-            {/* the docked panel keeps a name on one line, cut with "…" (GUI-34:
-                its rows stay one line high at 1366 x 768), the full name on
-                hover or in the help card; the part's window, which has the
-                room, shows it whole on as many lines as it needs (#26) */}
+            {/* the docked panel keeps a name on one line, cut with "…", where
+                it has the room for the three columns (GUI-34), and whole on a
+                line of its own where it is narrow (index.css, round 2 item 5);
+                the part's window shows it whole on as many lines as it needs (#26) */}
             <span className={compact ? "truncate" : "ss-param-name"}>{p.label}</span>
             <SourceBadge
               src={element.parameterSources?.[p.key]}

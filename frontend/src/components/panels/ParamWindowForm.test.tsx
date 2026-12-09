@@ -355,6 +355,10 @@ test("the docked panel has the window's sections, the last folded; where it is n
   expect(narrow.length).toBeLessThan(css.length);
   expect(/td:first-child \{\s*grid-column: 1 \/ -1;/.test(narrow)).toBe(true);
   expect(/td:first-child > span \{\s*max-width: none;\s*overflow: visible;\s*white-space: normal;/.test(narrow)).toBe(true);
+  // a long value does not widen the value column past the panel (it scrolls in
+  // its field), and a choice, which has no unit, takes the line to show whole
+  expect(/td:nth-child\(2\) \{\s*min-width: 0;/.test(narrow)).toBe(true);
+  expect(/:has\(> td > select\) > td:nth-child\(2\) \{\s*grid-column: 1 \/ -1;/.test(narrow)).toBe(true);
   // where it has the room, its sections keep the three columns (it sets no column widths)
   expect(css).toContain("var(--ss-value-col, minmax(0, auto)) var(--ss-unit-col, auto)");
   expect(host.querySelector<HTMLElement>(".ss-param-sections")!.style.getPropertyValue("--ss-value-col")).toBe("");
