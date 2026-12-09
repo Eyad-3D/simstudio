@@ -32,6 +32,9 @@ ran, its name, its case, how it ended and its main figures, such as
   table and summary are the ones on the page.
 - Tick a row to draw that run on the chart with the run shown. A run older
   than the newest 20 is read from disk when you tick it.
+- With several runs drawn, the key under the chart names each run once, by
+  its colour, and each channel once, by its line style, in the order you
+  ticked the channels. To read each run's values, turn **Cursors** on.
 
 ## See the difference between two runs
 
