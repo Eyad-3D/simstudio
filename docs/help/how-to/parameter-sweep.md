@@ -28,8 +28,8 @@ energy an electric car uses against its mass.
    (all but one, and fewer when memory is short); *Messages* says how many
    at a time. While they run, the status bar and the line under
    **Run sweep** say how many points are done and about how long is left,
-   worked out from the points that have ended. **Stop** stops the runs
-   going and leaves the rest not run.
+   worked out from the points that have ended. **Stop** at the top right stops
+   the runs going and leaves the rest not run.
 
 The part's own value does not change: each run applies its value only while
 it runs, as a case override does.

@@ -8,7 +8,8 @@ case shows how far its result lands from it.
 ## Add an expected value
 
 1. Run the case once, so LightSim knows which results it gives.
-2. On the **Home** tab, open the *Cases* tab on the right and pick the case.
+2. Pick the case in the list next to **Run** at the top right, then open the
+   *Cases* tab on the right of the **Home** tab.
 3. Under *Expected values*, click **Add**. A row appears with the case's
    first result and its value.
 4. In the first field, pick the result to check from the list, for example

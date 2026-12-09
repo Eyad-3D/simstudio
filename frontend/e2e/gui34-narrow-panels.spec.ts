@@ -5,7 +5,7 @@
 // 2, pushing Stop out of the panel; and the side tabs read "Eleme" and
 // "Cases & Parame".
 import { expect, test, type Page } from "@playwright/test";
-import { expectProject, openApp, openFromMenu, paramWindow, selectElement, showPanel } from "./app";
+import { expectProject, openApp, openFromMenu, paramWindow, runButton, selectElement, showPanel } from "./app";
 
 test.use({ viewport: { width: 1366, height: 768 } });
 
@@ -101,7 +101,7 @@ for (const theme of ["light", "dark"] as const) {
     // during a paced run the Type row gains a LIVE badge and structural
     // parameters a "(next run)" hint
     await page.locator("label", { hasText: "Pacing" }).locator("select").selectOption("1");
-    await page.getByRole("button", { name: "Run case" }).click();
+    await runButton(page).click();
     await selectElement(page, "E-Motor");
     await expect(page.getByText("LIVE", { exact: true })).toBeVisible();
     await expect(page.getByText("(next run)").first()).toBeVisible();
