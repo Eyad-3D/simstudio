@@ -26,8 +26,13 @@ export function GradeChip({ check }: { check: ReferenceCheck }) {
   );
 }
 
-/** One check in a line: its value against the reference and the gap. */
-function CheckLine({ c }: { c: ReferenceCheck }) {
+/** A source longer than this is a note on how the expected value was worked
+ *  out (a paragraph), not a citation: Results folds it under the verdict. */
+export const LONG_SOURCE = 160;
+
+/** One check in a line: its value against the reference and the gap. With
+ *  `fold`, a long source opens from a fold, so the verdict keeps one line. */
+function CheckLine({ c, fold = false }: { c: ReferenceCheck; fold?: boolean }) {
   const num = (x: number | null | undefined) =>
     x == null ? "—" : formatNumber(x, undefined, { maximumSignificantDigits: 4 });
   const rel = c.bound === "at most" ? "≤" : c.bound === "at least" ? "≥" : "vs";
@@ -39,7 +44,17 @@ function CheckLine({ c }: { c: ReferenceCheck }) {
         {num(c.value)} {rel} {num(c.reference)} {c.unit}
       </span>
       {c.bound === "two-sided" && <span className="font-mono text-[color:var(--ss-text-dim)]">{gapText(c)}</span>}
-      {c.source && !c.automatic && <span className="text-[color:var(--ss-text-dim)]">· {c.source}</span>}
+      {c.source &&
+        !c.automatic &&
+        (fold && c.source.length > LONG_SOURCE ? (
+          // (open, it takes the whole width under the verdict)
+          <details className="min-w-0 text-[color:var(--ss-text-dim)] open:basis-full">
+            <summary className="cursor-pointer">How {num(c.reference)} was worked out</summary>
+            <p className="m-0 break-words">{c.source}</p>
+          </details>
+        ) : (
+          <span className="text-[color:var(--ss-text-dim)]">· {c.source}</span>
+        ))}
     </li>
   );
 }
@@ -62,7 +77,8 @@ export function unjudgedWhy(run: Judged | null | undefined): string | null {
 }
 
 /** The run's expected values and hand calculations (VAL-35), as Results and
- *  Run info show them: the user's first, the automatic ones after. A run
+ *  Run info show them: the user's first, the automatic ones after; Results
+ *  (`compact`) folds the passed hand calculations and a long source. A run
  *  the expected values do not judge (`unjudged`) says why in their place. */
 export function ReferenceList({
   checks,
@@ -83,7 +99,7 @@ export function ReferenceList({
       {mine.length > 0 && !unjudged && (
         <ul className="m-0 flex list-none flex-col gap-0.5 p-0">
           {mine.map((c, i) => (
-            <CheckLine key={i} c={c} />
+            <CheckLine key={i} c={c} fold={compact} />
           ))}
         </ul>
       )}
