@@ -129,7 +129,7 @@ export function ComponentsPanel() {
               </button>
               {!isCollapsed &&
                 defs.map((def) => {
-                  const Icon = componentIcon(def.icon);
+                  const Icon = componentIcon(def.icon, def.id);
                   const placing = placingId === def.id;
                   return (
                     <button

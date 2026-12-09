@@ -114,7 +114,7 @@ export function AddPartBox({
         style={{ maxHeight: SHORT * 26 }}
       >
         {parts.map((def, i) => {
-          const Icon = componentIcon(def.icon);
+          const Icon = componentIcon(def.icon, def.id);
           const port = from ? def.ports.find((p) => p.id === wirePort(def, from)) : null;
           return (
             <li

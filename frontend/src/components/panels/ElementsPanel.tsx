@@ -19,7 +19,7 @@ export function ElementsPanel() {
       <div className="min-h-0 flex-1 overflow-y-auto py-1">
         {system.elements.map((el) => {
           const def = libraryById[el.componentDefId];
-          const Icon = componentIcon(def?.icon ?? "box");
+          const Icon = componentIcon(def?.icon ?? "", def?.id);
           return (
             <button
               key={el.id}

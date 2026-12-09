@@ -116,7 +116,7 @@ function ParamWindowContent({ entry }: { entry: ParamWindow }) {
   }, [entry.paramKey, entry.seq]);
 
   if (gone) return null;
-  const Icon = componentIcon(def.icon);
+  const Icon = componentIcon(def.icon, def.id);
   return (
     <div className="flex h-full flex-col bg-[color:var(--ss-panel)]" data-help-part={componentHelpPage(def.id)}>
       <header className="ss-zoom flex items-center gap-2 border-b border-[color:var(--ss-border)] bg-[color:var(--ss-panel-alt)] px-3 py-2">
