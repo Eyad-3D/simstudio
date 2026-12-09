@@ -2,7 +2,7 @@
 // the four dynamic events (adding the skidpad), runs them and shows the
 // points table; a reference time typed for an event gives its points.
 import { expect, test } from "@playwright/test";
-import { openApp, openFromMenu, ribbonTab, showPanel } from "./app";
+import { openApp, openFromMenu, ribbonTab, runButton, showPanel } from "./app";
 
 test("MOD-43: one click runs the four FS events and shows their points", async ({ page }) => {
   test.setTimeout(120_000);
@@ -28,14 +28,14 @@ test("MOD-43: one click runs the four FS events and shows their points", async (
 
   // the skidpad case: the reference time gives its points on the next run
   await showPanel(page, "Cases & Parameters");
-  // (the page stays on the Simulations tab, whose ribbon has a Case list too: UX-21)
-  await page.getByRole("region", { name: "Cases" }).getByLabel("Case", { exact: true }).selectOption({ label: "Skidpad" });
+  await page.getByTitle("Active simulation case").selectOption({ label: "Skidpad" });
+  await expect(page.getByRole("region", { name: "Cases" })).toContainText("Case — Skidpad");
   await expect(page.locator("label", { hasText: /^FS event/ }).locator("select")).toHaveValue("skidpad");
   await page
     .locator("label", { hasText: /^Reference time/ })
     .locator("input")
     .fill("4.9");
-  await page.getByRole("button", { name: "Run case" }).click();
+  await runButton(page).click();
   await showPanel(page, "Cases & Parameters");
   await expect(table.getByRole("row", { name: /^Skidpad/ })).toContainText(/\d+\.\d \/ 50/, { timeout: 60_000 });
 });

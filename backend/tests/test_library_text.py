@@ -38,6 +38,20 @@ def test_descriptions_name_ports_that_exist():
     assert not wrong, "descriptions refer to missing ports: " + "; ".join(wrong)
 
 
+def test_every_part_has_a_short_tooltip():
+    """The Components panel's tooltip is read while the pointer rests on a
+    part: one short sentence and the ports in brief, each a line or two of
+    the system's tooltip. The full description stays for the part's window."""
+    bad = []
+    for comp in load_library():
+        s, ports = (comp.summary or "").strip(), (comp.portsSummary or "").strip()
+        if not s.endswith(".") or len(s) > 140 or s.count(". ") or s == comp.description:
+            bad.append(f"{comp.name}: sentence {s!r}")
+        if not ports.endswith(".") or len(ports) > 90:
+            bad.append(f"{comp.name}: ports {ports!r}")
+    assert not bad, "; ".join(bad)
+
+
 LIMITS = ("minimum", "exclusiveMinimum", "maximum")
 HELP_FIELDS = ("description", "typical", "whereToFind")
 

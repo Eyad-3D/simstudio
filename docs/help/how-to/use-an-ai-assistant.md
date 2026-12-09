@@ -104,7 +104,7 @@ refuse every change.
   with no approval: it cannot tell an agent from a person
   ([Command-line tool](../reference/command-line.md#ai-access)).
 - A run started by an assistant stops after 5 minutes, or sooner if you
-  set a shorter cap under **AI access**. Its runs are kept apart from yours
+  set a shorter cap under **AI access** (*For developers*). Its runs are kept apart from yours
   (the newest 20 per project).
 - LightSim writes each tool call an assistant makes, done or not, to a log
   on this computer, `.ai/audit.jsonl` in your projects folder. It leaves
@@ -126,7 +126,9 @@ reads them when it starts a session. Other Python code (`import lightsim`,
 `lightsim run`) does not read them. They are the same settings as the
 `lightsim ai …` commands
 ([Command-line tool](../reference/command-line.md#ai-access)), kept in
-`ai-access.json` in LightSim's settings folder:
+`ai-access.json` in LightSim's settings folder. The tab shows the switch,
+the folders and the examples; the trusted projects, the run time cap and
+the latest calls are under **For developers**:
 
 - **Let AI tools use LightSim**: AI access is off until you tick this or
   add LightSim to an AI app. Off, every tool call from an AI tool is

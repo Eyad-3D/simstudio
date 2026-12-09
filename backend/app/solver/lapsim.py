@@ -198,7 +198,7 @@ def problems(model: Model, output_every: int = 1) -> list[tuple[str, str, tuple[
         return f"{cdef_of[el_id].name} '{E[el_id].label}'"
 
     if model.track is None:
-        return [("error", "A lap case needs a Race Track: add one from Driver & Signals and "
+        return [("error", "A lap case needs a Race Track: add one from Vehicle & road and "
                           "choose its layout.", (model.vehicle,) if model.vehicle else ())]
     if model.vehicle is None:
         out.append(("error", "A lap case needs a Vehicle.", ()))

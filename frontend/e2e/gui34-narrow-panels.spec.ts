@@ -5,7 +5,7 @@
 // 2, pushing Stop out of the panel; and the side tabs read "Eleme" and
 // "Cases & Parame".
 import { expect, test, type Page } from "@playwright/test";
-import { expectProject, openApp, openFromMenu, paramWindow, selectElement, showPanel } from "./app";
+import { expectProject, openApp, openFromMenu, paramWindow, runButton, selectElement, showPanel } from "./app";
 
 test.use({ viewport: { width: 1366, height: 768 } });
 
@@ -13,7 +13,9 @@ test.use({ viewport: { width: 1366, height: 768 } });
  *  wider than the field, a control sticking out of the panel, something
  *  sticking out of its table cell, a parameter label squeezed below 72 px, a
  *  label, table cell, button or span whose text takes more than one line, and
- *  a panel that scrolls sideways. */
+ *  a panel that scrolls sideways. A parameter's name and the part's type,
+ *  whole on a line of their own in the narrow Properties panel, may wrap
+ *  (round 2 item 5). */
 function misfits(page: Page): Promise<string[]> {
   return page.evaluate(() => {
     const group = [...document.querySelectorAll(".dv-groupview")].find((g) =>
@@ -48,7 +50,8 @@ function misfits(page: Page): Promise<string[]> {
       const cell = el.parentElement?.closest("td, th")?.getBoundingClientRect();
       if (cell && (box.left < cell.left - 1 || box.right > cell.right + 1)) out.push(`"${name}" sticks out of its cell`);
       if (el.matches("td:first-child") && box.width < 71) out.push(`"${name}" is squeezed to ${box.width} px`);
-      if (el.matches("label, td, th, button, span") && lines(el) > 1) out.push(`"${name}" takes ${lines(el)} lines`);
+      const wraps = el.closest("tr[data-param] > td:first-child, .ss-param-name");
+      if (el.matches("label, td, th, button, span") && !wraps && lines(el) > 1) out.push(`"${name}" takes ${lines(el)} lines`);
       if (/auto|scroll/.test(getComputedStyle(el).overflowX) && el.scrollWidth > el.clientWidth + 1)
         out.push(`the panel scrolls sideways (${el.scrollWidth} px in ${el.clientWidth} px)`);
     }
@@ -101,7 +104,7 @@ for (const theme of ["light", "dark"] as const) {
     // during a paced run the Type row gains a LIVE badge and structural
     // parameters a "(next run)" hint
     await page.locator("label", { hasText: "Pacing" }).locator("select").selectOption("1");
-    await page.getByRole("button", { name: "Run case" }).click();
+    await runButton(page).click();
     await selectElement(page, "E-Motor");
     await expect(page.getByText("LIVE", { exact: true })).toBeVisible();
     await expect(page.getByText("(next run)").first()).toBeVisible();
@@ -120,13 +123,20 @@ test("GUI-34: road-load rows, table buttons and case overrides in a 1366x768 win
   await expect(win.locator('[data-param="power_loss"]')).toBeInViewport();
   await win.close();
 
-  // the Road Load From choice ("Drag and rolling resistance") is no wider
-  // than a number field, so it leaves the labels their room
+  // the Road Load From choice ("Drag and rolling resistance"), under its
+  // name in the narrow panel, shows its choice whole and stays in the panel
+  // (round 2 item 5; it was cut to a number field's width beside the name)
   await selectElement(page, "Vehicle");
   expect.soft(await misfits(page), "Vehicle's properties").toEqual([]);
-  const width = (name: string) =>
-    page.locator("tr", { hasText: name }).locator("input, select").evaluate((el) => el.getBoundingClientRect().width);
-  expect(await width("Road Load From")).toBeLessThanOrEqual((await width("Vehicle Mass")) + 1);
+  const roadLoad = page.locator('[data-properties-panel] tr[data-param="road_load_mode"] select');
+  expect(
+    await roadLoad.evaluate((el: HTMLSelectElement) => {
+      const ctx = document.createElement("canvas").getContext("2d")!;
+      const s = getComputedStyle(el);
+      ctx.font = `${s.fontWeight} ${s.fontSize} ${s.fontFamily}`;
+      return el.getBoundingClientRect().width >= ctx.measureText(el.selectedOptions[0].text).width + 16;
+    }),
+  ).toBe(true);
 
   // every hybrid case starts at its own charge: an override per case, whose
   // value, unit and remove button stay in the panel (a speed profile too

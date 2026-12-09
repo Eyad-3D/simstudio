@@ -7,6 +7,10 @@ and each line is a wire that carries electric power or a turning shaft.
 
 - From the *Components* panel: type its name in **Search components…**,
   then drag it onto the diagram, or double-click it to add it in the middle.
+  Without a search, the parts sit in five groups (*Vehicle & road*,
+  *Electric*, *Engine & fuel cell*, *Driveline & wheels*, *Control &
+  signals*): click a group's name to open it, or the button beside the
+  search box to open them all, and they stay as you left them.
 - On the diagram: double-click an empty spot (or press Shift+A with the
   pointer over it), type part of its name and press Enter.
 

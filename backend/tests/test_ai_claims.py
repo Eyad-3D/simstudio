@@ -200,7 +200,12 @@ MUST_SAY = {
     PANEL: [
         "An AI app you connected reads these settings " + FRESH + ".",
         "Python code that uses <code>lightsim.ai_access.AgentSession</code> " + STARTS + ".",
-        "AI access is off: every tool call from an AI tool is refused, though a connected AI app " + STILL + ".",
+        "A connected AI app can read, check, run and edit projects, without asking you.",
+        "It sees the projects in the folders you add here, and the examples if ticked.",
+        "Scripts and FMUs it runs are sandboxed, or the run is refused.",
+        "Every edit it saves can be undone with one click, or the whole session at once.",
+        "Off: every tool call from an AI tool is refused.",
+        "While AI access is off, a connected AI app " + STILL + ".",
         "An AI agent works hands-off: the connection never asks you to confirm.",
         "saved straight away. An example is saved as a new project, and the previous version is kept as a backup",
         "Each edit saved to a project is one step in the project's history, with the AI app's reason: " + LIVE,

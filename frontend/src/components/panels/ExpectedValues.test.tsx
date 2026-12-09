@@ -2,7 +2,7 @@ import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { expect, it } from "vitest";
 import type { ReferenceCheck, SimRun } from "../../types";
-import { ReferenceList, unjudgedWhy } from "./ExpectedValues";
+import { LONG_SOURCE, ReferenceList, unjudgedWhy } from "./ExpectedValues";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -32,4 +32,28 @@ it("says why in the grades' place, and keeps the hand calculations", async () =>
   expect(host.textContent).toContain("Not judged: because.");
   expect(host.textContent).not.toContain("Consumption");
   expect(host.textContent).toContain("Hand check");
+});
+
+it("Results folds a long source under how the expected value was worked out; a short one stays on the line", async () => {
+  const check = (source: string) =>
+    ({ label: "Consumption", value: 16.77, reference: 16.78, unit: "kWh/100km", grade: "within", automatic: false, bound: "two-sided", source }) as ReferenceCheck;
+  const long = `Hand calculation: ${"the air-conditioning's share, ".repeat(Math.ceil(LONG_SOURCE / 30))}`;
+  const show = async (list: React.ReactNode) => {
+    const host = document.body.appendChild(document.createElement("div"));
+    await act(async () => createRoot(host).render(list));
+    return host;
+  };
+  const results = await show(<ReferenceList checks={[check(long)]} compact />);
+  const fold = results.querySelector("details")!;
+  expect(fold.querySelector("summary")!.textContent).toBe("How 16.78 was worked out");
+  expect(fold.open).toBe(false);
+  expect(fold.textContent).toContain(long);
+  // a citation stays on the verdict's line
+  const short = await show(<ReferenceList checks={[check("maker's figure")]} compact />);
+  expect(short.querySelector("details")).toBeNull();
+  expect(short.textContent).toContain("· maker's figure");
+  // Run info, with the room, keeps the long one on the line
+  const info = await show(<ReferenceList checks={[check(long)]} />);
+  expect(info.querySelector("details")).toBeNull();
+  expect(info.textContent).toContain(`· ${long}`);
 });

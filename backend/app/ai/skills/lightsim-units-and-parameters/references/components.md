@@ -6,7 +6,7 @@ Every part in LightSim's library: its id (the `type` for model_edit's `add`), it
 
 ## Vehicle (`vehicle.body`)
 
-Category: Vehicle. Domain: mechanical.
+Category: Vehicle & road. Domain: mechanical.
 
 Longitudinal vehicle body: mass, road load and road grade. Road load comes from the drag coefficient × frontal area and the Wheels' rolling resistance, or, with Road Load From set to coefficients, from A + B·v + C·v² with v in km/h, as coast-down tests publish it (WLTP f0, f1, f2; EPA's lbf, lbf/mph and lbf/mph² values × 4.448, × 2.764 and × 1.717); then Cd, frontal area and the Wheels' rolling resistance are not used. Drag follows the air density the Ambient block sets (1.204 kg/m³ at 20 °C and 101.325 kPa without one), and so does C, which is taken at 1.204 kg/m³. Coast-down (target) coefficients already hold the drag of the gears the wheels turn in neutral: with Coefficients Include Driveline Losses ticked, the final drives, differentials and transfer cases run lossless (gearboxes and motors keep their losses; a coast-down holds only the axle's spin losses, so this leaves out a little); untick it for dyno-set coefficients. The road grade (rise over run, in %) sets the slope angle θ = atan(grade / 100): the weight pulls the car back with m·g·sin θ, and the normal load (rolling resistance, tyre grip) is m·g·cos θ. Load transfer: with a Centre of Gravity Height h, a load of m·(a + g·sin θ)·h/L moves from the front axle to the rear, with L the Wheelbase and a the acceleration at the same instant (drag is taken to act at ground height). Each Wheel's Axle setting says which axle it is on, and the Wheels' load shares give the static split, so the centre of gravity's position follows from them. The Downforce Area (CzA) adds ½·ρ·CzA·v², at the air density the Ambient block sets, split between the axles by the Front Aero Balance; a negative CzA is lift. Downforce adds to the Wheels' rolling resistance, but not to coefficient A. An axle that would carry less than nothing lifts: it carries nothing, the other axle carries the rest, and the run warns. With a height and an area of 0 (the defaults) every wheel keeps its share of the weight. In a lap case the car also corners: a lateral acceleration a_y moves m·a_y·h from the inner to the outer wheels, split between the axles as the weight is (the front axle's static share of the weight takes that share of it), over each axle's Front or Rear Track Width. Front Axle Load and Rear Axle Load are the normal loads on the Front and on the Rear Wheels. Binds to every Wheel whose Mechanical Shaft is connected automatically (a Wheel with nothing on its shaft carries no load) — no canvas wiring needed for the body itself. Pair it with a Driver element to follow a speed profile.
 
@@ -40,7 +40,7 @@ Parameters:
 
 ## Driver (`driver.driver`)
 
-Category: Vehicle. Domain: signal.
+Category: Vehicle & road. Domain: signal.
 
 Speed-following driver (PI controller). Wire a target-speed profile into Target Speed; Actual Speed reads the Vehicle's speed when nothing is wired to it. The driver outputs a traction command in [-1, 1] and a friction-brake command, using the motors' generator torque before the brakes per the Recuperation Weight.
 
@@ -59,7 +59,7 @@ Parameters:
 
 ## HV Battery Pack (`battery.generic`)
 
-Category: Battery. Domain: electrical.
+Category: Electric. Domain: electrical.
 
 Equivalent-circuit battery pack: OCV(SOC) lookup table with series resistance R0 and an optional RC pair for voltage transients (RC disabled when either RC parameter is 0). SOC counts the charge that flows (amp-hours) and the OCV table is read at that SOC. Charge Capacity sets the amp-hours; left at 0 they come from the Usable Capacity at the OCV table's mean voltage, so a full-to-empty discharge gives out the Usable Capacity. Coulombic Efficiency is the share of the charging current that is stored (Li-ion cells store about 99.9 %, so it defaults to 100 %). Charging power is limited by the maximum charge power. The Output Power Limit caps the power the terminals give (volts × amps), less the Power Limit Margin: the motors get what is left after the other loads, and recuperation is not limited. With a limit or a Voltage Class set, the run summary checks the terminal power, averaged over the Power Check Window, against the limit, and the highest pack voltage (open-circuit at 100 % SOC, or at the terminals while recuperating) against the Voltage Class; 0 turns either off. With Hold Power to Limit off, the power is only checked, not held. Defined By: Cells builds the pack from a cell datasheet and a layout (cells in series × in parallel), with a cell resistance that follows the pulse length, the SOC and the cells' temperature, the cells' peak and continuous current limits and voltage limits, and an optional weakest group. The outputs Lowest Cell Voltage, Highest Cell Voltage and the Discharge and Charge Power Limits (2 s, 10 s, 30 s) need Cells: a Battery with Pack values has none of them, and linking one refuses the run. With Pack values, a pack current and voltage limit can be set (0 = none).
 
@@ -130,7 +130,7 @@ Presets: Formula Student Electric
 
 ## E-Motor (`motor.emotor`)
 
-Category: E-Drive. Domain: electrical.
+Category: Electric. Domain: electrical.
 
 Electric machine with voltage-dependent full-load torque map, power-loss map (motor + inverter) and drag torque. The loss map covers every loss while the inverter is powered, spin losses at zero torque included; the drag torque applies only when the motor coasts with its inverter off (a Traction Command of exactly 0, a dead supply below 1 V, or above its Maximum Speed). With a supply too short for even its spin losses (an empty battery) the inverter stays on: the motor takes what the supply gives and its shaft feeds the rest of its spin losses, a torque against the motion. Motoring and generating (recuperation) quadrants; generator limit mirrors the full-load map scaled by the Generator Torque Limit Scale. Traction command input is a normalized demand in [-1, 1]. Maximum Speed (0 = the full-load curve's last speed point): the drive torque falls to zero over the last 2 % below it, and above it the inverter is off, so the motor gives no drive torque and no recuperation. Each table axis has an outside-the-data setting: Error stops the run, Clamp holds the edge value, Linear extends the edge slope.
 
@@ -158,7 +158,7 @@ Parameters:
 
 ## DC-DC Converter (`controller.dcdc`)
 
-Category: E-Drive. Domain: electrical.
+Category: Electric. Domain: electrical.
 
 DC-DC converter with constant conversion efficiency. It draws at its input (Input + and Input −) and supplies its output (Output + and Output −); power passes one way. When its output feeds a bus with a battery, the converter runs at its power setpoint (parameter or signal) and the battery balances the rest — the fuel-cell hybrid pattern. Otherwise it holds its output voltage and draws only what its input side can give: the loads on its output side are cut back together with the input side's own.
 
@@ -179,7 +179,7 @@ Parameters:
 
 ## Voltage Source (`electric.voltage_source`)
 
-Category: Base Electric. Domain: electrical.
+Category: Electric. Domain: electrical.
 
 Ideal DC voltage source. Supplies unlimited power at a fixed voltage.
 
@@ -194,7 +194,7 @@ Parameters:
 
 ## Electric Node (`electric.node`)
 
-Category: Base Electric. Domain: electrical.
+Category: Electric. Domain: electrical.
 
 Ideal electrical junction / bus bar. All connected terminals share one voltage; power balances across the branches.
 
@@ -208,7 +208,7 @@ Ports:
 
 ## Power Consumer (`electric.constant_drive`)
 
-Category: Base Electric. Domain: electrical.
+Category: Electric. Domain: electrical.
 
 Constant electrical load (auxiliaries, HVAC, LV net). Draws a fixed power, optionally overridden by a signal input.
 
@@ -223,7 +223,7 @@ Parameters:
 
 ## Climate Control (`electric.climate`)
 
-Category: Base Electric. Domain: electrical.
+Category: Electric. Domain: electrical.
 
 Heating and air-conditioning as an electrical load, from the outside temperature (an estimate until LightSim has a cabin model). The Heating/Cooling Demand table gives the heat the cabin needs at each outside temperature (the first Ambient's Temperature, 20 °C without one). A PTC heater turns every watt into heat; a heat pump moves about 1.9 W of heat per watt at −7 °C (its COP, a share of the ideal Carnot value), and below its Minimum Outside Temperature the PTC heater takes over. Cooling always runs the air-conditioning compressor. While it heats or cools, the blower adds its own power. The Enable input switches it off below 0.5 (unwired: always on).
 
@@ -245,7 +245,7 @@ Parameters:
 
 ## Ground (`boundary.ground`)
 
-Category: Base Electric. Domain: electrical.
+Category: Electric. Domain: electrical.
 
 Electrical ground / return rail reference. Carries no power in the solve; connect the low side of electrical components here.
 
@@ -256,7 +256,7 @@ Ports:
 
 ## Shaft (`mech.shaft`)
 
-Category: Driveline. Domain: mechanical.
+Category: Driveline & wheels. Domain: mechanical.
 
 Rigid shaft. Passes torque/speed through with optional mechanical efficiency and rotational inertia.
 
@@ -272,7 +272,7 @@ Parameters:
 
 ## Final Drive (`mech.final_drive`)
 
-Category: Driveline. Domain: mechanical.
+Category: Driveline & wheels. Domain: mechanical.
 
 Single-ratio reduction gear: output speed = input speed ÷ ratio. The gear carries the input torque less what the input inertia takes to speed up, τ_gear = τ_in − J_in·dω_in/dt; the output passes on τ_out = ratio × η × τ_gear − J_out·dω_out/dt, with η the Efficiency while power flows from input to output and 1/Efficiency while it flows back (recuperating or coasting), so the loss is always (1 − Efficiency) × the power entering the gear.
 
@@ -291,7 +291,7 @@ Parameters:
 
 ## Differential (`mech.differential`)
 
-Category: Driveline. Domain: mechanical.
+Category: Driveline & wheels. Domain: mechanical.
 
 Splits one mechanical input to two outputs. Its Type says how the two outputs are tied. Open: equal torque to both sides, their speeds free (input speed = Ratio × the outputs' mean speed), so the side with less grip sets what the axle can push. Locked: both outputs at one speed, the torque split follows each side's grip. Limited-slip: open, with a friction clutch between the two sides that lets their torques differ by up to its locking torque (Preload + the locking share × the torque through it); while the sides turn at different speeds it passes that torque from the faster side to the slower one, and its friction turns the slip into heat (in Losses).
 
@@ -316,7 +316,7 @@ Parameters:
 
 ## Mechanical Node (`mech.node`)
 
-Category: Driveline. Domain: mechanical.
+Category: Driveline & wheels. Domain: mechanical.
 
 Rigid mechanical junction. All connected flanges rotate at the same speed; torques sum. Use one per wheel corner to attach brake and wheel to the same axle end.
 
@@ -329,7 +329,7 @@ Ports:
 
 ## Wheel (`propulsion.wheel`)
 
-Category: Wheels & Brakes. Domain: mechanical.
+Category: Driveline & wheels. Domain: mechanical.
 
 Wheel with longitudinal slip tire model: traction force = slip stiffness × slip × normal load, saturated at μ × normal load. Its static normal load is the Vehicle mass × this wheel's load share (× the cosine of the road's slope angle); the shares of all connected wheels are scaled to add up to 100 %, so together they always carry the whole vehicle. The Normal Load adds this wheel's part of its axle's load transfer and downforce (the Vehicle's Centre of Gravity Height and Downforce Area), split between the wheels of an axle by their shares: set Axle to Rear on the rear wheels. With a Load Sensitivity dμ/dFz, μ changes with the normal load: μ + dμ/dFz × (normal load − Nominal Load Fz0), never below 0 (tyres lose grip as the load rises, so it is usually negative, a few hundredths per kN; an Fz0 of 0 is this wheel's share of the weight on level ground). Lap cases also use the Lateral Friction μ_y (0: the same as μ) and the Friction Ellipse Exponent n, which says how much grip is left one way while the tyre uses some the other: (Fx/Fx,max)^n + (Fy/Fy,max)^n ≤ 1, where 2 is an ellipse. Rolling resistance acts on the vehicle body; it is not used when the Vehicle takes its road load from coefficients A/B/C.
 
@@ -360,7 +360,7 @@ Parameters:
 
 ## Brake (`mech.brake`)
 
-Category: Wheels & Brakes. Domain: mechanical.
+Category: Driveline & wheels. Domain: mechanical.
 
 Friction brake. Applies braking torque = command × maximum torque, opposing rotation (no torque reversal at standstill).
 
@@ -376,7 +376,7 @@ Parameters:
 
 ## Propeller (`propulsion.propeller`)
 
-Category: Propulsion. Domain: mechanical.
+Category: Driveline & wheels. Domain: mechanical.
 
 Quadratic mechanical load: torque = reference torque × (speed / reference speed)². Placeholder for aircraft/marine loads until a full aircraft body model exists.
 
@@ -392,7 +392,7 @@ Parameters:
 
 ## Driving Task (`signal.driving_task`)
 
-Category: Driver & Signals. Domain: signal.
+Category: Vehicle & road. Domain: signal.
 
 Target-speed profile (piecewise-linear) over time or over distance. Pick a standard cycle in Drive Cycle, or type 'x:speed' pairs separated by ';' in Profile, with x the time in s or, with Profile Axis set to Distance, the distance the Vehicle has driven in m. Wire the output to the Driver's Target Speed input.
 
@@ -408,7 +408,7 @@ Parameters:
 
 ## Constant (`signal.constant`)
 
-Category: Driver & Signals. Domain: signal.
+Category: Control & signals. Domain: signal.
 
 Constant signal source.
 
@@ -420,7 +420,7 @@ Parameters:
 
 ## Script (Function) (`signal.script`)
 
-Category: Driver & Signals. Domain: signal.
+Category: Control & signals. Domain: signal.
 
 User-written Python function run at the start and then every Sample Time (every 10 ms at 0); the period is passed in as dt. Add named signal input/output ports in the Properties panel; the step() function receives inputs and a persistent state dict and returns a dict of output values. Use for hybrid control strategies, custom recuperation logic, signal math, etc.
 
@@ -432,7 +432,7 @@ Parameters:
 
 ## FMU (Model from Another Tool) (`signal.fmu`)
 
-Category: Driver & Signals. Domain: signal.
+Category: Control & signals. Domain: signal.
 
 Runs a model exported from another tool (Simulink, Dymola, GT-SUITE, a supplier) as an FMU file: a Co-Simulation FMU in the FMI 2.0 or 3.0 standard. Choose the file, then tick the FMU variables to use as signal pins and wire them on the Data Bus. The FMU runs in a separate locked-down process and only after you allow it on this computer.
 
@@ -446,7 +446,7 @@ Parameters:
 
 ## Monitor (`signal.monitor`)
 
-Category: Driver & Signals. Domain: signal.
+Category: Control & signals. Domain: signal.
 
 Display-only monitor. Add signal input ports and wire any signals into them; during and after a run the Monitors panel shows live readouts and sparklines for every wired input.
 
@@ -454,7 +454,7 @@ Ports: none until you add signal ports to the part.
 
 ## Ambient (`boundary.ambient`)
 
-Category: Boundaries. Domain: thermal.
+Category: Vehicle & road. Domain: thermal.
 
 Ambient air. Its temperature and pressure set the air density for the Vehicle's drag, rho = p / (R · T) with R = 287.05 J/(kg·K) for dry air; no wiring needed. Without an Ambient the density is 1.204 kg/m³ (20 °C, 101.325 kPa); in a model with several, the first one counts. There is no thermal solver yet: no part's temperature follows it.
 
@@ -469,7 +469,7 @@ Presets: Cold day (−7 °C), Standard day (23 °C), Hot and sunny day (35 °C),
 
 ## Combustion Engine (`engine.combustion`)
 
-Category: ICE Powertrain. Domain: mechanical.
+Category: Engine & fuel cell. Domain: mechanical.
 
 Internal combustion engine: full-load torque curve, drag (motoring) torque, and a fuel-consumption map (speed × torque → kg/h). The full-load curve and fuel map are brake (net, flywheel) values, as on a datasheet; the drag torque applies only while the engine is not fired: switched off, out of fuel, in overrun fuel cut-off (zero throttle above the re-entry speed) or above the full-load curve's last speed (rev limiter). Built-in idle governor holds idle speed at zero throttle. Below the full-load curve's first speed (starting, stalling) a fired engine gives that point's torque and burns that point's fuel (the start-up rule), so the curve and the fuel map are read only between its first and last speed. Enable input allows hybrid start/stop control (unwired = always on); consumes from the Fuel Tank automatically.
 
@@ -495,7 +495,7 @@ Parameters:
 
 ## Fuel Tank (`fuel.tank`)
 
-Category: ICE Powertrain. Domain: fluid.
+Category: Engine & fuel cell. Domain: fluid.
 
 Fuel reservoir. Combustion engines draw from it automatically; when it runs dry the engine shuts off. Its density turns the fuel burnt into litres and its CO₂ factor (3.17 kg per kg for petrol) into the CO₂ emissions in the run summary. One tank per model.
 
@@ -512,7 +512,7 @@ Parameters:
 
 ## Gearbox (`mech.gearbox`)
 
-Category: Driveline. Domain: mechanical.
+Category: Driveline & wheels. Domain: mechanical.
 
 Multi-speed gearbox. The ratio table maps gear number → ratio; the Gear Select signal picks the active gear (nearest defined gear wins, unwired = default gear). A shift takes effect at the instant Gear Select crosses halfway between two listed gears, as a rigid, instantaneous engagement: the speeds the gears tie together jump to the new ratio keeping their angular momentum, and the kinetic energy that loses is the gearbox's loss (its gear shifts term); the tyres then pass the momentum on to the vehicle through their slip. A clutch passes no more than its torque, so an engine behind one keeps its speed and the clutch slips.
 
@@ -534,7 +534,7 @@ Parameters:
 
 ## Clutch (`mech.clutch`)
 
-Category: Driveline. Domain: mechanical.
+Category: Driveline & wheels. Domain: mechanical.
 
 Friction clutch (dry friction). While its two sides turn at different speeds it slips and passes engagement × Max Torque against the slip; once they meet it sticks and passes whatever torque keeps them together, up to that torque, with no slip and no loss. It locks at the instant its slip reaches zero. Unwired engagement = fully closed.
 
@@ -551,7 +551,7 @@ Parameters:
 
 ## Transfer Case (`mech.transfer_case`)
 
-Category: Driveline. Domain: mechanical.
+Category: Driveline & wheels. Domain: mechanical.
 
 Center torque split for AWD/multi-axle drivelines. Unlocked: torque splits per the split parameter with free output speeds (planetary-style speed weighting); locked: both outputs forced to the same speed. Each output can feed an axle differential.
 
@@ -574,7 +574,7 @@ Parameters:
 
 ## Fuel Cell Stack (`fuelcell.stack`)
 
-Category: Fuel Cell. Domain: electrical.
+Category: Engine & fuel cell. Domain: electrical.
 
 PEM fuel cell stack: polarization curve (stack voltage vs. current) with a current limit; hydrogen consumption follows electrical energy. Draws from the Hydrogen Tank automatically. Typically feeds the HV bus through a DC-DC converter running at a power setpoint.
 
@@ -594,7 +594,7 @@ Parameters:
 
 ## Hydrogen Tank (`fuel.h2_tank`)
 
-Category: Fuel Cell. Domain: fluid.
+Category: Engine & fuel cell. Domain: fluid.
 
 Pressurized hydrogen storage. Fuel cells draw from it automatically; when empty the stack shuts down. One tank per model.
 
@@ -608,7 +608,7 @@ Parameters:
 
 ## Traction Control (`control.traction`)
 
-Category: Driver & Signals. Domain: signal.
+Category: Control & signals. Domain: signal.
 
 Launch and traction control: passes the Driver's Traction Command to the E-Motors, held to a limit that keeps the driven wheels' slip at a target. From rest it ramps the limit up over the Launch Ramp Time, then a PI loop on the measured slip (the larger of two wheels) lowers it whenever a wheel spins. Braking and regeneration pass through. Wire Demand from the Driver's Traction Command, Slip (and Slip 2) from the driven wheels, Speed from the Vehicle, and Output to the E-Motors' Demand.
 
@@ -630,7 +630,7 @@ Parameters:
 
 ## PID Controller (`control.pid`)
 
-Category: Driver & Signals. Domain: signal.
+Category: Control & signals. Domain: signal.
 
 Generic PID feedback controller with output clamping and anti-windup, evaluated every 10 ms, or at its Sample Time if that is longer. Use it for custom control loops without writing a script.
 
@@ -650,7 +650,7 @@ Parameters:
 
 ## Lookup Table (`signal.lookup`)
 
-Category: Driver & Signals. Domain: signal.
+Category: Control & signals. Domain: signal.
 
 Reads its output from a curve over Input X (mode 1D) or a map over Input X and Input Y (mode 2D): no-code signal shaping, such as a pedal map or a recuperation weighting. For a map over more inputs, or with several outputs, each input and output named and given a unit by you, use the Map block.
 
@@ -669,7 +669,7 @@ Parameters:
 
 ## Road Profile (`signal.road_profile`)
 
-Category: Driver & Signals. Domain: signal.
+Category: Vehicle & road. Domain: signal.
 
 Road grade profile over distance (or time), piecewise-linear 'x:grade%' pairs, or the grade a bundled drive cycle carries. Wire the grade output to the Vehicle's Road Grade input; in distance mode it follows the Vehicle's distance automatically when unwired.
 
@@ -685,7 +685,7 @@ Parameters:
 
 ## Race Track (`track.lap`)
 
-Category: Driver & Signals. Domain: signal.
+Category: Vehicle & road. Domain: signal.
 
 The line a lap case (case Kind: Lap) drives: its curvature against distance (1/radius; + turns left, − right) and its elevation. A lap case finds the fastest speed along it about every metre, as a quasi-steady-state lap simulation does: in each corner the speed the tyres' lateral grip allows (with the Vehicle's downforce and load transfer, and each Wheel's load sensitivity), then full acceleration out of it and the latest braking into the next, within the tyres' friction ellipse, the E-Motors' full-load curves through the gears and the battery's deliverable power and Output Power Limit. The motors, gears, brakes and battery then drive that speed trace through the same models as a drive cycle, for the energy and the channels. The results are estimates for an ideal driver on the given line: no transients, suspension or yaw; the tyres slip and the brakes share the braking by their Max Torque. Only E-Motor drivelines: a lap case refuses Combustion Engines and Clutches, holds Gearboxes in their gear and commands the motors itself. Layouts drawn for LightSim, not official layouts: Autocross, a 979 m closed lap (straights up to 78 m, a slalom on 10 m cones, corners of 6 m radius or more, 3 sectors); Skidpad, a right then a left circle on the lane centre, 9.125 m radius (with 2 laps, lap 2's Sector 1 and Sector 2 are the timed right and left circles); Acceleration 75 m, an open straight. They follow Formula Student Rules 2026 v1.1 (FSG) D 4.1, D 5.1.1, D 6.1 and D 7.1; FSUK and FSAE may differ, check the current season's rules. Custom uses the Curvature and Elevation tables (paste them from a spreadsheet; from a logged lap, curvature = lateral acceleration / speed², smoothed), Closed Circuit and the Sector Ends. Lap 1 starts at the Vehicle's Initial Speed (no faster than its first corner allows), each later lap at the speed the one before ended with. The Limit channel says what held the car back: 1 cornering grip, 2 traction grip, 3 motor, 4 battery, 5 Output Power Limit, 6 braking, 7 lift-and-coast, 8 top speed. Lift-and-Coast and Energy Target save energy by coasting before the braking points (an energy strategy for an endurance). The case's Duration, Step and Pacing do not apply to lap cases; its Store every does.
 
@@ -712,7 +712,7 @@ Parameters:
 
 ## Map (`signal.map`)
 
-Category: Driver & Signals. Domain: signal.
+Category: Control & signals. Domain: signal.
 
 A map with your own inputs and outputs: name each input and give it a unit, and it becomes an axis of the map; each output reads its own table over those axes, and all outputs share one grid of breakpoints. Any number of inputs and outputs. Between breakpoints it follows straight lines along each axis; past an axis's data it holds the edge value, unless that input's outside-the-data setting says otherwise.
 

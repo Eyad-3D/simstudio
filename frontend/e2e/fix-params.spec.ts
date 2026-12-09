@@ -72,15 +72,30 @@ test("#16: a choice box is wide enough for its longest choice", async ({ page })
 test.describe("at 1366 x 768", () => {
   test.use({ viewport: { width: 1366, height: 768 } });
 
-  test("#26: the docked panel keeps a name on one line (GUI-34); the part's window shows it whole", async ({ page }) => {
+  test("#26, round 2 item 5: the narrow docked panel shows a name whole above its value, under the window's sections; the window shows it whole", async ({ page }) => {
     await openApp(page);
     await selectElement(page, "E-Motor");
-    // docked: one line, cut with "…", the whole name in the help card or on hover
-    const docked = page.locator('[data-properties-panel] tr[data-param="max_speed_rpm"] td').first().locator("span").first();
+    // docked: the name on a line of its own, nothing cut, the value under it
+    const panel = page.locator("[data-properties-panel]");
+    const docked = panel.locator('tr[data-param="max_speed_rpm"] td').first().locator("span").first();
     await expect(docked).toHaveText("Maximum Speed (0 = full-load curve's last point)");
-    expect(await docked.evaluate((el) => el.getBoundingClientRect().height < 1.5 * parseFloat(getComputedStyle(el).lineHeight))).toBe(true);
-    const port = page.locator("[data-properties-panel]").getByTitle("Positive Terminal (+)");
+    expect(await docked.evaluate((el) => el.scrollWidth <= el.clientWidth + 1 && el.scrollHeight <= el.clientHeight + 1)).toBe(true);
+    const name = (await docked.boundingBox())!;
+    const field = (await panel.locator('tr[data-param="max_speed_rpm"] input').boundingBox())!;
+    expect(name.y + name.height).toBeLessThanOrEqual(field.y + 1);
+    // the ports: one line, opened with a click
+    await panel.getByTestId("part-ports").locator("summary").click();
+    const port = panel.getByTitle("Positive Terminal (+)");
     await expect(port).toHaveText("Positive Terminal (+)");
+    // the battery: the window's headings, Advanced folded
+    await selectElement(page, "HV Battery Pack");
+    await expect(panel.locator("details.ss-param-section > summary")).toHaveText([
+      "Capacity and charge",
+      "Voltage and resistance",
+      "Limits",
+      "Advanced",
+    ]);
+    await expect(panel.locator("details.ss-param-section", { has: page.locator("summary", { hasText: "Advanced" }) })).not.toHaveAttribute("open");
     // the window, which has the room: the whole name, nothing cut
     const win = await openParams(page, "E-Motor");
     const whole = win.locator('tr[data-param="max_speed_rpm"] td').first().locator("span").first();

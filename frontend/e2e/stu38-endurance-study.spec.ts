@@ -9,7 +9,7 @@ test("STU-38: a pack size × power cap grid runs as one study with a map", async
   await openApp(page);
   await openFromMenu(page, "FS Electric (generic)");
   await showPanel(page, "Cases & Parameters");
-  await page.getByLabel("Case", { exact: true }).selectOption({ label: "Endurance energy" });
+  await page.getByTitle("Active simulation case").selectOption({ label: "Endurance energy" });
   await page
     .locator("label", { hasText: /^FS event/ })
     .locator("select")

@@ -16,6 +16,11 @@ road:
 
 ### Road load
 
+The part's window and *Properties* show only the values the chosen road
+load uses: *Drag Coefficient (Cd)* and *Frontal Area* for Drag and rolling
+resistance; *Road Load A*, *B*, *C* and *Coefficients Include Driveline
+Losses* for Coefficients A/B/C.
+
 With *Road Load From* set to Drag and rolling resistance:
 
 - `F_drag = ½·ρ·Cd·A·v·|v|`, with ρ the air density, Cd the *Drag

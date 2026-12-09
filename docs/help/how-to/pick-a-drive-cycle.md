@@ -28,7 +28,8 @@ the **Profile** button comes back, which opens the points in a table
 
 A case can drive its own cycle while the others keep the model's.
 
-1. Open the *Cases* tab on the right and pick the case in its **Case** list.
+1. Pick the case in the list next to **Run** at the top right, and open the
+   *Cases* tab on the right.
 2. Under *Parameter overrides*, choose the Driving Task in the
    **Element…** list and **Drive Cycle** in the next list, then click
    **Add override**.

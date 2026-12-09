@@ -8,7 +8,8 @@ case shows how far its result lands from it.
 ## Add an expected value
 
 1. Run the case once, so LightSim knows which results it gives.
-2. On the **Home** tab, open the *Cases* tab on the right and pick the case.
+2. Pick the case in the list next to **Run** at the top right, then open the
+   *Cases* tab on the right of the **Home** tab.
 3. Under *Expected values*, click **Add**. A row appears with the case's
    first result and its value.
 4. In the first field, pick the result to check from the list, for example
@@ -37,6 +38,9 @@ front:
 
 On the Battery Electric Car's *City Cycle*, an expected *Consumption* of
 11 kWh/100 km ± 5 % reads **within**, +0.12 kWh/100km (+1.09 %).
+A source longer than a line, such as a hand calculation of the expected
+value, is folded: the line ends with *How 16.78 was worked out* (with your
+own expected value), and a click opens it.
 *Run info* lists the same lines with the run, and a parameter sweep's
 table in *Saved studies* gets an *Expected* column with the gap of each
 point when you pick a result that has an expected value.

@@ -506,8 +506,8 @@ def _unit_checks(sources_of, all_elements, port_of, defs, add: Add) -> None:
 MODEL_FIXES = {
     "needs both outputs connected": "Connect a shaft or wheel to each of its outputs.",
     "needs both flanges connected": "Connect both of its flanges to the driveline.",
-    "without a Fuel Tank": "Add a Fuel Tank from the library (ICE Powertrain).",
-    "without a Hydrogen Tank": "Add a Hydrogen Tank from the library (Fuel Cell).",
+    "without a Fuel Tank": "Add a Fuel Tank from the library (Engine & fuel cell).",
+    "without a Hydrogen Tank": "Add a Hydrogen Tank from the library (Engine & fuel cell).",
     "element per model is supported": "Delete the extra ones.",
     "Bus has two": "Keep one source per bus, or split the bus with a DC-DC Converter.",
     "more than one primary source": "Keep one source per bus, or split the bus with a DC-DC "
@@ -520,8 +520,8 @@ MODEL_FIXES = {
                               "cycle from a file…), or choose another.",
     "which has a grade but no speed": "Choose a cycle with a speed for the Driving Task, and "
                                       "this one for a Road Profile's Grade From Cycle.",
-    "A lap case needs a Vehicle": "Add a Vehicle from the library (Vehicle).",
-    "A lap case needs a Driver": "Add a Driver from the library (Vehicle).",
+    "A lap case needs a Vehicle": "Add a Vehicle from the library (Vehicle & road).",
+    "A lap case needs a Driver": "Add a Driver from the library (Vehicle & road).",
     "A lap case needs an E-Motor": "Connect an E-Motor to the wheels' driveline.",
     "drives E-Motors only": "Set the case's Kind to Cycle, or drive the wheels with E-Motors "
                             "only.",
@@ -1158,7 +1158,7 @@ def _plausibility_checks(model: Model, add: Add) -> None:
         elif cdef.id == "electric.climate" and model.ambient is None:
             add("info", f"'{el.label}' takes the outside temperature from an Ambient, and the "
                         f"model has none: it runs at 20 °C, where it neither heats nor cools. "
-                        f"Add an Ambient (Boundaries) and set its Temperature.", el)
+                        f"Add an Ambient (Vehicle & road) and set its Temperature.", el)
         elif cdef.id == "mech.final_drive":
             ratio = num(p, "ratio")
             if ratio is not None and ratio > FINAL_DRIVE_MAX_RATIO:

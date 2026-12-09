@@ -9,7 +9,8 @@ const SYNONYMS: Record<string, string> = {
   "motor.emotor": "inverter electric machine traction motor generator",
   "controller.dcdc": "dcdc converter",
   "engine.combustion": "ice internal combustion petrol gasoline diesel",
-  "fuel.tank": "petrol gasoline diesel",
+  // "ice": the group it was found by until the parts list had five groups
+  "fuel.tank": "petrol gasoline diesel ice",
   "mech.gearbox": "transmission",
   "mech.final_drive": "axle reduction",
   "mech.transfer_case": "awd 4wd",
