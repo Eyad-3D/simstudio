@@ -321,7 +321,7 @@ test("a parameter's and a port's name are never cut to one line (#26)", () => {
   expect(host.querySelector('[title="Positive Terminal (+)"]')?.className).not.toMatch(/truncate/);
 });
 
-test("the docked panel keeps names, ports and choice boxes to one line (GUI-34); only the window shows them whole (#26, #16)", () => {
+test("where the docked panel has the room it keeps names, ports and choice boxes to one line (GUI-34); the window shows them whole (#26, #16)", () => {
   onePart("motor.emotor", "E-Motor");
   host = document.body.appendChild(document.createElement("div"));
   host.setAttribute("data-properties-panel", "");
@@ -334,6 +334,30 @@ test("the docked panel keeps names, ports and choice boxes to one line (GUI-34);
   expect(port.className).toMatch(/\btruncate\b/);
   // a choice box there is as wide as a number field, whatever its longest choice
   expect(/\[data-properties-panel\] \.ss-param-grid select \{\s*width: 5\.5rem;/.test(css)).toBe(true);
+});
+
+test("the docked panel has the window's sections, the last folded; where it is narrow a name sits whole above its value (round 2 item 5)", () => {
+  host = document.body.appendChild(document.createElement("div"));
+  host.setAttribute("data-properties-panel", "");
+  root = createRoot(host);
+  act(() => root.render(<ElementForm element={el("b")} def={libraryById["battery.generic"]} compact />));
+  const def = libraryById["battery.generic"];
+  expect(sectionNames()).toEqual(def.sections!.map((s) => s.name));
+  expect(sections().at(-1)!.querySelector("summary")!.textContent).toBe("Advanced");
+  expect(sections().at(-1)!.open).toBe(false);
+  // a table there is its Edit… button, in its section
+  for (const p of def.parameters.filter((q) => ["table1d", "table2d", "table", "maps", "code"].includes(q.type))) {
+    const s = sections().find((d) => d.querySelector("summary")!.textContent === p.section)!;
+    expect([...s.querySelectorAll("button")].some((b) => b.textContent?.includes("Edit…"))).toBe(true);
+  }
+  // narrower than 360 px: the name on its own line, not cut, the value and unit under it
+  const narrow = css.slice(css.indexOf("@container ss-props (max-width: 359px)"));
+  expect(narrow.length).toBeLessThan(css.length);
+  expect(/td:first-child \{\s*grid-column: 1 \/ -1;/.test(narrow)).toBe(true);
+  expect(/td:first-child > span \{\s*max-width: none;\s*overflow: visible;\s*white-space: normal;/.test(narrow)).toBe(true);
+  // where it has the room, its sections keep the three columns (it sets no column widths)
+  expect(css).toContain("var(--ss-value-col, minmax(0, auto)) var(--ss-unit-col, auto)");
+  expect(host.querySelector<HTMLElement>(".ss-param-sections")!.style.getPropertyValue("--ss-value-col")).toBe("");
 });
 
 const button = (name: string) => [...host.querySelectorAll("button")].find((b) => b.textContent?.trim() === name);

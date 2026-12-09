@@ -1270,10 +1270,12 @@ export function ElementForm({
     return `Case “${activeCase.name}” runs with ${text}, not this part's own value.`;
   };
 
-  // the window's sections (U-4.9): the library's headings, the last one
-  // (rarely used values) folded at first; folded or open is kept per user.
-  // While a search or Changed only is on, the sections with a match are open.
-  const sections = compact || !def.sections?.length ? null : def.sections;
+  // the window's sections (U-4.9), in the docked panel too: the library's
+  // headings, the last one (rarely used values) folded at first; folded or
+  // open is kept per user, the same in both. While a search or Changed only
+  // is on, the sections with a match are open.
+  const sections = def.sections?.length ? def.sections : null;
+  const unsectioned = (p: ParameterDef) => !sections?.some((s) => s.name === p.section);
   const [opened, setOpened] = useState<Record<string, boolean>>(loadOpenSections);
   const sectionKey = (name: string) => `${def.id}/${name}`;
   const toggleSection = (name: string, open: boolean) => {
@@ -1473,6 +1475,33 @@ export function ElementForm({
     </div>
   );
 
+  // a table or code in the docked panel: a button that opens it in the part's window
+  const editButton = (p: ParameterDef) => (
+    <button
+      key={p.key}
+      {...helpProps(p)}
+      className="ss-toolbtn justify-between border border-[color:var(--ss-border)] px-2 py-1"
+      aria-description={p.description ?? undefined}
+      onClick={() => {
+        // the card is not wanted back when the window closes
+        setHelp(null);
+        setPointed(null);
+        setFocused(null);
+        openParamDialog(element.id, p.key);
+      }}
+      title={p.description ? undefined : `${isProfile(p) ? "Profile" : p.label}: open the full editor in the part's window`}
+    >
+      <span className="flex min-w-0 items-center gap-1.5">
+        {p.type === "code" ? <Pencil size={12} /> : <Table2 size={12} />}
+        <span className="truncate">{isProfile(p) ? "Profile" : p.label}</span>
+        {p.type !== "code" && p.type !== "maps" && !isProfile(p) ? (
+          <span className="shrink-0 text-meta text-[color:var(--ss-text-dim)]">({unitOf(p)})</span>
+        ) : null}
+      </span>
+      <span className="shrink-0 text-meta text-[color:var(--ss-accent)]">Edit…</span>
+    </button>
+  );
+
   const tyreSummary = (list: ParameterDef[]) =>
     tyre &&
     list.some((p) => p.key === "tyre_code") && (
@@ -1506,7 +1535,7 @@ export function ElementForm({
         <div className="flex flex-col gap-2 pt-1">
           {scalarTable(list, false)}
           {tyreSummary(list)}
-          {bigs.map(bigParam)}
+          {bigs.map(compact ? editButton : bigParam)}
         </div>
       </details>
     );
@@ -1549,7 +1578,7 @@ export function ElementForm({
       </div>
       <div className="flex items-center gap-2 text-meta text-[color:var(--ss-text-dim)]">
         <span className="w-[72px] shrink-0">Type</span>
-        <span className="truncate text-[color:var(--ss-text)]" title={def.name}>
+        <span className="ss-param-name text-[color:var(--ss-text)]">
           {def.name}
         </span>
         {running && (
@@ -1581,7 +1610,7 @@ export function ElementForm({
         <div
           className="ss-param-sections flex flex-col gap-2"
           style={
-            {
+            compact ? undefined : ({
               "--ss-value-col": `calc(max(72px, ${Math.max(
                 0,
                 ...scalarParams.map((p) => {
@@ -1590,7 +1619,7 @@ export function ElementForm({
                 }),
               )}ch + 24px, ${Math.max(0, ...scalarParams.filter((p) => p.type === "enum").map(longestOption))}ch + 32px) + 1rem)`,
               "--ss-unit-col": `calc(${Math.max(1, ...scalarParams.map((p) => unitOf(p).length))}ch + 26px)`,
-            } as React.CSSProperties
+            } as React.CSSProperties)
           }
         >
           {sections.map(section)}
@@ -1635,34 +1664,8 @@ export function ElementForm({
           )}
         </div>
       )}
-      {compact && bigParams.length > 0 && (
-        <div className="flex flex-col gap-1">
-          {bigParams.map((p) => (
-            <button
-              key={p.key}
-              {...helpProps(p)}
-              className="ss-toolbtn justify-between border border-[color:var(--ss-border)] px-2 py-1"
-              aria-description={p.description ?? undefined}
-              onClick={() => {
-                // the card is not wanted back when the window closes
-                setHelp(null);
-                setPointed(null);
-                setFocused(null);
-                openParamDialog(element.id, p.key);
-              }}
-              title={p.description ? undefined : `${isProfile(p) ? "Profile" : p.label}: open the full editor in the part's window`}
-            >
-              <span className="flex min-w-0 items-center gap-1.5">
-                {p.type === "code" ? <Pencil size={12} /> : <Table2 size={12} />}
-                <span className="truncate">{isProfile(p) ? "Profile" : p.label}</span>
-                {p.type !== "code" && p.type !== "maps" && !isProfile(p) ? (
-                  <span className="shrink-0 text-meta text-[color:var(--ss-text-dim)]">({unitOf(p)})</span>
-                ) : null}
-              </span>
-              <span className="shrink-0 text-meta text-[color:var(--ss-accent)]">Edit…</span>
-            </button>
-          ))}
-        </div>
+      {compact && bigParams.some(unsectioned) && (
+        <div className="flex flex-col gap-1">{bigParams.filter(unsectioned).map(editButton)}</div>
       )}
       {!compact && !sections && bigParams.filter(matches).map(bigParam)}
       {filtering ? (
@@ -1764,7 +1767,7 @@ export function PropertiesPanel() {
       <div className="ss-panel-toolbar text-meta font-semibold">
         {selected ? `Parameters — ${selected.label}` : "Parameters"}
       </div>
-      <div className="min-h-0 flex-1 overflow-y-auto">
+      <div className="ss-props-body min-h-0 flex-1 overflow-y-auto">
         {selected && selectedDef ? (
           <ElementForm element={selected} def={selectedDef} compact />
         ) : (
