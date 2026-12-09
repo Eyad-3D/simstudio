@@ -60,6 +60,15 @@ it("the sweep form starts afresh when another project is opened (it kept the las
   expect(spacing().value).toBe("linear");
 });
 
+it("names the case in its heading and leaves picking and running to the top bar", async () => {
+  act(() => useProjectStore.setState({ project: project(), activeCaseId: "c", readOnly: null }));
+  const host = document.body.appendChild(document.createElement("div"));
+  await act(async () => createRoot(host).render(<CasePanel />));
+  expect(host.querySelector(".ss-panel-toolbar")!.textContent).toBe("Case — City");
+  expect(host.querySelector('select[aria-label="Case"]')).toBeNull();
+  expect([...host.querySelectorAll("button")].filter((b) => /^(Run case|Stop)$/.test(b.textContent!.trim()))).toEqual([]);
+});
+
 it("offers no run mode for a case that drives no cycle", async () => {
   act(() => useProjectStore.setState({ project: project("acceleration"), activeCaseId: "c", readOnly: null }));
   const host = document.body.appendChild(document.createElement("div"));
