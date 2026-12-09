@@ -88,6 +88,10 @@ export interface ComponentDef {
   icon: string;
   domain: Domain;
   description?: string;
+  /** The library tooltip's short sentence and its ports in brief (after
+   *  "Ports: "); `description` stays the full text. */
+  summary?: string;
+  portsSummary?: string;
   ports: PortDef[];
   parameters: ParameterDef[];
   /** The parameter window's headings, in order; `folded` starts folded (the

@@ -718,7 +718,7 @@ def test_a_lap_case_s_problems_stop_only_the_lap_case():
     proj = load_example("bev-car")
     proj.cases.append(SimCase(id="case-lap", name="Lap", duration=600, timeStep=1, kind="lap"))
     assert _blockers(proj, "case-lap") == [
-        "Case 'Lap': A lap case needs a Race Track: add one from Driver & Signals and choose "
+        "Case 'Lap': A lap case needs a Race Track: add one from Vehicle & road and choose "
         "its layout."]
     assert _blockers(proj, "case-city") == []
 

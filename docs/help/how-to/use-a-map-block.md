@@ -10,7 +10,7 @@ outputs.
 
 ## Add the block and its inputs and outputs
 
-1. In the *Components* panel, find **Map** under *Driver & Signals* and
+1. In the *Components* panel, find **Map** under *Control & signals* and
    drag it onto the diagram (or double-click it).
 2. Double-click the block. Its parameter window opens at *Inputs* and
    *Outputs*.

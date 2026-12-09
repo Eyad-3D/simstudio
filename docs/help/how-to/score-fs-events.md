@@ -9,7 +9,7 @@ season's rules.
 ## Run the four events
 
 1. Open your car, or the example *FS Electric (generic)* from
-   **Home → Open**. The car needs a *Race Track* (Driver & Signals).
+   **Home → Open**. The car needs a *Race Track* (Vehicle & road).
 2. On the *Simulations* tab of the ribbon, click **FS events**.
 3. LightSim marks a case for each event, or adds one where none fits:
    - *Acceleration*: an Acceleration case over 75 m, staged 0.30 m behind

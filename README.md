@@ -738,7 +738,7 @@ the run a driven wheel spent at the tyres' grip limit. The case *Duration* is
 the time limit, counted from rest: a car that has not reached the line by
 then gets a warning and no time.
 
-Set it to *Lap* to drive the model's *Race Track* (Driver & Signals). Its
+Set it to *Lap* to drive the model's *Race Track* (Vehicle & road). Its
 *Track layout* and *Laps*, set in the case, choose the run: Autocross (a
 979 m closed lap), Skidpad (the right and left circles, 9.125 m on the lane
 centre) or Acceleration 75 m, drawn for LightSim after FS Rules 2026 v1.1

@@ -81,6 +81,30 @@
           "default": null,
           "title": "Description"
         },
+        "summary": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Summary"
+        },
+        "portsSummary": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Portssummary"
+        },
         "ports": {
           "items": {
             "$ref": "#/$defs/PortDef"
